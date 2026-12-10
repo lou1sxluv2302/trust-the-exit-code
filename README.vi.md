@@ -48,7 +48,7 @@ Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái
 
 ## Workflow
 
-![Workflow claude-agent-kit: owner duyệt các gate đỏ, coordinator điều phối qua năm giai đoạn, vòng guardrail biến lỗi lặp thành check](docs/workflow.vi.svg)
+[![Workflow claude-agent-kit: owner duyệt các gate đỏ, coordinator điều phối qua khởi động, kế hoạch, thực thi, kiểm chứng và bàn giao, vòng guardrail biến lỗi lặp thành check](docs/workflow.vi.svg)](docs/workflow.vi.svg)
 
 Các agent không gọi nhau: `coordinator` chuyển mọi kết quả giữa các agent và kiểm lại trên file và lệnh thật. Ô đỏ là quyết định chỉ owner được đưa ra. Không agent nào tự chạy: Claude giao việc cho agent khi yêu cầu khớp với description của nó (critic, adversarial-reviewer và security-auditor có "use proactively"), khi bạn gọi tên agent, hoặc khi bạn chạy cả session dưới dạng coordinator.
 
