@@ -9,7 +9,6 @@ Run: python -m unittest discover -s tests
 """
 from __future__ import annotations
 
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -61,14 +60,7 @@ FIXTURE_CLEAN = (
 )
 
 
-def git_show(ref_path: str) -> str | None:
-    try:
-        proc = subprocess.run(
-            ["git", "show", ref_path], cwd=REPO_ROOT, capture_output=True, timeout=15, check=True,
-        )
-    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        return None
-    return proc.stdout.decode("utf-8", errors="replace")
+REGRESSION_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "svg" / "workflow-e0d2b7f.svg"
 
 
 @unittest.skipUnless(BROWSER, "no Chrome/Edge found; set CHROME_BIN to run SVG layout tests")
@@ -99,9 +91,8 @@ class CheckSvgTest(unittest.TestCase):
         )
 
     def test_real_regression_e0d2b7f_fails(self) -> None:
-        content = git_show("e0d2b7f:docs/workflow.svg")
-        if content is None:
-            self.skipTest("commit e0d2b7f or git history not available")
+        # docs/workflow.svg as of commit e0d2b7f, kept as a fixture so CI's shallow checkout still runs it
+        content = REGRESSION_FIXTURE.read_text(encoding="utf-8")
         messages = self.messages(content)
         self.assertTrue(any("overflows" in m for m in messages), messages)
         self.assertTrue(any("crossed by a stroked" in m for m in messages), messages)
