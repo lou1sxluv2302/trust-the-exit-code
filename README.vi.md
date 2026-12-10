@@ -48,45 +48,7 @@ Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái
 
 ## Workflow
 
-```mermaid
-flowchart LR
-  subgraph PLAN["Kế hoạch"]
-    CP["critic: plan"]
-    RA["research-advisor"]
-  end
-  G1{{"owner duyệt plan"}}
-  subgraph BUILD["Thực thi"]
-    B["builder"]
-    TE["test-engineer"]
-    M["maintainer"]
-    JR["job-runner"] --> AN["analyst"]
-    DU["dependency-upgrader"]
-  end
-  subgraph VERIFY["Kiểm chứng"]
-    AR["adversarial-reviewer"]
-    CR["critic: result"]
-    SA["security-auditor"]
-    UI["ui-reviewer"]
-  end
-  RW["report-writer"]
-  G2{{"owner: chi tiền, xoá, push, publish"}}
-
-  CP --> G1 --> BUILD
-  B -- diff --> AR
-  AR -. findings .-> B
-  AN --> CR
-  AR & CR & SA & UI --> RW --> G2
-  SA -. lỗ hổng thư viện .-> DU
-
-  subgraph LOOP["Vòng guardrail"]
-    MX["lỗi lặp lại"] --> GE["guardrail-engineer"] --> CC["một check command:<br/>types, lint, CI, hooks"]
-  end
-  AR -. cùng loại lỗi lần nữa .-> MX
-  CC -. chặn mọi thay đổi .-> BUILD
-
-  classDef gate fill:#e4002b,stroke:#e4002b,color:#fff
-  class G1,G2 gate
-```
+![Workflow claude-agent-kit: owner duyệt các gate đỏ, coordinator điều phối qua năm giai đoạn, vòng guardrail biến lỗi lặp thành check](docs/workflow.vi.svg)
 
 Các agent không gọi nhau: `coordinator` chuyển mọi kết quả giữa các agent và kiểm lại trên file và lệnh thật. Ô đỏ là quyết định chỉ owner được đưa ra. Không agent nào tự chạy: Claude giao việc cho agent khi yêu cầu khớp với description của nó (critic, adversarial-reviewer và security-auditor có "use proactively"), khi bạn gọi tên agent, hoặc khi bạn chạy cả session dưới dạng coordinator.
 
