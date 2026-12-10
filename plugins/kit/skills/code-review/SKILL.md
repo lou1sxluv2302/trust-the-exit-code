@@ -87,3 +87,6 @@ A change can pass one axis and fail the other:
 - Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
 
 Reporting them separately stops one axis from masking the other.
+
+<!-- kit: local addition -->
+This review reads the diff. To have findings proven by running the code (failing tests, repro scripts), also call the Skill tool with "kit:interrogate".
