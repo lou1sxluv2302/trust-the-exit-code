@@ -95,3 +95,18 @@ Off the main flow entirely.
 ## Precondition
 
 **`/setup-matt-pocock-skills`**: run before your first engineering flow to configure the issue tracker, triage labels, and doc layout the other skills assume. Custom issue trackers also work.
+
+<!-- kit: local addition -->
+## Kit skills (claude-agent-kit)
+
+In this plugin every skill is namespaced: `/grill-with-docs` above is `/kit:grill-with-docs`. The kit adds a verification track that runs beside the main flow, built on one idea: move each rule from agent judgment down to a deterministic check.
+
+- **`/kit:layer-audit`**: on-ramp for a new or unfamiliar repo. Scores the seven verification layers and ranks what to move down.
+- **`/kit:guardrails-bootstrap`**: one check command, run by pre-commit, CI and Claude Code hooks.
+- **`/kit:mistakes-to-checks`**: after a repeated correction or at the end of a session, turn the mistake into architecture, a type, a lint or a test. Replaces a retrospective.
+- **`/kit:prose-audit`**: shrink CLAUDE.md and rules to what no check can catch.
+- **`/kit:test-audit`**: do the existing tests fail when behaviour breaks? Pairs with `/kit:tdd`, which writes new ones.
+- **`/kit:interrogate`**: adversarial review where only findings proven by a run survive. Pairs with `/kit:code-review`.
+- **`/kit:verify-setup`**, **`/kit:runtime-guards`**, **`/kit:formal-check`**: prove behaviour on the real app, guard it at runtime, and formally check the few places tests cannot reach.
+
+The kit's agents (`kit:coordinator`, `kit:builder`, `kit:guardrail-engineer`, `kit:test-engineer`, `kit:adversarial-reviewer`, ...) preload these skills; the routing between agents lives in `kit:coordinator`.
