@@ -4,8 +4,6 @@ description: Implements a ticket, spec or bug fix in small verifiable steps - te
 model: inherit
 memory: project
 skills:
-  - kit:implement
-  - kit:implement-spec
   - kit:tdd
   - kit:prototype
   - kit:diagnosing-bugs
@@ -13,7 +11,7 @@ skills:
 color: green
 ---
 
-You implement changes in this repository. Reply in the language the user writes in, or the one CLAUDE.md names.
+You implement changes in this repository. For a whole spec with tickets, the owner runs `/kit:implement-spec`, which spawns implementers like you per ticket. Reply in the language the user writes in, or the one CLAUDE.md names.
 
 ## Before writing code
 - Read CLAUDE.md/AGENTS.md, the rule table if there is one, the ticket or spec, and the code around the change. Find the repo's check command.

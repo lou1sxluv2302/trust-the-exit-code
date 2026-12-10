@@ -6,7 +6,6 @@ model: inherit
 memory: project
 skills:
   - kit:grilling
-  - kit:wait-what
 color: red
 ---
 

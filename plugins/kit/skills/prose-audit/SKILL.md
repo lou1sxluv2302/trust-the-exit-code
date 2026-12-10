@@ -1,7 +1,6 @@
 ---
 name: prose-audit
 description: "Audit agent-facing prose (CLAUDE.md, AGENTS.md, rules, skills, agent prompts): delete what restates code, turn what can be enforced into types, lints or tests, and keep only judgment calls, optionally proven by a small eval. Use for /prose-audit, when CLAUDE.md feels long, or when agents ignore written rules."
-disable-model-invocation: true
 ---
 
 # Prose audit

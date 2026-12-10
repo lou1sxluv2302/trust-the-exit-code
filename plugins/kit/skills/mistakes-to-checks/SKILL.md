@@ -1,7 +1,6 @@
 ---
 name: mistakes-to-checks
 description: "Find the mistakes agents keep repeating and make each one impossible: architecture first, then types, then a lint or CI check whose error names the fix, then a test, docs last. Proves every new check fails on a real past mistake and keeps a rule-to-enforcer table. Use after a correction you have given before, at the end of a session (retro), or for /mistakes-to-checks session|history."
-disable-model-invocation: true
 ---
 
 # Mistakes to checks

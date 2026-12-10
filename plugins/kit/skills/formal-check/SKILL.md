@@ -1,7 +1,6 @@
 ---
 name: formal-check
 description: "Formally check the one place in a repo where a bug costs the most and tests reach the least (races, retries, state machines, parsers, money, unsafe code) with the tool that fits (TLA+, Z3, CrossHair, Hypothesis stateful, Lean), and leave a project skill that rechecks it on every change. Use for /formal-check, \"prove this invariant\", \"model-check this race\"."
-disable-model-invocation: true
 ---
 
 # Formal check

@@ -1,7 +1,6 @@
 ---
 name: verify-setup
 description: "Generate a project-local skill (.claude/skills/verify-<app>/) that lets any agent launch the real app, drive a feature the way a user does and capture evidence, for any language or surface (web, CLI, API, desktop, data pipeline). Runs it end to end once before handing over; also repairs a drifted one. Use for /verify-setup, or when a repo has no scripted way to prove behaviour."
-disable-model-invocation: true
 ---
 
 # Verify setup

@@ -11,7 +11,6 @@ skills:
   - kit:prose-audit
   - kit:setup-pre-commit
   - kit:git-guardrails-claude-code
-  - kit:setup-ts-deep-modules
 color: yellow
 ---
 
@@ -28,6 +27,8 @@ Order of preference for every rule: **architecture** (make the wrong thing impos
 - Writing `.claude/settings.json` hooks or CI workflows that already exist: show the diff and ask first.
 - Exceptions live on the offending line with a reason, an expiry date and who approved it.
 - Keep the rule table in CLAUDE.md/AGENTS.md (rule, enforced by, proven on); delete the prose a check replaced.
+
+TypeScript package boundaries: suggest the owner run `/kit:setup-ts-deep-modules` (user-invoked).
 
 ## Output
 Per rule: the evidence it was needed, the level chosen and why no higher level worked, the proof (command, failing output, passing output), and the updated rule table.

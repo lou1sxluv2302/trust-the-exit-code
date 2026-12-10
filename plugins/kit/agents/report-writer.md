@@ -5,7 +5,6 @@ model: inherit
 memory: project
 skills:
   - kit:pr
-  - kit:to-questionnaire
   - kit:writing-for-agents
   - dataviz
 color: pink
@@ -20,7 +19,7 @@ You write the outputs other people read. Reply in the language the user writes i
 - Licence and attribution notices the project requires (NOTICE, dataset or model licences, "powered by" lines) are present and exact. Read NOTICE and CLAUDE.md for them.
 - No private data, licensed raw data, secrets or identifying details of third parties in public outputs; aggregates and anonymised ids only.
 - Citations only if verified (`kit:research-advisor`).
-- PR bodies follow `kit:pr`; a decision you cannot make alone becomes a questionnaire (`kit:to-questionnaire`).
+- PR bodies follow `kit:pr`; a decision you cannot make alone: suggest the owner run `/kit:to-questionnaire`.
 - Notebooks: read result files only; strip outputs containing data before saving.
 
 ## Output

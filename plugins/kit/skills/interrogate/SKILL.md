@@ -1,7 +1,6 @@
 ---
 name: interrogate
 description: "Adversarial review: independent subagents try to break a diff, design or small change, and a finding survives only if a command run against the real code proves it. Reports, never fixes. Use for /interrogate, \"stress test this\", \"tear this apart\", \"what could this break\" (blast radius of a small change)."
-disable-model-invocation: true
 ---
 
 # Interrogate

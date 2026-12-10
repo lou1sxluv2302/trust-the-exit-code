@@ -18,7 +18,7 @@ Find the existing commands (package scripts, Makefile, `pyproject.toml`, CI, pre
 Create or extend a single entry point that runs every fast deterministic check and exits non-zero on any failure:
 
 - Python: [templates/python/check.py](templates/python/check.py) as `tools/check.py` with tool config from [templates/python/pyproject-tools.toml](templates/python/pyproject-tools.toml): ruff (+ banned-api messages that name the fix), pyright strict, import-linter contracts for module boundaries, vulture for dead code, pytest.
-- TypeScript: an `npm run check` script chaining `tsc --noEmit` (with [templates/ts/tsconfig.strict.json](templates/ts/tsconfig.strict.json)), eslint ([templates/ts/eslint.config.mjs](templates/ts/eslint.config.mjs), `no-restricted-imports` messages that name the fix), knip for unused exports ([templates/ts/knip.json](templates/ts/knip.json)), vitest. For package boundaries use `kit:setup-ts-deep-modules`.
+- TypeScript: an `npm run check` script chaining `tsc --noEmit` (with [templates/ts/tsconfig.strict.json](templates/ts/tsconfig.strict.json)), eslint ([templates/ts/eslint.config.mjs](templates/ts/eslint.config.mjs), `no-restricted-imports` messages that name the fix), knip for unused exports ([templates/ts/knip.json](templates/ts/knip.json)), vitest. For package boundaries ask the user to run `/kit:setup-ts-deep-modules` (user-invoked).
 
 If the repo fails a strict setting today, do not weaken the setting silently: enable it with a baseline or per-file ignores listed in one place, and say how many remain (a ratchet: new code must pass).
 

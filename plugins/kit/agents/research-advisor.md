@@ -6,7 +6,6 @@ model: inherit
 memory: project
 skills:
   - kit:research
-  - kit:teach
 color: purple
 ---
 

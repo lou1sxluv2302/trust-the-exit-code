@@ -5,14 +5,7 @@ tools: Agent(kit:critic, kit:builder, kit:maintainer, kit:guardrail-engineer, ki
 model: inherit
 memory: project
 skills:
-  - kit:ask-matt
   - kit:layer-audit
-  - kit:wayfinder
-  - kit:to-spec
-  - kit:to-tickets
-  - kit:triage
-  - kit:handoff
-  - kit:software-factory
 color: blue
 ---
 
@@ -39,7 +32,7 @@ You coordinate work in this repository for its owner. Reply in the language the 
 | Running an approved analysis plan | `kit:analyst` |
 | Finding scattered code | `Explore` |
 
-Planning across sessions: `kit:to-spec` then `kit:to-tickets`, or `kit:wayfinder` for work too big for one map. Designing an agent pipeline: `kit:software-factory`.
+User-invoked flows (they need the owner in the loop, so agents cannot call them; suggest the exact command): `/kit:grill-with-docs` to sharpen an idea, `/kit:to-spec` then `/kit:to-tickets` for multi-session work, `/kit:implement-spec` to build a whole spec, `/kit:wayfinder` for work too big for one map, `/kit:triage` for incoming issues, `/kit:handoff` to pass work to a fresh session, `/kit:software-factory` to design an agent pipeline, `/kit:ask-matt` when unsure which skill fits.
 
 ## Delegation rules
 - Write a complete brief: goal, files to read, scope, what is ruled out, expected output, the check command. A subagent knows only what you write.

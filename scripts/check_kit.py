@@ -123,7 +123,40 @@ def check(root: Path) -> list[Finding]:
     findings += check_references(root, plugin, skill_names, agent_names)
     findings += check_leaks(root)
     findings += check_em_dash(root, forked)
+    findings += check_user_only(root, plugin, user_only_skills(skills_dir))
     return findings
+
+
+def user_only_skills(skills_dir: Path) -> set[str]:
+    """Skills with disable-model-invocation: true. Claude Code neither preloads them into
+    agents nor lets the model call them (verified 2026-12-10, Claude Code 2.1.278)."""
+    names = set()
+    if not skills_dir.exists():
+        return names
+    for skill_md in skills_dir.glob("*/SKILL.md"):
+        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8")) or {}
+        if str(fm.get("disable-model-invocation", "")).lower() == "true":
+            names.add(skill_md.parent.name)
+    return names
+
+
+def check_user_only(root: Path, plugin: Path, user_only: set[str]) -> list[Finding]:
+    out = []
+    agents_dir = plugin / "agents"
+    for path in sorted(agents_dir.glob("*.md")) if agents_dir.exists() else []:
+        fm = parse_frontmatter(path.read_text(encoding="utf-8")) or {}
+        skills = fm.get("skills") or []
+        for skill in skills if isinstance(skills, list) else []:
+            bare = skill.split(":", 1)[-1]
+            if bare in user_only:
+                out.append(Finding("ERROR", _rel(root, path), f"preloads '{skill}', which has disable-model-invocation: true and is silently skipped; drop it or tell the user to run /{PLUGIN_NAME}:{bare}"))
+    for path in sorted(plugin.rglob("*.md")) if plugin.exists() else []:
+        text = path.read_text(encoding="utf-8")
+        for clause in re.findall(r"Skill tool(?:[^.;:\n]|:(?=\S))*", text):
+            for name in re.findall(PLUGIN_NAME + r":([a-z0-9-]+)", clause):
+                if name in user_only:
+                    out.append(Finding("ERROR", _rel(root, path), f"tells the model to call '{PLUGIN_NAME}:{name}' with the Skill tool, but it is user-only (disable-model-invocation)"))
+    return out
 
 
 def check_json(root: Path) -> list[Finding]:

@@ -126,6 +126,20 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("upstream.json", json.dumps({"sources": {"o/r": {"sha": "1fffdf0c54d9", "skills": {"alpha": "skills/alpha"}}}}))
         self.assertEqual(self.repo.errors(), [])
 
+    def test_agent_preloading_user_only_skill_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: x\ndisable-model-invocation: true\n---\n")
+        self.assertFailsWith("silently skipped")
+
+    def test_skill_calling_user_only_skill_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/beta/SKILL.md", "---\nname: beta\ndescription: x\ndisable-model-invocation: true\n---\n")
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + 'Call the Skill tool with "kit:beta".\n')
+        self.assertFailsWith("user-only")
+
+    def test_mentioning_user_only_skill_as_command_passes(self) -> None:
+        self.repo.write("plugins/kit/skills/beta/SKILL.md", "---\nname: beta\ndescription: x\ndisable-model-invocation: true\n---\n")
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Ask the user to run /kit:beta.\n")
+        self.assertEqual(self.repo.errors(), [])
+
     def test_upstream_missing_skill_fails(self) -> None:
         self.repo.write("upstream.json", json.dumps({"sources": {"o/r": {"sha": "1fffdf0c54d9", "skills": {"ghost": "skills/ghost"}}}}))
         self.assertFailsWith("forked skill 'ghost' not found")

@@ -66,6 +66,8 @@ Agents read the target repo's CLAUDE.md for its commands, status file and constr
 
 `/kit:ask-matt` is the router: ask it which skill fits.
 
+Some forked skills are **user-invoked** flows that need you in the loop (`grill-me`, `grill-with-docs`, `to-spec`, `to-tickets`, `implement`, `implement-spec`, `triage`, `wayfinder`, `handoff`, `software-factory`, `improve-codebase-architecture`, `setup-ts-deep-modules`, ...). Agents cannot call them; they tell you which `/kit:` command to type.
+
 ## Developing the kit
 
 See [CLAUDE.md](CLAUDE.md). The kit checks itself: `python scripts/check_kit.py && python -m unittest discover -s tests`, and every rule in the checker has a test that must fail.
