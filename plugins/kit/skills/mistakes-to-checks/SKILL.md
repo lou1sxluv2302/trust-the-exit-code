@@ -20,7 +20,7 @@ Group mistakes into classes. A class counts once it has happened twice, or once 
 
 1. **Architecture.** One owner per piece of state, one supported way per task. Hide internals so the wrong import fails. Replace hand-synced lists with one source of truth. Delete the old way and the dead code an agent would copy.
 2. **Types.** Make the bad state unrepresentable; parse external data at the boundary.
-3. **Lint or CI check.** If bad code still compiles, add a rule whose error message names the file, type or function to use instead. If the pattern is already common, fail only on new occurrences (ratchet).
+3. **Lint or CI check.** If bad code still compiles, add a rule whose error message names the file, type or function to use instead. Prefer a rule the ecosystem's linter already ships (ruff `T201` bans `print`, `banned-api` bans imports; eslint `no-console`, `no-restricted-imports`) over a custom script; write a custom rule only when none fits. If the pattern is already common, fail only on new occurrences (ratchet).
 4. **Test.** Assert the behaviour; fix or delete a test that passes when the behaviour breaks (see `kit:test-audit`).
 5. **Docs or agent rules, last,** only for real judgment calls. Nothing fails when an agent skips them.
 
