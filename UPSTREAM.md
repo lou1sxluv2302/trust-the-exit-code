@@ -14,6 +14,8 @@ Local additions (appended blocks marked `<!-- kit: local addition -->`):
 | code-review | pointer to `kit:interrogate` for run-proven findings |
 | ask-matt | "Kit skills" section: namespacing note and the verification track |
 
+Nested attribution: `pr` contains text from Dex Horthy's `show-me` skill (humanlayer/skills, MIT); see `plugins/kit/skills/pr/CREDITS.md` and NOTICE.
+
 Not taken: `retro` (merged into `mistakes-to-checks`), `writing-beats`, `writing-fragments`, `writing-shape`, `scaffold-exercises`, `migrate-to-shoehorn`, `loop-me`, `chief-of-staff`, `perfect-docs`.
 
 ## pstack by Lauren Tan (MIT), read at `cursor/plugins@688d288e2100` (2026-12-10)

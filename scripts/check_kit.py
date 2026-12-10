@@ -28,6 +28,8 @@ KNOWN_TOOLS = {
 PLUGIN_AGENT_IGNORED_FIELDS = {"hooks", "mcpServers", "permissionMode", "initialPrompt"}
 
 EM_DASH = "\u2014"
+# Local, untracked state (agent memory, caches): never part of the published kit.
+SKIP_DIRS = {".git", ".claude", ".upstream-cache", "__pycache__"}
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 KIT_REF_RE = re.compile(r"(?<![\w-])" + PLUGIN_NAME + r":([a-z0-9][a-z0-9-]*)")
 
@@ -162,7 +164,7 @@ def check_user_only(root: Path, plugin: Path, user_only: set[str]) -> list[Findi
 def check_json(root: Path) -> list[Finding]:
     out = []
     for path in root.rglob("*.json"):
-        if ".git" in path.parts:
+        if SKIP_DIRS & set(path.relative_to(root).parts):
             continue
         try:
             json.loads(path.read_text(encoding="utf-8"))
@@ -304,7 +306,7 @@ def check_leaks(root: Path) -> list[Finding]:
 def check_em_dash(root: Path, forked: set[str]) -> list[Finding]:
     out = []
     forked_dirs = {root / PLUGIN_DIR / "skills" / name for name in forked}
-    candidates = [p for p in root.rglob("*.md") if ".git" not in p.parts]
+    candidates = [p for p in root.rglob("*.md") if not SKIP_DIRS & set(p.relative_to(root).parts)]
     for path in sorted(candidates):
         if any(d in path.parents for d in forked_dirs):
             continue

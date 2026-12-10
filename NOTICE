@@ -7,3 +7,7 @@ claude-agent-kit includes or adapts work from:
 2. pstack - https://github.com/cursor/plugins/tree/main/pstack
    MIT License, Copyright (c) 2026 Lauren Tan. Full text: LICENSES/pstack-MIT.txt
    Skills marked "adapted from pstack" in UPSTREAM.md are condensed rewrites for Claude Code.
+
+3. humanlayer/skills (show-me skill by Dex Horthy) - https://github.com/humanlayer/skills
+   MIT License. Full text: LICENSES/humanlayer-skills-MIT.txt
+   Reached this kit through mattpocock/skills: parts of plugins/kit/skills/pr/ (see its CREDITS.md).

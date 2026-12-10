@@ -49,6 +49,18 @@ class GuardHookTest(unittest.TestCase):
     def test_post_passes_clean_lint(self) -> None:
         self.assertEqual(self.run_hook("post", "src/x.py").returncode, 0)
 
+    def test_file_name_cannot_inject_a_command(self) -> None:
+        marker = self.project / "pwned.txt"
+        (self.project / ".claude/guardrails.json").write_text(json.dumps({"lint": {"*.py": f'"{sys.executable}" -c "pass" {{file}}'}}), encoding="utf-8")
+        self.run_hook("post", f"src/a.py & echo x > {marker.name} & .py")
+        self.assertFalse(marker.exists())
+
+    def test_missing_lint_tool_is_reported(self) -> None:
+        (self.project / ".claude/guardrails.json").write_text(json.dumps({"lint": {"*.py": "no-such-linter-xyz {file}"}}), encoding="utf-8")
+        result = self.run_hook("post", "src/a.py")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not found", result.stderr)
+
     def test_no_config_is_a_no_op(self) -> None:
         (self.project / ".claude/guardrails.json").unlink()
         self.assertEqual(self.run_hook("pre", "data/raw/file.csv").returncode, 0)

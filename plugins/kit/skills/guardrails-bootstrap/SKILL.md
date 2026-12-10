@@ -26,7 +26,7 @@ If the repo fails a strict setting today, do not weaken the setting silently: en
 
 1. **Pre-commit**: Python [templates/python/pre-commit-config.yaml](templates/python/pre-commit-config.yaml); JS/TS use `kit:setup-pre-commit` (Husky + lint-staged).
 2. **CI**: [templates/ci/check.yml](templates/ci/check.yml) runs exactly the local command.
-3. **Claude Code hooks**: copy [templates/hooks/guard.py](templates/hooks/guard.py) to `.claude/hooks/guard.py`, merge [templates/settings.json](templates/settings.json) into `.claude/settings.json`, and write `.claude/guardrails.json` from [templates/guardrails.json](templates/guardrails.json): `protected` globs are blocked before an edit (data, secrets, generated files, pre-registered plans), `lint` runs the per-file linter after each edit and sends failures back to the agent. For destructive git commands use `kit:git-guardrails-claude-code`.
+3. **Claude Code hooks**: copy [templates/hooks/guard.py](templates/hooks/guard.py) to `.claude/hooks/guard.py`, merge [templates/settings.json](templates/settings.json) into `.claude/settings.json`, and write `.claude/guardrails.json` from [templates/guardrails.json](templates/guardrails.json): `protected` globs are blocked before an edit (data, secrets, generated files, pre-registered plans), `lint` runs the per-file linter after each edit and sends failures back to the agent. `protected` covers Claude's file-editing tools only; a shell command can still write there, so also add `permissions.deny` rules for the riskiest paths or keep that data outside the repo. For destructive git commands use `kit:git-guardrails-claude-code`.
 
 Hooks are Python so they run on Windows too. Ask before writing `.claude/settings.json` if it already has hooks.
 

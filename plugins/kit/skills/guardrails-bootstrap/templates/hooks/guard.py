@@ -9,12 +9,16 @@ Config: .claude/guardrails.json
    "lint": {"*.py": "ruff check {file}", "*.ts": "npx eslint {file}"}}  # run after each edit
 
 Exit code 2 = block (pre) or send the lint output back to Claude (post). Exit 0 = fine.
+
+Scope: "protected" stops Claude's file-editing tools only. A shell command (Bash/PowerShell) can
+still write there; deny those with permission rules or keep the data outside the repo.
 """
 from __future__ import annotations
 
 import fnmatch
 import json
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -61,7 +65,13 @@ def post(event: dict, config: dict, project: Path) -> int:
         if not matches(rel, pattern):
             continue
         args = [part.replace("{file}", rel) for part in shlex.split(command)]
-        result = subprocess.run(args, cwd=project, capture_output=True, text=True, shell=sys.platform == "win32")
+        # No shell: a file name can never inject a command. which() finds npx.cmd etc. on Windows.
+        args[0] = shutil.which(args[0]) or args[0]
+        try:
+            result = subprocess.run(args, cwd=project, capture_output=True, text=True)
+        except FileNotFoundError:
+            print(f"Lint command not found for {rel}: {command}", file=sys.stderr)
+            return 2
         if result.returncode != 0:
             print(f"Lint failed for {rel} ({command}):\n{result.stdout}{result.stderr}".strip(), file=sys.stderr)
             return 2

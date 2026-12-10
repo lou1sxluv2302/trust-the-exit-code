@@ -20,7 +20,8 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | No em dash in kit-written files (forked files exempt) | check_kit |
 | Forked skills listed in `upstream.json` with a pinned sha | check_kit |
 | LF line endings | `.gitattributes` |
-| Hook template blocks protected paths and reports lint failures | `tests/test_guard_hook.py` |
+| Hook template blocks protected paths, reports lint failures, never runs a shell | `tests/test_guard_hook.py` |
+| Third-party text keeps its licence notice | NOTICE + LICENSES/ (prose: check nested credits, e.g. `pr/CREDITS.md`, when vendoring) |
 
 ## Judgment calls
 - Forked skills (`upstream.json`): never edit them by hand except for an appended block marked `<!-- kit: local addition -->`; record it in UPSTREAM.md. Refresh with `sync_upstream.py vendor --ref <sha>` after reading `diff --show`, then re-apply the local additions.
