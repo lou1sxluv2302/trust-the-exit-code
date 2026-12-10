@@ -143,7 +143,32 @@ def check(root: Path) -> list[Finding]:
     findings += check_em_dash(root, forked)
     findings += check_user_only(root, plugin, user_only_skills(skills_dir))
     findings += check_pinned_actions(root)
+    findings += check_roster(root, agents_dir, agent_names)
     return findings
+
+
+ROSTER_DOCS = ("README.md", "README.vi.md")
+
+
+def check_roster(root: Path, agents_dir: Path, agent_names: set[str]) -> list[Finding]:
+    """Every agent is reachable from the coordinator and listed in each README."""
+    out = []
+    coordinator = agents_dir / "coordinator.md"
+    if coordinator.exists():
+        fm = parse_frontmatter(coordinator.read_text(encoding="utf-8")) or {}
+        tools = str(fm.get("tools", ""))
+        for name in sorted(agent_names - {"coordinator"}):
+            if f"kit:{name}" not in tools:
+                out.append(Finding("ERROR", _rel(root, coordinator), f"tools Agent(...) allowlist is missing kit:{name}"))
+    for doc in ROSTER_DOCS:
+        path = root / doc
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for name in sorted(agent_names):
+            if f"`{name}`" not in text:
+                out.append(Finding("ERROR", doc, f"agent '{name}' is not listed (as `{name}`)"))
+    return out
 
 
 def user_only_skills(skills_dir: Path) -> set[str]:

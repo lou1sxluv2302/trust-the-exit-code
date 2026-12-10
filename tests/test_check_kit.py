@@ -18,6 +18,8 @@ import check_kit  # noqa: E402
 GOOD_SKILL = "---\nname: {name}\ndescription: Does a thing.\n---\n\nBody.\n"
 GOOD_AGENT = "---\nname: {name}\ndescription: An agent.\ntools: Read, Grep\nskills:\n  - kit:alpha\n---\n\nBody.\n"
 
+COORDINATOR = "---\nname: coordinator\ndescription: Routes.\ntools: {tools}\n---\n\nBody.\n"
+
 
 class Repo:
     """A minimal valid kit layout in a temp dir; tests mutate one thing each."""
@@ -121,6 +123,19 @@ class CheckKitTest(unittest.TestCase):
         agent = GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nmemory: project\nisolation: worktree")
         self.repo.write("plugins/kit/agents/probe.md", agent)
         self.assertFailsWith("memory with isolation: worktree")
+
+    def test_agent_missing_from_coordinator_allowlist_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/coordinator.md", COORDINATOR.format(tools="Agent(Explore), Read"))
+        self.assertFailsWith("missing kit:probe")
+
+    def test_agent_in_coordinator_allowlist_passes(self) -> None:
+        self.repo.write("plugins/kit/agents/coordinator.md", COORDINATOR.format(tools="Agent(kit:probe), Read"))
+        self.repo.write("README.md", "`coordinator` and `probe`\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_agent_missing_from_readme_fails(self) -> None:
+        self.repo.write("README.vi.md", "no agents here\n")
+        self.assertFailsWith("agent 'probe' is not listed")
 
     def test_worktree_isolation_without_memory_passes(self) -> None:
         agent = GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nisolation: worktree")
