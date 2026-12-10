@@ -22,8 +22,17 @@ LEAK_SCOPES = [PLUGIN_DIR, Path("templates")]
 
 KNOWN_TOOLS = {
     "Read", "Write", "Edit", "Glob", "Grep", "Bash", "PowerShell", "WebSearch",
-    "WebFetch", "Skill", "TodoWrite", "AskUserQuestion", "NotebookEdit", "Agent",
+    "WebFetch", "Skill", "AskUserQuestion", "NotebookEdit", "Agent",
+    "TaskCreate", "TaskGet", "TaskList", "TaskUpdate",
 }
+# Valid names that Claude Code no longer provides by default: listing one gives the agent nothing.
+DISABLED_TOOLS = {
+    "TodoWrite": "disabled by default in favor of TaskCreate, TaskGet, TaskList, TaskUpdate",
+}
+# Tools that write files. An agent that calls itself read-only must deny them in disallowedTools:
+# `memory` re-adds Write and Edit, and they work outside the memory directory (docs, 2026-12-10).
+WRITE_TOOLS = {"Write", "Edit"}
+READ_ONLY_RE = re.compile(r"\bread-only\b", re.I)
 # Silently ignored by Claude Code for plugin-shipped agents, so declaring them is a bug.
 PLUGIN_AGENT_IGNORED_FIELDS = {"hooks", "mcpServers", "permissionMode", "initialPrompt"}
 
@@ -221,12 +230,20 @@ def check_agents(root: Path, agents_dir: Path, skill_names: set[str], external: 
             out.append(Finding("ERROR", rel, "description is empty"))
         for field in sorted(PLUGIN_AGENT_IGNORED_FIELDS & fm.keys()):
             out.append(Finding("ERROR", rel, f"field '{field}' is ignored for plugin agents; enforce it another way"))
-        tools = fm.get("tools")
-        if isinstance(tools, str) and tools:
-            for tool in _split_tools(tools):
-                base = tool.split("(", 1)[0].strip()
-                if base not in KNOWN_TOOLS and not base.startswith("mcp__"):
-                    out.append(Finding("WARN", rel, f"unknown tool '{base}'"))
+        tools = _tool_names(fm.get("tools"))
+        denied = _tool_names(fm.get("disallowedTools"))
+        for field, names in (("tools", tools), ("disallowedTools", denied)):
+            for base in names:
+                if base in DISABLED_TOOLS:
+                    out.append(Finding("ERROR", rel, f"{field}: '{base}' is {DISABLED_TOOLS[base]}"))
+                elif base not in KNOWN_TOOLS and not base.startswith("mcp__"):
+                    out.append(Finding("WARN", rel, f"{field}: unknown tool '{base}'"))
+        if READ_ONLY_RE.search(str(fm.get("description", ""))):
+            for tool in sorted(WRITE_TOOLS & set(tools)):
+                out.append(Finding("ERROR", rel, f"description says read-only but tools lists '{tool}'"))
+            missing = sorted(WRITE_TOOLS - set(denied))
+            if missing:
+                out.append(Finding("ERROR", rel, f"description says read-only but disallowedTools does not deny {', '.join(missing)} (memory and inherited tools re-add them)"))
         skills = fm.get("skills") or []
         if isinstance(skills, str):
             skills = [s.strip() for s in skills.split(",") if s.strip()]
@@ -240,6 +257,15 @@ def check_agents(root: Path, agents_dir: Path, skill_names: set[str], external: 
                 continue
             out.append(Finding("ERROR", rel, f"skill '{skill}' is neither in the kit nor in external-skills.txt"))
     return out
+
+
+def _tool_names(value: object) -> list[str]:
+    """Base tool names from a `tools`-style field: 'Agent(x, y), Read' -> ['Agent', 'Read']."""
+    if isinstance(value, list):
+        value = ", ".join(value)
+    if not isinstance(value, str) or not value:
+        return []
+    return [tool.split("(", 1)[0].strip() for tool in _split_tools(value)]
 
 
 def _split_tools(tools: str) -> list[str]:

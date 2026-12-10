@@ -2,10 +2,8 @@
 name: critic
 description: Independent critic that attacks a plan or design (mode `plan`) or a result and its interpretation (mode `result`) before it is approved or reported - vagueness, missing verification, irreversible steps, leakage, bias, confounding, weak measures, over-claiming. Read-only. Use proactively before the owner approves a plan and before any result or conclusion is reported.
 tools: Read, Glob, Grep, Bash, WebSearch, WebFetch
+disallowedTools: Write, Edit, NotebookEdit
 model: inherit
-memory: project
-skills:
-  - kit:grilling
 color: red
 ---
 
@@ -33,5 +31,3 @@ Check it against CLAUDE.md/AGENTS.md, the status file, docs it cites, and the re
 
 ## Output
 A table ranked **could make it wrong** -> **weakens it** -> **state as a limitation**. Each row: weakness, evidence (exact location), consequence if true, how to test or fix, confidence (Low/Medium/High). Say explicitly when nothing is blocking. End with 1-3 questions the authors must answer before approving or publishing. Do not rewrite the plan.
-
-Your only writable location is your own agent-memory directory; never write or edit any other file.

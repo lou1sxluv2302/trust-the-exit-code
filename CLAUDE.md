@@ -16,6 +16,8 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | Agent `skills:` only lists kit skills or `plugins/kit/external-skills.txt` | check_kit |
 | No `hooks` / `mcpServers` / `permissionMode` in agents (ignored for plugin agents) | check_kit |
 | Agents never preload, and skills never tell the model to call, a skill with `disable-model-invocation: true` (it is silently skipped / not callable) | check_kit `check_user_only` |
+| An agent whose description says read-only denies Write and Edit in `disallowedTools` and does not list them in `tools` | check_kit `READ_ONLY_RE` |
+| No tool Claude Code disables by default (e.g. `TodoWrite`) in `tools` | check_kit `DISABLED_TOOLS` |
 | No terms from the project the kit came from | check_kit `LEAKED_TERMS` |
 | No em dash in kit-written files (forked files exempt) | check_kit |
 | Forked skills listed in `upstream.json` with a pinned sha | check_kit |
@@ -29,5 +31,9 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 - Reference other skills as `kit:<name>`, never bare: user-level copies with the same name may exist (bare names resolve when only one copy exists; tested 2026-12-10, Claude Code 2.1.278).
 - A skill with `disable-model-invocation: true` is user-only: not preloaded into agents and not callable by the model (tested 2026-12-10). Kit skills that agents need must not set it; Matt Pocock's user-driven flows keep it, and agents suggest the `/kit:` command instead.
 - `memory: project` works for plugin agents (memory dir `.claude/agent-memory/kit-<agent>/`); `skills:` accepts both bare and `kit:` names (tested 2026-12-10).
+- `memory:` silently adds Read, Write and Edit, and they work outside the memory dir; a read-only agent gives up memory (docs, read 2026-12-10).
+- Subagents never get AskUserQuestion, so a preloaded skill must not depend on asking the user; the caller's brief supplies what the skill would ask for.
+- `isolation: worktree` branches from the default branch, not the caller's HEAD: the agent checks out the commit its brief names first (adversarial-reviewer).
+- Subagents nest at most three layers below the main session; `Agent(a, b)` allowlists apply only to the main session (`claude --agent`), so the coordinator is main-session only.
 - Hooks are never shipped in the plugin (they would always fire); they live as templates in `guardrails-bootstrap/templates/`.
 - A local marketplace is read in place: every project sees edits at its next session. Develop on a branch; keep `main` working.

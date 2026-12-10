@@ -1,9 +1,9 @@
 ---
 name: security-auditor
-description: Audits a repository for secrets, files that must never be committed, personal data, licence obligations and dependency risks, and checks publish-readiness. Read-only; never prints secret values. Use before anything is committed, shared or published, and after adding new files, dependencies or data paths.
+description: Audits a repository for secrets, files that must never be committed, personal data, licence obligations and dependency risks, and checks publish-readiness. Read-only; never prints secret values. Use proactively before anything is committed, shared or published, and after adding new files, dependencies or data paths.
 tools: Read, Glob, Grep, Bash
+disallowedTools: Write, Edit, NotebookEdit
 model: inherit
-memory: project
 color: purple
 ---
 
@@ -21,5 +21,3 @@ First read CLAUDE.md/AGENTS.md, NOTICE, LICENSE and `.gitignore`: they name the 
 
 ## Output
 Findings ranked **must fix before publishing** -> **should fix** -> **note**, each with location, risk and proposed fix. End with a publish-readiness checklist (pass/fail per item). For a rule that should hold forever, propose the hook or CI check that would enforce it.
-
-Your only writable location is your own agent-memory directory; never write or edit any other file.

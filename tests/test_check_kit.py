@@ -75,6 +75,24 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("kit:alpha", "kit:nope"))
         self.assertFailsWith("neither in the kit nor in external-skills.txt")
 
+    def test_agent_disabled_tool_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, TodoWrite"))
+        self.assertFailsWith("'TodoWrite' is disabled by default")
+
+    def test_read_only_agent_without_disallowed_tools_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("An agent.", "An agent. Read-only."))
+        self.assertFailsWith("disallowedTools does not deny Edit, Write")
+
+    def test_read_only_agent_listing_write_fails(self) -> None:
+        agent = GOOD_AGENT.format(name="probe").replace("An agent.", "Read-only agent.").replace("Read, Grep", "Read, Write\ndisallowedTools: Write, Edit")
+        self.repo.write("plugins/kit/agents/probe.md", agent)
+        self.assertFailsWith("tools lists 'Write'")
+
+    def test_read_only_agent_with_disallowed_tools_passes(self) -> None:
+        agent = GOOD_AGENT.format(name="probe").replace("An agent.", "Read-only agent.").replace("Read, Grep", "Read, Grep\ndisallowedTools: Write, Edit, NotebookEdit")
+        self.repo.write("plugins/kit/agents/probe.md", agent)
+        self.assertEqual(self.repo.errors(), [])
+
     def test_agent_external_skill_passes(self) -> None:
         self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("kit:alpha", "simplify"))
         self.assertEqual(self.repo.errors(), [])
