@@ -1,0 +1,32 @@
+# Upstream sources
+
+Machine-readable source of truth: `upstream.json`. This file records why and what changed.
+
+## mattpocock/skills (MIT), forked at `1fffdf0c54d9` (2026-12-09)
+
+30 skills copied by `scripts/sync_upstream.py vendor`. Every copy gets one mechanical transform: quoted skill names after "Skill tool" become `kit:<name>`, so they resolve to the kit copy even when a user-level copy exists. `agents/openai.yaml` (Codex metadata) is dropped.
+
+Local additions (appended blocks marked `<!-- kit: local addition -->`):
+
+| Skill | Addition |
+|---|---|
+| tdd | pointer to `kit:test-audit` for auditing existing tests |
+| code-review | pointer to `kit:interrogate` for run-proven findings |
+| ask-matt | "Kit skills" section: namespacing note and the verification track |
+
+Not taken: `retro` (merged into `mistakes-to-checks`), `writing-beats`, `writing-fragments`, `writing-shape`, `scaffold-exercises`, `migrate-to-shoehorn`, `loop-me`, `chief-of-staff`, `perfect-docs`.
+
+## pstack by Lauren Tan (MIT), read at `cursor/plugins@688d288e2100` (2026-12-10)
+
+Not vendored. Condensed rewrites for Claude Code, without the Cursor-only parts (multi-model routing, bugbot, automations):
+
+| Kit skill | From |
+|---|---|
+| mistakes-to-checks | `correct` (+ Matt Pocock's `retro` categories) |
+| prose-audit | `no-prose` |
+| test-audit | `principle-test-behavior-not-implementation` |
+| verify-setup | `create-verification-skill`, `maintain-verification-skill` |
+| formal-check | `create-formal-verification-skill` |
+| interrogate | `interrogate`, `blast-radius` |
+
+`layer-audit`, `guardrails-bootstrap` and `runtime-guards` are new; the seven layers come from Lauren Tan's AI Engineer talk "All Code Is Slop (Except Mine)" (https://ai.engineer/code/2026/talks/lauren-tan).

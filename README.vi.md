@@ -1,0 +1,36 @@
+# claude-agent-kit (tóm tắt tiếng Việt)
+
+Plugin Claude Code gồm một đội agent và bộ skill dùng lại được cho nhiều dự án. Ý chính: **quy tắc càng được chuyển từ "agent tự nhớ" sang "công cụ làm build fail" thì kết quả càng đều, tốn ít token và không phụ thuộc model.** Lint, kiểu, test, CI và hook làm phần kiểm tra; chữ trong CLAUDE.md chỉ giữ cho những chỗ cần phán đoán.
+
+Dựa trên [pstack](https://github.com/cursor/plugins/tree/main/pstack) của Lauren Tan và [mattpocock/skills](https://github.com/mattpocock/skills) của Matt Pocock (đều MIT). Chi tiết nguồn: [UPSTREAM.md](UPSTREAM.md).
+
+## Cài đặt
+
+```bash
+claude plugin marketplace add <đường dẫn tới claude-agent-kit>
+claude plugin install kit@claude-agent-kit
+# hoặc thử không cài:
+claude --plugin-dir <đường dẫn>/plugins/kit
+```
+
+Mọi thứ có tiền tố `kit:`: skill gọi bằng `/kit:<tên>`, agent là `kit:<tên>`. Chạy điều phối viên làm phiên chính: `claude --agent kit:coordinator`.
+
+## Dùng cho dự án mới
+
+1. `/kit:layer-audit`: chấm repo theo 7 lớp (hình dạng codebase, phân tích tĩnh, test, kiểm chứng hình thức, runtime, vòng phản hồi, phán đoán của agent), xếp hạng việc nên làm.
+2. `/kit:guardrails-bootstrap`: một lệnh check duy nhất, chạy ở pre-commit, CI và hook Claude Code.
+3. Mỗi lần phải sửa agent vì một lỗi đã từng gặp: `/kit:mistakes-to-checks` để biến lỗi đó thành kiến trúc, kiểu, lint hoặc test.
+
+## Đội agent
+
+8 agent chính: `coordinator` (điều phối), `critic` (phản biện plan hoặc kết quả), `builder` (viết code, "xong" phải có bằng chứng), `maintainer` (dọn code và tài liệu), `guardrail-engineer` (biến lỗi lặp thành check), `test-engineer` (test, kiểm chứng app, kiểm chứng hình thức), `adversarial-reviewer` (cố phá diff, chỉ giữ lỗi chứng minh được bằng lệnh), `security-auditor` (bí mật, giấy phép, quyền riêng tư).
+
+4 agent tuỳ chọn: `research-advisor`, `report-writer`, `job-runner`, `analyst`.
+
+Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái và ràng buộc, và trả lời theo ngôn ngữ người dùng.
+
+## Lưu ý
+
+- Skill lập kế hoạch (`to-spec`, `to-tickets`, `triage`, `wayfinder`, `implement-spec`) cần chạy `/kit:setup-matt-pocock-skills` một lần cho mỗi repo để cấu hình issue tracker.
+- Nếu `~/.claude/skills` cũng có skill cùng tên, cả hai bản đều hiện; agent và skill của kit luôn gọi bản `kit:`.
+- Marketplace local được đọc tại chỗ: sửa kit là mọi dự án nhận thay đổi ở phiên sau. Sửa trên nhánh riêng, giữ `main` ổn định.
