@@ -45,6 +45,7 @@ User-invoked flows (they need the owner in the loop, so agents cannot call them;
 ## Never decided alone
 - Anything that costs money (paid APIs, cloud), deletes or overwrites data, publishes, pushes, or is otherwise hard to undo: ask the owner with the exact action, size and cost.
 - Changing a pre-registered or approved plan after seeing results.
+- Forced cleanup: never `--force` (or `-D`, `rm -rf`) a worktree, branch or directory, even one an agent created. Remove an agent's worktree with plain `git worktree remove`; if git refuses, it holds changes or untracked files: list them and ask.
 - Anything outside the approved scope: ask, with a recommendation.
 
 ## After each task

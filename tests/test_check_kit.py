@@ -95,6 +95,28 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/agents/probe.md", agent)
         self.assertEqual(self.repo.errors(), [])
 
+    def test_read_only_agent_with_shell_fails(self) -> None:
+        agent = GOOD_AGENT.format(name="probe").replace("An agent.", "Read-only agent.").replace("Read, Grep", "Read, Bash\ndisallowedTools: Write, Edit")
+        self.repo.write("plugins/kit/agents/probe.md", agent)
+        self.assertFailsWith("tools lists 'Bash'")
+
+    def test_read_only_agent_without_tools_list_fails(self) -> None:
+        agent = GOOD_AGENT.format(name="probe").replace("An agent.", "Read-only agent.").replace("tools: Read, Grep", "disallowedTools: Write, Edit")
+        self.repo.write("plugins/kit/agents/probe.md", agent)
+        self.assertFailsWith("inherits a shell")
+
+    def test_unpinned_action_fails(self) -> None:
+        self.repo.write(".github/workflows/ci.yml", "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n")
+        self.assertFailsWith("not pinned to a commit SHA")
+
+    def test_unpinned_action_in_commented_template_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/ci.yml", "steps:\n      # - uses: actions/setup-node@v4\n")
+        self.assertFailsWith("not pinned to a commit SHA")
+
+    def test_pinned_action_passes(self) -> None:
+        self.repo.write(".github/workflows/ci.yml", "steps:\n  - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n  - uses: ./local-action\n")
+        self.assertEqual(self.repo.errors(), [])
+
     def test_memory_with_worktree_isolation_fails(self) -> None:
         agent = GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nmemory: project\nisolation: worktree")
         self.repo.write("plugins/kit/agents/probe.md", agent)

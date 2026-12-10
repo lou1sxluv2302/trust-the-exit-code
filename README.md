@@ -50,7 +50,7 @@ If you also have the same skills installed at user level (`~/.claude/skills/tdd`
 | `guardrail-engineer` | turns rules and repeated mistakes into checks |
 | `test-engineer` | behaviour tests, test audits, app verification, formal checks |
 | `adversarial-reviewer` | tries to break a diff; keeps only findings a command proves |
-| `security-auditor` | secrets, licences, privacy, publish-readiness; read-only |
+| `security-auditor` | secrets, licences, privacy, publish-readiness; never edits files |
 | `research-advisor` (optional) | verified sources and method choice |
 | `report-writer` (optional) | README, reports, PR bodies from result files only |
 | `job-runner` (optional) | long resumable jobs with locks and stop rules |

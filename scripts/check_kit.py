@@ -36,6 +36,9 @@ DISABLED_TOOLS = {
 # Tools that write files. An agent that calls itself read-only must deny them in disallowedTools:
 # `memory` re-adds Write and Edit, and they work outside the memory directory (docs, 2026-12-10).
 WRITE_TOOLS = {"Write", "Edit"}
+# A shell can write anything, and Claude Code ignores command patterns in an agent's `tools` and
+# turns `disallowedTools: Bash(x)` into no Bash at all (tested 2026-12-10). So a read-only agent has none.
+SHELL_TOOLS = {"Bash", "PowerShell"}
 READ_ONLY_RE = re.compile(r"\bread-only\b", re.I)
 # Silently ignored by Claude Code for plugin-shipped agents, so declaring them is a bug.
 PLUGIN_AGENT_IGNORED_FIELDS = {"hooks", "mcpServers", "permissionMode", "initialPrompt"}
@@ -139,6 +142,7 @@ def check(root: Path) -> list[Finding]:
     findings += check_leaks(root)
     findings += check_em_dash(root, forked)
     findings += check_user_only(root, plugin, user_only_skills(skills_dir))
+    findings += check_pinned_actions(root)
     return findings
 
 
@@ -243,8 +247,10 @@ def check_agents(root: Path, agents_dir: Path, skill_names: set[str], external: 
                 elif base not in KNOWN_TOOLS and not base.startswith("mcp__"):
                     out.append(Finding("WARN", rel, f"{field}: unknown tool '{base}'"))
         if READ_ONLY_RE.search(str(fm.get("description", ""))):
-            for tool in sorted(WRITE_TOOLS & set(tools)):
+            for tool in sorted((WRITE_TOOLS | SHELL_TOOLS) & set(tools)):
                 out.append(Finding("ERROR", rel, f"description says read-only but tools lists '{tool}'"))
+            if not tools:
+                out.append(Finding("ERROR", rel, "description says read-only but has no tools list, so it inherits a shell"))
             missing = sorted(WRITE_TOOLS - set(denied))
             if missing:
                 out.append(Finding("ERROR", rel, f"description says read-only but disallowedTools does not deny {', '.join(missing)} (memory and inherited tools re-add them)"))
@@ -315,6 +321,23 @@ def strip_code(text: str) -> str:
     """Drop fenced blocks and inline code: links there are examples, not navigation."""
     text = re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)
     return re.sub(r"`[^`\n]*`", "", text)
+
+
+USES_RE = re.compile(r"^[\s#-]*uses:\s*([^\s@]+)@(\S+)", re.M)
+
+
+def check_pinned_actions(root: Path) -> list[Finding]:
+    """Every third-party action, also in commented template lines, is pinned to a full commit SHA:
+    a tag can be moved to malicious code after review."""
+    out = []
+    files = list((root / ".github").rglob("*.y*ml")) + list((root / PLUGIN_DIR).rglob("*.y*ml"))
+    for path in sorted(files):
+        for action, ref in USES_RE.findall(path.read_text(encoding="utf-8")):
+            if action.startswith(("./", "docker://")):
+                continue
+            if not re.fullmatch(r"[0-9a-f]{40}", ref):
+                out.append(Finding("ERROR", _rel(root, path), f"action '{action}@{ref}' is not pinned to a commit SHA; use @<sha> # <version>"))
+    return out
 
 
 def load_leaked_terms(root: Path) -> list[str]:

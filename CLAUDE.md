@@ -16,7 +16,8 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | Agent `skills:` only lists kit skills or `plugins/kit/external-skills.txt` | check_kit |
 | No `hooks` / `mcpServers` / `permissionMode` in agents (ignored for plugin agents) | check_kit |
 | Agents never preload, and skills never tell the model to call, a skill with `disable-model-invocation: true` (it is silently skipped / not callable) | check_kit `check_user_only` |
-| An agent whose description says read-only denies Write and Edit in `disallowedTools` and does not list them in `tools` | check_kit `READ_ONLY_RE` |
+| An agent whose description says read-only has an explicit `tools` list with no Write, Edit, Bash or PowerShell, and denies Write and Edit in `disallowedTools` | check_kit `READ_ONLY_RE` |
+| GitHub Actions (repo workflows and kit CI templates, commented lines too) are pinned to a commit SHA, version in a comment | check_kit `check_pinned_actions` |
 | No tool Claude Code disables by default (e.g. `TodoWrite`) in `tools` | check_kit `DISABLED_TOOLS` |
 | No agent combines `memory` with `isolation: worktree` (memory lands in the discarded worktree) | check_kit |
 | No terms from the project the kit came from | check_kit `check_leaks`; the terms live only in the gitignored `.leaked-terms` and the `KIT_LEAKED_TERMS` CI secret, never in the repo (without them the check warns and skips) |
@@ -33,6 +34,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 - A skill with `disable-model-invocation: true` is user-only: not preloaded into agents and not callable by the model (tested 2026-12-10). Kit skills that agents need must not set it; Matt Pocock's user-driven flows keep it, and agents suggest the `/kit:` command instead.
 - `memory: project` works for plugin agents (memory dir `.claude/agent-memory/kit-<agent>/`); `skills:` accepts both bare and `kit:` names (tested 2026-12-10).
 - `memory:` silently adds Read, Write and Edit, and they work outside the memory dir; a read-only agent gives up memory (docs, read 2026-12-10).
+- Bash cannot be limited per command in agent frontmatter: `tools: Bash(git status*)` still gives full Bash, and `disallowedTools: Bash(echo *)` removes Bash entirely (tested 2026-12-10). An agent that needs a shell is not read-only and must not say so (security-auditor); one that must be read-only has no shell (critic).
 - Subagents never get AskUserQuestion, so a preloaded skill must not depend on asking the user; the caller's brief supplies what the skill would ask for.
 - `isolation: worktree` branches from the default branch, not the caller's HEAD: the agent checks out the commit its brief names first (adversarial-reviewer). Its memory would be written inside that worktree and deleted with it (seen in a smoke test, 2026-12-10), so such an agent has no `memory`.
 - Models: agents whose judgment decides the outcome (`coordinator`, `critic`, `adversarial-reviewer`) use `inherit`; agents that execute a detailed brief whose result is verified afterwards use `sonnet`. A smoke test with every agent on Opus spent 96% of its estimated cost there (2026-12-10).
