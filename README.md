@@ -10,7 +10,7 @@ Install once at user scope and every project on the machine sees the kit.
 
 ```bash
 # from GitHub, no clone (update later: claude plugin marketplace update claude-agent-kit)
-claude plugin marketplace add <github-user>/claude-agent-kit
+claude plugin marketplace add lou1sxluv2302/claude-agent-kit
 claude plugin install kit@claude-agent-kit
 
 # from a clone, to change the kit (read in place: `git pull` and the next session uses it)

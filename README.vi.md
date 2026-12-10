@@ -10,7 +10,7 @@ Cài một lần ở phạm vi user là mọi project trên máy đều dùng đ
 
 ```bash
 # từ GitHub, không cần clone (cập nhật: claude plugin marketplace update claude-agent-kit)
-claude plugin marketplace add <github-user>/claude-agent-kit
+claude plugin marketplace add lou1sxluv2302/claude-agent-kit
 claude plugin install kit@claude-agent-kit
 
 # từ bản clone, nếu muốn sửa kit (đọc trực tiếp: `git pull` là session sau dùng bản mới)
