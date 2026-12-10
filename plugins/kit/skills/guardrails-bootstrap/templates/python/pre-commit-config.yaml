@@ -1,0 +1,15 @@
+# Save as .pre-commit-config.yaml, then: pre-commit install
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.0  # pin; update with `pre-commit autoupdate`
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: check
+        name: project check (types, imports, dead code)
+        entry: python -m tools.check --fast
+        language: system
+        pass_filenames: false

@@ -1,0 +1,22 @@
+# Save as .github/workflows/check.yml. It runs the SAME command as local development.
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Python: uncomment
+      # - uses: actions/setup-python@v5
+      #   with: { python-version: "3.11", cache: pip }
+      # - run: pip install -r requirements-dev.txt
+      # - run: python -m tools.check
+      # TypeScript: uncomment
+      # - uses: actions/setup-node@v4
+      #   with: { node-version: 22, cache: npm }
+      # - run: npm ci
+      # - run: npm run check
+      - run: echo "Replace this step with the project's single check command" && exit 1

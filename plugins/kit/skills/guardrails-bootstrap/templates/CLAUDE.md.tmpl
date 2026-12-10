@@ -1,0 +1,23 @@
+# <Project name>
+
+<One paragraph: what this is and who uses it. Only what an agent cannot see in the code.>
+
+## Commands
+- Check everything: `<one command>` (CI runs the same command)
+- Run the app: `<command>`
+
+## Done means
+1. The change is exercised the way a user would (run it, read the real value), not "it compiles".
+2. `<check command>` passes locally.
+3. Any number you report was measured, and you can say what limits it.
+4. New behaviour has a test that fails without the change.
+
+## Rules and what enforces them
+Rules no tool enforces yet are debts: move them down a layer with `/kit:mistakes-to-checks`.
+
+| Rule | Enforced by | Proven on |
+|---|---|---|
+| <rule> | <lint rule / type / test / hook / prose only> | <commit or test name> |
+
+## Judgment calls (cannot be checked)
+- <only what needs context to decide>
