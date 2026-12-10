@@ -25,7 +25,7 @@ For a team, declare the marketplace and plugin in the project's `.claude/setting
 
 Requirements and caveats:
 - Tested on Claude Code 2.1.278; older versions may lack `disallowedTools` or `isolation: worktree` for agents.
-- Nine agents run on `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` and `ui-reviewer` use the session's model.
+- Ten agents run on `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` and `ui-reviewer` use the session's model.
 - `maintainer` preloads `simplify`, `report-writer` preloads `dataviz` and `ui-reviewer` preloads `ui-ux-pro-max`, which the kit does not ship ([external-skills.txt](plugins/kit/external-skills.txt)). Without them the agents still work, minus that skill.
 
 In each project, agents work best with a CLAUDE.md that names the check command and a status file; then run the steps in [Start on a new repo](#start-on-a-new-repo).
@@ -66,6 +66,7 @@ If you also have the same skills installed at user level (`~/.claude/skills/tdd`
 | `test-engineer` | behaviour tests, test audits, app verification, formal checks |
 | `adversarial-reviewer` | tries to break a diff; keeps only findings a command proves |
 | `security-auditor` | secrets, licences, privacy, publish-readiness; never edits files |
+| `dependency-upgrader` | fixes vulnerable dependencies one package at a time, with supply-chain guards (release-age cooldown, package identity, install scripts) |
 | `research-advisor` (optional) | verified sources and method choice |
 | `report-writer` (optional) | README, reports, PR bodies from result files only |
 | `job-runner` (optional) | long resumable jobs with locks and stop rules |
@@ -88,6 +89,7 @@ flowchart LR
     TE["test-engineer"]
     M["maintainer"]
     JR["job-runner"] --> AN["analyst"]
+    DU["dependency-upgrader"]
   end
   subgraph VERIFY["Verify"]
     AR["adversarial-reviewer"]
@@ -103,6 +105,7 @@ flowchart LR
   AR -. findings .-> B
   AN --> CR
   AR & CR & SA & UI --> RW --> G2
+  SA -. vulnerable dependency .-> DU
 
   subgraph LOOP["Guardrail loop"]
     MX["repeated mistake"] --> GE["guardrail-engineer"] --> CC["one check command:<br/>types, lint, CI, hooks"]

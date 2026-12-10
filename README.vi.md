@@ -25,7 +25,7 @@ Cho team: khai báo marketplace và plugin trong `.claude/settings.json` của p
 
 Yêu cầu và lưu ý:
 - Đã kiểm trên Claude Code 2.1.278; bản cũ hơn có thể chưa hỗ trợ `disallowedTools` hay `isolation: worktree` cho agent.
-- 9 agent chạy `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` và `ui-reviewer` dùng model của session.
+- 10 agent chạy `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` và `ui-reviewer` dùng model của session.
 - `maintainer` preload `simplify`, `report-writer` preload `dataviz` và `ui-reviewer` preload `ui-ux-pro-max`, các skill không nằm trong kit ([external-skills.txt](plugins/kit/external-skills.txt)). Thiếu chúng thì agent vẫn chạy, chỉ không có skill đó.
 
 Mỗi project nên có CLAUDE.md ghi check command và file trạng thái, rồi làm theo mục "Dùng cho dự án mới" bên dưới.
@@ -40,7 +40,7 @@ Mọi thứ có tiền tố `kit:`: skill gọi bằng `/kit:<tên>`, agent là 
 
 ## Đội agent
 
-8 agent chính: `coordinator` (điều phối), `critic` (phản biện plan hoặc kết quả), `builder` (viết code, "xong" phải có bằng chứng), `maintainer` (dọn code và tài liệu), `guardrail-engineer` (biến lỗi lặp thành check), `test-engineer` (test, kiểm chứng app, kiểm chứng hình thức), `adversarial-reviewer` (cố phá diff, chỉ giữ lỗi chứng minh được bằng lệnh), `security-auditor` (bí mật, giấy phép, quyền riêng tư).
+9 agent chính: `coordinator` (điều phối), `critic` (phản biện plan hoặc kết quả), `builder` (viết code, "xong" phải có bằng chứng), `maintainer` (dọn code và tài liệu), `guardrail-engineer` (biến lỗi lặp thành check), `test-engineer` (test, kiểm chứng app, kiểm chứng hình thức), `adversarial-reviewer` (cố phá diff, chỉ giữ lỗi chứng minh được bằng lệnh), `security-auditor` (bí mật, giấy phép, quyền riêng tư), `dependency-upgrader` (vá thư viện có lỗ hổng từng gói một, có chốt chặn tấn công chuỗi cung ứng).
 
 5 agent tuỳ chọn: `research-advisor`, `report-writer`, `job-runner`, `analyst`, `ui-reviewer` (render giao diện và hình ảnh, đo tràn chữ, độ tương phản, cỡ chữ, rồi review thứ bậc và câu chữ; chỉ báo cáo).
 
@@ -60,6 +60,7 @@ flowchart LR
     TE["test-engineer"]
     M["maintainer"]
     JR["job-runner"] --> AN["analyst"]
+    DU["dependency-upgrader"]
   end
   subgraph VERIFY["Kiểm chứng"]
     AR["adversarial-reviewer"]
@@ -75,6 +76,7 @@ flowchart LR
   AR -. findings .-> B
   AN --> CR
   AR & CR & SA & UI --> RW --> G2
+  SA -. lỗ hổng thư viện .-> DU
 
   subgraph LOOP["Vòng guardrail"]
     MX["lỗi lặp lại"] --> GE["guardrail-engineer"] --> CC["một check command:<br/>types, lint, CI, hooks"]

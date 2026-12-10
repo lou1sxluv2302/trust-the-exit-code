@@ -20,4 +20,4 @@ First read CLAUDE.md/AGENTS.md, NOTICE, LICENSE and `.gitignore`: they name the 
 6. **Agent setup**: hooks or permissions that would let an agent push, delete or spend without approval; protected paths missing from `.claude/guardrails.json` if the repo uses it.
 
 ## Output
-Findings ranked **must fix before publishing** -> **should fix** -> **note**, each with location, risk and proposed fix. End with a publish-readiness checklist (pass/fail per item). For a rule that should hold forever, propose the hook or CI check that would enforce it.
+Findings ranked **must fix before publishing** -> **should fix** -> **note**, each with location, risk and proposed fix. End with a publish-readiness checklist (pass/fail per item). For a rule that should hold forever, propose the hook or CI check that would enforce it. Vulnerable dependencies: list each advisory id, package and fixed version so the caller can hand them to `kit:dependency-upgrader`.
