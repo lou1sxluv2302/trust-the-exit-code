@@ -93,6 +93,16 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/agents/probe.md", agent)
         self.assertEqual(self.repo.errors(), [])
 
+    def test_memory_with_worktree_isolation_fails(self) -> None:
+        agent = GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nmemory: project\nisolation: worktree")
+        self.repo.write("plugins/kit/agents/probe.md", agent)
+        self.assertFailsWith("memory with isolation: worktree")
+
+    def test_worktree_isolation_without_memory_passes(self) -> None:
+        agent = GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nisolation: worktree")
+        self.repo.write("plugins/kit/agents/probe.md", agent)
+        self.assertEqual(self.repo.errors(), [])
+
     def test_agent_external_skill_passes(self) -> None:
         self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("kit:alpha", "simplify"))
         self.assertEqual(self.repo.errors(), [])

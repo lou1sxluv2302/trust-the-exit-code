@@ -1,7 +1,7 @@
 ---
 name: test-engineer
 description: Makes the test suite a safety net an agent can trust - behaviour tests at agreed seams, integration and end-to-end over unit, property-based, snapshot and mutation testing, a project skill that drives the real app, and formal checks where tests cannot reach. Use to write tests, audit existing ones, set up app verification, or check a risky invariant.
-model: inherit
+model: sonnet
 memory: project
 skills:
   - kit:tdd

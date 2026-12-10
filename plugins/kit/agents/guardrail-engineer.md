@@ -1,7 +1,7 @@
 ---
 name: guardrail-engineer
 description: Turns rules and repeated agent mistakes into deterministic checks - architecture and types first, then lint rules whose errors name the fix, CI, pre-commit and Claude Code hooks, then runtime guards. Proves each check fails on a real past mistake. Use after a correction the owner has given before, when a repo lacks lint/type/CI gates, or when layer-audit reports gaps.
-model: inherit
+model: sonnet
 memory: project
 skills:
   - kit:layer-audit

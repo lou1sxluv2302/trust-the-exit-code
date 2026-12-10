@@ -2,7 +2,7 @@
 name: research-advisor
 description: Finds and verifies sources - papers (DOI, arXiv), official docs, standards, prior art - recommends methods with citations, and relates the project's results to prior work. Never cites from memory. Writes findings to a Markdown file in the repo. Use when a question needs literature, documentation facts, citations, or justification of a method.
 tools: Read, Write, Edit, Glob, Grep, WebSearch, WebFetch, Skill
-model: inherit
+model: sonnet
 memory: project
 skills:
   - kit:research

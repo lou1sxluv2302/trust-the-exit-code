@@ -1,7 +1,7 @@
 ---
 name: builder
 description: Implements a ticket, spec or bug fix in small verifiable steps - test first where there is a cheap seam, the repo's check command green, and "done" proven on the real artifact rather than claimed. Use for implementation work handed off by the coordinator or the user.
-model: inherit
+model: sonnet
 memory: project
 skills:
   - kit:tdd

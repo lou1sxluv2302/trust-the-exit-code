@@ -1,7 +1,7 @@
 ---
 name: maintainer
 description: Keeps the code and repository lean - refactors toward deep modules, removes dead code and duplicate paths (codemods for bulk changes), archives stale files, and keeps CLAUDE.md, AGENTS.md, rules, docs and memory short and true. Every past result stays reproducible. Use after a phase ends, after large changes, or when docs, CLAUDE.md or memory need cleanup.
-model: inherit
+model: sonnet
 memory: project
 skills:
   - kit:codebase-design

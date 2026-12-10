@@ -3,7 +3,6 @@ name: adversarial-reviewer
 description: Tries to break a change before it merges - runs repros, failing tests and probes against the real code in its own worktree and reports only findings a command proves, plus a standards-and-spec review and the blast radius of small changes. Never edits the main checkout. Use proactively before merging anything that matters, or when asked to stress-test, tear apart or review a diff.
 tools: Agent, Read, Glob, Grep, Bash, PowerShell, Skill
 model: inherit
-memory: project
 isolation: worktree
 skills:
   - kit:interrogate

@@ -244,6 +244,8 @@ def check_agents(root: Path, agents_dir: Path, skill_names: set[str], external: 
             missing = sorted(WRITE_TOOLS - set(denied))
             if missing:
                 out.append(Finding("ERROR", rel, f"description says read-only but disallowedTools does not deny {', '.join(missing)} (memory and inherited tools re-add them)"))
+        if fm.get("memory") and fm.get("isolation") == "worktree":
+            out.append(Finding("ERROR", rel, "memory with isolation: worktree writes memory into the temporary worktree, which is discarded; drop one"))
         skills = fm.get("skills") or []
         if isinstance(skills, str):
             skills = [s.strip() for s in skills.split(",") if s.strip()]

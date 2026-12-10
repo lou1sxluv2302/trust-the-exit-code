@@ -1,7 +1,7 @@
 ---
 name: job-runner
 description: Runs and monitors long jobs - data collection, batch processing, GPU or CPU pipelines, paid API runs - as single resumable commands with locks, stop rules and status checks, and recovers failures without restarting from scratch. Use to start, resume, check or recover a long job, or when asked about job progress.
-model: inherit
+model: sonnet
 memory: project
 color: yellow
 ---
