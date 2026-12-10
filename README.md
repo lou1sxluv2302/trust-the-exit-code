@@ -58,6 +58,47 @@ If you also have the same skills installed at user level (`~/.claude/skills/tdd`
 
 Agents read the target repo's CLAUDE.md for its commands, status file and constraints, and reply in the language the user writes in.
 
+## Workflow
+
+```mermaid
+flowchart LR
+  subgraph PLAN["Plan"]
+    CP["critic: plan"]
+    RA["research-advisor"]
+  end
+  G1{{"owner approves plan"}}
+  subgraph BUILD["Build"]
+    B["builder"]
+    TE["test-engineer"]
+    M["maintainer"]
+    JR["job-runner"] --> AN["analyst"]
+  end
+  subgraph VERIFY["Verify"]
+    AR["adversarial-reviewer"]
+    CR["critic: result"]
+    SA["security-auditor"]
+  end
+  RW["report-writer"]
+  G2{{"owner: cost, delete, push, publish"}}
+
+  CP --> G1 --> BUILD
+  B -- diff --> AR
+  AR -. findings .-> B
+  AN --> CR
+  AR & CR & SA --> RW --> G2
+
+  subgraph LOOP["Guardrail loop"]
+    MX["repeated mistake"] --> GE["guardrail-engineer"] --> CC["one check command:<br/>types, lint, CI, hooks"]
+  end
+  AR -. same defect again .-> MX
+  CC -. gates every change .-> BUILD
+
+  classDef gate fill:#e4002b,stroke:#e4002b,color:#fff
+  class G1,G2 gate
+```
+
+Agents never call each other: the `coordinator` relays every hand-off and checks the result against the real files. Red nodes are decisions only the owner makes. Nothing starts on its own: Claude delegates to an agent when a task matches its description (critic, adversarial-reviewer and security-auditor are marked "use proactively"), you name one, or you run the whole session as the coordinator.
+
 ## Skills
 
 **Kit skills** (new or adapted from pstack): `layer-audit`, `mistakes-to-checks`, `prose-audit`, `guardrails-bootstrap`, `runtime-guards`, `test-audit`, `verify-setup`, `formal-check`, `interrogate`.
