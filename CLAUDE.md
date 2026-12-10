@@ -26,7 +26,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | Forked skills listed in `upstream.json` with a pinned sha | check_kit |
 | LF line endings | `.gitattributes` |
 | Hook template blocks protected paths, reports lint failures, never runs a shell | `tests/test_guard_hook.py` |
-| In `docs/**/*.svg`, no text overflows its container rect or the canvas, no text is crossed by a stroked line/path/rect border, no two texts overlap, measured in Arial | `check_svg.py` |
+| In `docs/**/*.svg`, no text overflows its container rect or the canvas, no text is crossed by a stroked line/path/rect border, no two texts overlap, measured with the bundled Liberation Sans (Arial metrics) | `check_svg.py` |
 | Third-party text keeps its licence notice | NOTICE + LICENSES/ (prose: check nested credits, e.g. `pr/CREDITS.md`, when vendoring) |
 
 ## Judgment calls
@@ -41,5 +41,6 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 - `isolation: worktree` branches from the default branch, not the caller's HEAD: the agent checks out the commit its brief names first (adversarial-reviewer). Its memory would be written inside that worktree and deleted with it (seen in a smoke test, 2026-12-10), so such an agent has no `memory`.
 - Models: agents whose judgment decides the outcome (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) use `inherit`; agents that execute a detailed brief whose result is verified afterwards use `sonnet`. A smoke test with every agent on Opus spent 96% of its estimated cost there (2026-12-10).
 - Subagents nest at most three layers below the main session; `Agent(a, b)` allowlists apply only to the main session (`claude --agent`), so the coordinator is main-session only.
+- SVG text is measured with the bundled Liberation Sans, not system Arial: Windows renders Arial at weight 800 as Arial Black, about 16% wider, so a Windows-only check flagged overflow that macOS and Linux readers never see (measured 2026-12-10).
 - Hooks are never shipped in the plugin (they would always fire); they live as templates in `guardrails-bootstrap/templates/`.
 - A local marketplace is read in place: every project sees edits at its next session. Develop on a branch; keep `main` working.

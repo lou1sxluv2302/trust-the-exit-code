@@ -11,3 +11,8 @@ claude-agent-kit includes or adapts work from:
 3. humanlayer/skills (show-me skill by Dex Horthy) - https://github.com/humanlayer/skills
    MIT License. Full text: LICENSES/humanlayer-skills-MIT.txt
    Reached this kit through mattpocock/skills: parts of plugins/kit/skills/pr/ (see its CREDITS.md).
+
+4. Liberation Sans fonts 2.1.5 - https://github.com/liberationfonts/liberation-fonts
+   SIL Open Font License 1.1, Copyright (c) 2010 Google Corporation, (c) 2012 Red Hat, Inc.
+   Full text: LICENSES/liberation-fonts-OFL.txt
+   scripts/fonts/LiberationSans-{Regular,Bold}.ttf, unmodified; used only by scripts/check_svg.py to measure text.

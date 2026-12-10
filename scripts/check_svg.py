@@ -1,8 +1,11 @@
 """Layout checks for hand-placed SVG diagrams. Stdlib only.
 
-Renders each docs/**/*.svg in headless Chrome/Edge with font-family forced to
-Arial (the fallback readers get on macOS/Linux/mobile GitHub, where the
-Segoe UI the file asks for does not exist) and measures with getBBox() /
+Renders each docs/**/*.svg in headless Chrome/Edge with every font forced to
+the bundled Liberation Sans (scripts/fonts, SIL OFL), which has Arial's
+metrics: the fallback readers get on macOS/Linux/mobile GitHub, where the
+Segoe UI the file asks for does not exist. The font is bundled, not taken
+from the system, because system Arial differs by OS: Windows renders Arial
+at weight 800 as Arial Black, about 16% wider. Measures with getBBox() /
 getPointAtLength(). Flags three defect classes:
   (a) a <text> overflows the smallest <rect> that contains its anchor point,
       or overflows the canvas
@@ -63,7 +66,7 @@ def find_browser() -> str | None:
     return None
 
 
-# The page: inlines the SVG verbatim, forces Arial everywhere (an author
+# The page: inlines the SVG verbatim, forces the bundled Liberation Sans everywhere (an author
 # stylesheet rule beats the SVG's own font-family presentation attribute even
 # without !important, but we add it to be unambiguous), and a script measures
 # the rendered geometry and writes the result as base64 JSON into a hidden
@@ -73,14 +76,16 @@ PAGE_TEMPLATE = """<!doctype html>
 <html><head><meta charset="utf-8">
 <style>
   html, body { margin: 0; padding: 0; background: #fff; }
-  * { font-family: Arial, Helvetica, sans-serif !important; }
+  @font-face { font-family: KitMeasureSans; font-weight: 400; src: url(data:font/ttf;base64,__FONT_REGULAR__); }
+  @font-face { font-family: KitMeasureSans; font-weight: 700; src: url(data:font/ttf;base64,__FONT_BOLD__); }
+  * { font-family: KitMeasureSans !important; }
 </style>
 </head>
 <body>
 __SVG_MARKUP__
 <div id="result" style="display:none"></div>
 <script>
-(function () {
+Promise.all([document.fonts.load('13px KitMeasureSans'), document.fonts.load('bold 13px KitMeasureSans')]).then(function () { return document.fonts.ready; }).then(function () {
   function b64(str) {
     return btoa(unescape(encodeURIComponent(str)));
   }
@@ -191,7 +196,7 @@ __SVG_MARKUP__
             t.box.minY < c.box.minY - TOL || t.box.maxY > c.box.maxY + TOL) {
           result.findings.push({
             rule: 'a',
-            message: "text '" + t.content + "' overflows " + c.label + " in Arial"
+            message: "text '" + t.content + "' overflows " + c.label + " in Arial metrics"
           });
         }
       });
@@ -229,7 +234,7 @@ __SVG_MARKUP__
               g.y >= t.box.minY - pad && g.y <= t.box.maxY + pad) {
             result.findings.push({
               rule: 'b',
-              message: "text '" + t.content + "' is crossed by a stroked " + describe(el) + " in Arial"
+              message: "text '" + t.content + "' is crossed by a stroked " + describe(el) + " in Arial metrics"
             });
             break;
           }
@@ -246,7 +251,7 @@ __SVG_MARKUP__
         if (!separate) {
           result.findings.push({
             rule: 'c',
-            message: "text '" + texts[i].content + "' overlaps text '" + texts[j].content + "' in Arial"
+            message: "text '" + texts[i].content + "' overlaps text '" + texts[j].content + "' in Arial metrics"
           });
         }
       }
@@ -255,8 +260,11 @@ __SVG_MARKUP__
     result = { ok: false, error: String((err && err.stack) || err) };
   }
 
+  if (!document.fonts.check('13px KitMeasureSans') || !document.fonts.check('bold 13px KitMeasureSans')) {
+    result = { ok: false, error: 'bundled measuring font did not load' };
+  }
   document.getElementById('result').textContent = b64(JSON.stringify(result));
-})();
+});
 </script>
 </body></html>
 """
@@ -270,8 +278,19 @@ def extract_svg_markup(svg_text: str) -> str:
     return match.group(0) if match else svg_text
 
 
+FONT_DIR = Path(__file__).resolve().parent / "fonts"
+
+
+def _font_b64(name: str) -> str:
+    return base64.b64encode((FONT_DIR / name).read_bytes()).decode("ascii")
+
+
 def render(svg_text: str, chrome_path: str) -> dict:
-    html = PAGE_TEMPLATE.replace("__SVG_MARKUP__", extract_svg_markup(svg_text))
+    html = (
+        PAGE_TEMPLATE.replace("__FONT_REGULAR__", _font_b64("LiberationSans-Regular.ttf"))
+        .replace("__FONT_BOLD__", _font_b64("LiberationSans-Bold.ttf"))
+        .replace("__SVG_MARKUP__", extract_svg_markup(svg_text))
+    )
     with tempfile.TemporaryDirectory() as tmp_dir:
         html_path = Path(tmp_dir) / "page.html"
         html_path.write_text(html, encoding="utf-8")

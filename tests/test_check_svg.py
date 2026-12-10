@@ -94,9 +94,8 @@ class CheckSvgTest(unittest.TestCase):
         # docs/workflow.svg as of commit e0d2b7f, kept as a fixture so CI's shallow checkout still runs it
         content = REGRESSION_FIXTURE.read_text(encoding="utf-8")
         messages = self.messages(content)
-        self.assertTrue(any("overflows" in m for m in messages), messages)
-        self.assertTrue(any("crossed by a stroked" in m for m in messages), messages)
-        self.assertGreaterEqual(len(messages), 3, messages)
+        self.assertTrue(any("'findings' is crossed by a stroked rect" in m for m in messages), messages)
+        self.assertTrue(any("crossed by a stroked path d=\"M460 239 H475 V90 H515 V72\"" in m for m in messages), messages)
 
     def test_current_docs_svgs_pass(self) -> None:
         findings, browser_found = check_svg.check(REPO_ROOT)
