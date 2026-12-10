@@ -3,7 +3,7 @@
 Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents and skills that push verification from agent judgment down to deterministic checks. Only `plugins/kit/` is installed into other projects; everything else here is for developing the kit.
 
 ## Commands
-- Check everything: `python scripts/check_kit.py && python -m unittest discover -s tests` (CI runs the same)
+- Check everything: `python scripts/check_kit.py && python -m unittest discover -s tests && python scripts/check_svg.py` (CI runs the same)
 - Validate manifests: `claude plugin validate plugins/kit --strict` and `claude plugin validate . --strict`
 - Upstream drift: `python scripts/sync_upstream.py diff [--ref main] [--show]`
 - Try the plugin without installing: `claude --plugin-dir plugins/kit`
@@ -26,6 +26,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | Forked skills listed in `upstream.json` with a pinned sha | check_kit |
 | LF line endings | `.gitattributes` |
 | Hook template blocks protected paths, reports lint failures, never runs a shell | `tests/test_guard_hook.py` |
+| In `docs/**/*.svg`, no text overflows its container rect or the canvas, no text is crossed by a stroked line/path/rect border, no two texts overlap, measured in Arial | `check_svg.py` |
 | Third-party text keeps its licence notice | NOTICE + LICENSES/ (prose: check nested credits, e.g. `pr/CREDITS.md`, when vendoring) |
 
 ## Judgment calls

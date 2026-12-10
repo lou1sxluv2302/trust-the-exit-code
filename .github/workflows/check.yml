@@ -16,4 +16,5 @@ jobs:
       - run: python scripts/check_kit.py
         env:
           KIT_LEAKED_TERMS: ${{ secrets.KIT_LEAKED_TERMS }}
+      - run: python scripts/check_svg.py
       - run: python -m unittest discover -s tests
