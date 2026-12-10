@@ -6,14 +6,29 @@ Based on [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren 
 
 ## Install
 
+Install once at user scope and every project on the machine sees the kit.
+
 ```bash
-# from a clone of this repo (local marketplace, read in place)
+# from GitHub, no clone (update later: claude plugin marketplace update claude-agent-kit)
+claude plugin marketplace add <github-user>/claude-agent-kit
+claude plugin install kit@claude-agent-kit
+
+# from a clone, to change the kit (read in place: `git pull` and the next session uses it)
 claude plugin marketplace add /path/to/claude-agent-kit
 claude plugin install kit@claude-agent-kit
 
 # try without installing
 claude --plugin-dir /path/to/claude-agent-kit/plugins/kit
 ```
+
+For a team, declare the marketplace and plugin in the project's `.claude/settings.json` (`extraKnownMarketplaces`, `enabledPlugins`): teammates are offered the install when they trust the folder.
+
+Requirements and caveats:
+- Tested on Claude Code 2.1.278; older versions may lack `disallowedTools` or `isolation: worktree` for agents.
+- Nine agents run on `sonnet`; `coordinator`, `critic` and `adversarial-reviewer` use the session's model.
+- `maintainer` preloads `simplify` and `report-writer` preloads `dataviz`, which the kit does not ship ([external-skills.txt](plugins/kit/external-skills.txt)). Without them the agents still work, minus that skill.
+
+In each project, agents work best with a CLAUDE.md that names the check command and a status file; then run the steps in [Start on a new repo](#start-on-a-new-repo).
 
 Everything is namespaced: skills are `/kit:<skill>`, agents are `kit:<agent>`. Run the coordinator as the main session with `claude --agent kit:coordinator`.
 

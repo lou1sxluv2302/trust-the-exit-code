@@ -6,12 +6,29 @@ Dựa trên [pstack](https://github.com/cursor/plugins/tree/main/pstack) của L
 
 ## Cài đặt
 
+Cài một lần ở phạm vi user là mọi project trên máy đều dùng được.
+
 ```bash
+# từ GitHub, không cần clone (cập nhật: claude plugin marketplace update claude-agent-kit)
+claude plugin marketplace add <github-user>/claude-agent-kit
+claude plugin install kit@claude-agent-kit
+
+# từ bản clone, nếu muốn sửa kit (đọc trực tiếp: `git pull` là session sau dùng bản mới)
 claude plugin marketplace add <đường dẫn tới claude-agent-kit>
 claude plugin install kit@claude-agent-kit
+
 # hoặc thử không cài:
 claude --plugin-dir <đường dẫn>/plugins/kit
 ```
+
+Cho team: khai báo marketplace và plugin trong `.claude/settings.json` của project (`extraKnownMarketplaces`, `enabledPlugins`); đồng nghiệp sẽ được gợi ý cài khi tin tưởng thư mục.
+
+Yêu cầu và lưu ý:
+- Đã kiểm trên Claude Code 2.1.278; bản cũ hơn có thể chưa hỗ trợ `disallowedTools` hay `isolation: worktree` cho agent.
+- 9 agent chạy `sonnet`; `coordinator`, `critic` và `adversarial-reviewer` dùng model của session.
+- `maintainer` preload `simplify` và `report-writer` preload `dataviz`, hai skill không nằm trong kit ([external-skills.txt](plugins/kit/external-skills.txt)). Thiếu chúng thì agent vẫn chạy, chỉ không có skill đó.
+
+Mỗi project nên có CLAUDE.md ghi check command và file trạng thái, rồi làm theo mục "Dùng cho dự án mới" bên dưới.
 
 Mọi thứ có tiền tố `kit:`: skill gọi bằng `/kit:<tên>`, agent là `kit:<tên>`. Chạy điều phối viên làm phiên chính: `claude --agent kit:coordinator`.
 
