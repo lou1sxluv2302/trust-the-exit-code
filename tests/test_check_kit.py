@@ -137,6 +137,10 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("README.vi.md", "no agents here\n")
         self.assertFailsWith("agent 'probe' is not listed")
 
+    def test_agent_missing_from_workflow_diagram_fails(self) -> None:
+        self.repo.write("docs/workflow.svg", "<svg><text>other</text></svg>\n")
+        self.assertFailsWith("missing from the workflow diagram")
+
     def test_worktree_isolation_without_memory_passes(self) -> None:
         agent = GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nisolation: worktree")
         self.repo.write("plugins/kit/agents/probe.md", agent)

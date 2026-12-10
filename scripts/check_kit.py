@@ -148,10 +148,11 @@ def check(root: Path) -> list[Finding]:
 
 
 ROSTER_DOCS = ("README.md", "README.vi.md")
+ROSTER_DIAGRAMS = ("docs/workflow.svg", "docs/workflow.vi.svg")
 
 
 def check_roster(root: Path, agents_dir: Path, agent_names: set[str]) -> list[Finding]:
-    """Every agent is reachable from the coordinator and listed in each README."""
+    """Every agent is reachable from the coordinator and shown in each README and workflow diagram."""
     out = []
     coordinator = agents_dir / "coordinator.md"
     if coordinator.exists():
@@ -168,6 +169,14 @@ def check_roster(root: Path, agents_dir: Path, agent_names: set[str]) -> list[Fi
         for name in sorted(agent_names):
             if f"`{name}`" not in text:
                 out.append(Finding("ERROR", doc, f"agent '{name}' is not listed (as `{name}`)"))
+    for diagram in ROSTER_DIAGRAMS:
+        path = root / diagram
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for name in sorted(agent_names):
+            if name not in text:
+                out.append(Finding("ERROR", diagram, f"agent '{name}' is missing from the workflow diagram"))
     return out
 
 
