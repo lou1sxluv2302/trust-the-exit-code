@@ -19,7 +19,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | An agent whose description says read-only denies Write and Edit in `disallowedTools` and does not list them in `tools` | check_kit `READ_ONLY_RE` |
 | No tool Claude Code disables by default (e.g. `TodoWrite`) in `tools` | check_kit `DISABLED_TOOLS` |
 | No agent combines `memory` with `isolation: worktree` (memory lands in the discarded worktree) | check_kit |
-| No terms from the project the kit came from | check_kit `LEAKED_TERMS` |
+| No terms from the project the kit came from | check_kit `check_leaks`; the terms live only in the gitignored `.leaked-terms` and the `KIT_LEAKED_TERMS` CI secret, never in the repo (without them the check warns and skips) |
 | No em dash in kit-written files (forked files exempt) | check_kit |
 | Forked skills listed in `upstream.json` with a pinned sha | check_kit |
 | LF line endings | `.gitattributes` |

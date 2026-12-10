@@ -5,10 +5,12 @@ Run: python -m unittest discover -s tests
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_kit  # noqa: E402
@@ -138,12 +140,30 @@ class CheckKitTest(unittest.TestCase):
         self.assertEqual(self.repo.errors(), [])
 
     def test_leaked_term_fails(self) -> None:
+        self.repo.write(".leaked-terms", "# private terms\nLEAKME\n")
         self.repo.write("templates/CLAUDE.md.tmpl", "Use the LEAKME data.\n")
         self.assertFailsWith("leaked into the kit")
 
+    def test_leaked_term_from_env_fails(self) -> None:
+        self.repo.write("templates/CLAUDE.md.tmpl", "Use the LEAKME data.\n")
+        with mock.patch.dict(os.environ, {"KIT_LEAKED_TERMS": "OTHER\nLEAKME"}):
+            self.assertFailsWith("leaked into the kit")
+
+    def test_leaked_term_outside_plugin_fails(self) -> None:
+        self.repo.write(".leaked-terms", "LEAKME\n")
+        self.repo.write("README.md", "Built for LEAKME.\n")
+        self.assertFailsWith("leaked into the kit")
+
     def test_leak_check_is_whole_token(self) -> None:
+        self.repo.write(".leaked-terms", "LEAKME\n")
         self.repo.write("templates/CLAUDE.md.tmpl", "LEAKMEX timecode and XLEAKME ids are fine.\n")
         self.assertEqual(self.repo.errors(), [])
+
+    def test_no_leaked_terms_warns_instead_of_failing(self) -> None:
+        with mock.patch.dict(os.environ, {"KIT_LEAKED_TERMS": ""}):
+            findings = check_kit.check(self.repo.root)
+        self.assertEqual([f for f in findings if f.level == "ERROR"], [])
+        self.assertTrue(any("leak check skipped" in f.message for f in findings))
 
     def test_em_dash_in_kit_file_fails(self) -> None:
         self.repo.write("README.md", "Kit — agents.\n")

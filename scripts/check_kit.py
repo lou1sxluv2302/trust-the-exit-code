@@ -7,6 +7,7 @@ Each rule has a must-fail test in tests/test_check_kit.py.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -17,8 +18,11 @@ PLUGIN_NAME = "kit"
 MAX_PRELOADED_SKILLS = 32
 
 # Terms from the project this kit was extracted from. Case-sensitive, whole token.
-LEAKED_TERMS = ["LEAKME"]
-LEAK_SCOPES = [PLUGIN_DIR, Path("templates")]
+# Never committed (the list itself would disclose them): one per line in the gitignored
+# .leaked-terms file, or newline-separated in the KIT_LEAKED_TERMS environment variable (a CI secret).
+LEAKED_TERMS_FILE = ".leaked-terms"
+LEAKED_TERMS_ENV = "KIT_LEAKED_TERMS"
+LEAK_SCOPES = [Path(".")]  # everything that gets published, minus SKIP_DIRS and the terms file
 
 KNOWN_TOOLS = {
     "Read", "Write", "Edit", "Glob", "Grep", "Bash", "PowerShell", "WebSearch",
@@ -313,18 +317,31 @@ def strip_code(text: str) -> str:
     return re.sub(r"`[^`\n]*`", "", text)
 
 
+def load_leaked_terms(root: Path) -> list[str]:
+    lines = os.environ.get(LEAKED_TERMS_ENV, "").splitlines()
+    path = root / LEAKED_TERMS_FILE
+    if path.exists():
+        lines += path.read_text(encoding="utf-8").splitlines()
+    return sorted({line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")})
+
+
 def check_leaks(root: Path) -> list[Finding]:
+    terms = load_leaked_terms(root)
+    if not terms:
+        return [Finding("WARN", LEAKED_TERMS_FILE, f"leak check skipped: no terms in {LEAKED_TERMS_FILE} or ${LEAKED_TERMS_ENV}")]
     out = []
     for scope in LEAK_SCOPES:
         base = root / scope
         if not base.exists():
             continue
         for path in sorted(p for p in base.rglob("*") if p.is_file()):
+            if SKIP_DIRS & set(path.relative_to(root).parts) or path.name == LEAKED_TERMS_FILE:
+                continue
             try:
                 text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue
-            for term in LEAKED_TERMS:
+            for term in terms:
                 pattern = r"(?<![\w])" + re.escape(term) + (r"(?![\w])" if term[-1].isalnum() else "")
                 if re.search(pattern, text):
                     out.append(Finding("ERROR", _rel(root, path), f"project-specific term '{term}' leaked into the kit"))

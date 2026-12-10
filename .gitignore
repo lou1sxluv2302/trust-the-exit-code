@@ -3,3 +3,4 @@ __pycache__/
 .claude/agent-memory/
 .claude/settings.local.json
 /.upstream-cache/
+/.leaked-terms
