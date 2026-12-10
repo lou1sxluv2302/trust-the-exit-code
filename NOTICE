@@ -1,0 +1,9 @@
+claude-agent-kit includes or adapts work from:
+
+1. mattpocock/skills - https://github.com/mattpocock/skills
+   MIT License, Copyright (c) 2026 Matt Pocock. Full text: LICENSES/mattpocock-skills-MIT.txt
+   Forked skills are listed in UPSTREAM.md with the upstream commit they came from.
+
+2. pstack - https://github.com/cursor/plugins/tree/main/pstack
+   MIT License, Copyright (c) 2026 Lauren Tan. Full text: LICENSES/pstack-MIT.txt
+   Skills marked "adapted from pstack" in UPSTREAM.md are condensed rewrites for Claude Code.

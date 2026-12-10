@@ -1,0 +1,298 @@
+"""Deterministic checks for claude-agent-kit. Stdlib only.
+
+Usage: python scripts/check_kit.py [repo_root]
+Exit code 1 if any ERROR. WARN lines do not fail the run.
+Each rule has a must-fail test in tests/test_check_kit.py.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+PLUGIN_DIR = Path("plugins/kit")
+PLUGIN_NAME = "kit"
+MAX_PRELOADED_SKILLS = 32
+
+# Terms from the project this kit was extracted from. Case-sensitive, whole token.
+LEAKED_TERMS = ["LEAKME"]
+LEAK_SCOPES = [PLUGIN_DIR, Path("templates")]
+
+KNOWN_TOOLS = {
+    "Read", "Write", "Edit", "Glob", "Grep", "Bash", "PowerShell", "WebSearch",
+    "WebFetch", "Skill", "TodoWrite", "AskUserQuestion", "NotebookEdit", "Agent",
+}
+# Silently ignored by Claude Code for plugin-shipped agents, so declaring them is a bug.
+PLUGIN_AGENT_IGNORED_FIELDS = {"hooks", "mcpServers", "permissionMode", "initialPrompt"}
+
+EM_DASH = "\u2014"
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+KIT_REF_RE = re.compile(r"(?<![\w-])" + PLUGIN_NAME + r":([a-z0-9][a-z0-9-]*)")
+
+
+@dataclass(frozen=True)
+class Finding:
+    level: str  # ERROR | WARN
+    path: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.level} {self.path}: {self.message}"
+
+
+def parse_frontmatter(text: str) -> dict[str, object] | None:
+    """Parse the YAML subset used by agents and skills: scalars, quoted scalars, block lists."""
+    if not text.startswith("---"):
+        return None
+    lines = text.splitlines()
+    try:
+        end = lines[1:].index("---") + 1
+    except ValueError:
+        return None
+    data: dict[str, object] = {}
+    key: str | None = None
+    for raw in lines[1:end]:
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        item = re.match(r"^\s+-\s+(.*)$", raw)
+        if item and key is not None:
+            current = data.get(key)
+            if not isinstance(current, list):
+                current = []
+                data[key] = current
+            current.append(_unquote(item.group(1)))
+            continue
+        pair = re.match(r"^([A-Za-z][\w-]*):\s*(.*)$", raw)
+        if pair:
+            key = pair.group(1)
+            data[key] = _unquote(pair.group(2)) if pair.group(2) else []
+        # nested mappings (e.g. metadata:) are kept as raw keys only
+    return data
+
+
+def _unquote(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
+
+
+def _rel(root: Path, path: Path) -> str:
+    return path.relative_to(root).as_posix()
+
+
+def load_upstream(root: Path) -> dict:
+    path = root / "upstream.json"
+    if not path.exists():
+        return {"sources": {}}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def forked_skill_names(upstream: dict) -> set[str]:
+    names: set[str] = set()
+    for source in upstream.get("sources", {}).values():
+        names.update(source.get("skills", {}).keys())
+    return names
+
+
+def check(root: Path) -> list[Finding]:
+    root = root.resolve()
+    findings: list[Finding] = []
+    plugin = root / PLUGIN_DIR
+    skills_dir = plugin / "skills"
+    agents_dir = plugin / "agents"
+
+    skill_names = {p.name for p in skills_dir.iterdir() if p.is_dir()} if skills_dir.exists() else set()
+    agent_names = {p.stem for p in agents_dir.glob("*.md")} if agents_dir.exists() else set()
+    external = set()
+    ext_file = plugin / "external-skills.txt"
+    if ext_file.exists():
+        external = {
+            line.strip() for line in ext_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")
+        }
+
+    findings += check_json(root)
+    upstream = load_upstream(root)
+    forked = forked_skill_names(upstream)
+    findings += check_upstream(root, upstream, skill_names)
+    findings += check_skills(root, skills_dir)
+    findings += check_agents(root, agents_dir, skill_names, external)
+    findings += check_references(root, plugin, skill_names, agent_names)
+    findings += check_leaks(root)
+    findings += check_em_dash(root, forked)
+    return findings
+
+
+def check_json(root: Path) -> list[Finding]:
+    out = []
+    for path in root.rglob("*.json"):
+        if ".git" in path.parts:
+            continue
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            out.append(Finding("ERROR", _rel(root, path), f"invalid JSON: {exc}"))
+    return out
+
+
+def check_upstream(root: Path, upstream: dict, skill_names: set[str]) -> list[Finding]:
+    out = []
+    for repo, source in upstream.get("sources", {}).items():
+        if not re.fullmatch(r"[0-9a-f]{7,40}", source.get("sha", "")):
+            out.append(Finding("ERROR", "upstream.json", f"{repo}: missing or malformed sha"))
+        for name in source.get("skills", {}):
+            if name not in skill_names:
+                out.append(Finding("ERROR", "upstream.json", f"forked skill '{name}' not found in {PLUGIN_DIR.as_posix()}/skills"))
+    return out
+
+
+def check_skills(root: Path, skills_dir: Path) -> list[Finding]:
+    out = []
+    if not skills_dir.exists():
+        return out
+    for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir()):
+        skill_md = folder / "SKILL.md"
+        rel = _rel(root, skill_md)
+        if not skill_md.exists():
+            out.append(Finding("ERROR", _rel(root, folder), "skill folder has no SKILL.md"))
+            continue
+        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8"))
+        if fm is None:
+            out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
+            continue
+        if fm.get("name") != folder.name:
+            out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal folder name '{folder.name}'"))
+        if not fm.get("description"):
+            out.append(Finding("ERROR", rel, "description is empty"))
+    return out
+
+
+def check_agents(root: Path, agents_dir: Path, skill_names: set[str], external: set[str]) -> list[Finding]:
+    out = []
+    if not agents_dir.exists():
+        return out
+    for path in sorted(agents_dir.glob("*.md")):
+        rel = _rel(root, path)
+        fm = parse_frontmatter(path.read_text(encoding="utf-8"))
+        if fm is None:
+            out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
+            continue
+        if fm.get("name") != path.stem:
+            out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal file name '{path.stem}'"))
+        if not fm.get("description"):
+            out.append(Finding("ERROR", rel, "description is empty"))
+        for field in sorted(PLUGIN_AGENT_IGNORED_FIELDS & fm.keys()):
+            out.append(Finding("ERROR", rel, f"field '{field}' is ignored for plugin agents; enforce it another way"))
+        tools = fm.get("tools")
+        if isinstance(tools, str) and tools:
+            for tool in _split_tools(tools):
+                base = tool.split("(", 1)[0].strip()
+                if base not in KNOWN_TOOLS and not base.startswith("mcp__"):
+                    out.append(Finding("WARN", rel, f"unknown tool '{base}'"))
+        skills = fm.get("skills") or []
+        if isinstance(skills, str):
+            skills = [s.strip() for s in skills.split(",") if s.strip()]
+        if len(skills) > MAX_PRELOADED_SKILLS:
+            out.append(Finding("ERROR", rel, f"{len(skills)} preloaded skills; max is {MAX_PRELOADED_SKILLS}"))
+        for skill in skills:
+            bare = skill.split(":", 1)[1] if skill.startswith(PLUGIN_NAME + ":") else skill
+            if bare in skill_names:
+                continue
+            if skill in external:
+                continue
+            out.append(Finding("ERROR", rel, f"skill '{skill}' is neither in the kit nor in external-skills.txt"))
+    return out
+
+
+def _split_tools(tools: str) -> list[str]:
+    parts, depth, buf = [], 0, ""
+    for ch in tools:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(buf.strip())
+            buf = ""
+        else:
+            buf += ch
+    if buf.strip():
+        parts.append(buf.strip())
+    return parts
+
+
+def check_references(root: Path, plugin: Path, skill_names: set[str], agent_names: set[str]) -> list[Finding]:
+    out = []
+    if not plugin.exists():
+        return out
+    known = skill_names | agent_names
+    for path in sorted(plugin.rglob("*.md")):
+        rel = _rel(root, path)
+        text = path.read_text(encoding="utf-8")
+        for name in sorted(set(KIT_REF_RE.findall(text))):
+            if name not in known:
+                out.append(Finding("ERROR", rel, f"reference '{PLUGIN_NAME}:{name}' does not exist"))
+        for target in LINK_RE.findall(strip_code(text)):
+            if re.match(r"^[a-z]+:", target) or target.startswith("#"):
+                continue
+            file_part = target.split("#", 1)[0]
+            if file_part and not (path.parent / file_part).exists():
+                out.append(Finding("ERROR", rel, f"broken relative link '{target}'"))
+    return out
+
+
+def strip_code(text: str) -> str:
+    """Drop fenced blocks and inline code: links there are examples, not navigation."""
+    text = re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)
+    return re.sub(r"`[^`\n]*`", "", text)
+
+
+def check_leaks(root: Path) -> list[Finding]:
+    out = []
+    for scope in LEAK_SCOPES:
+        base = root / scope
+        if not base.exists():
+            continue
+        for path in sorted(p for p in base.rglob("*") if p.is_file()):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            for term in LEAKED_TERMS:
+                pattern = r"(?<![\w])" + re.escape(term) + (r"(?![\w])" if term[-1].isalnum() else "")
+                if re.search(pattern, text):
+                    out.append(Finding("ERROR", _rel(root, path), f"project-specific term '{term}' leaked into the kit"))
+    return out
+
+
+def check_em_dash(root: Path, forked: set[str]) -> list[Finding]:
+    out = []
+    forked_dirs = {root / PLUGIN_DIR / "skills" / name for name in forked}
+    candidates = [p for p in root.rglob("*.md") if ".git" not in p.parts]
+    for path in sorted(candidates):
+        if any(d in path.parents for d in forked_dirs):
+            continue
+        if "fixtures" in path.parts:
+            continue
+        if EM_DASH in path.read_text(encoding="utf-8"):
+            out.append(Finding("ERROR", _rel(root, path), "em dash found; use '-' (third-party forked files are exempt)"))
+    return out
+
+
+def main(argv: list[str]) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    root = Path(argv[1]) if len(argv) > 1 else Path(__file__).resolve().parents[1]
+    findings = check(root)
+    for finding in findings:
+        print(finding)
+    errors = sum(f.level == "ERROR" for f in findings)
+    warns = sum(f.level == "WARN" for f in findings)
+    print(f"check_kit: {errors} ERROR, {warns} WARN")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

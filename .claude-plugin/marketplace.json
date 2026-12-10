@@ -1,0 +1,12 @@
+{
+  "name": "claude-agent-kit",
+  "owner": { "name": "Đỗ Đăng Long" },
+  "metadata": { "description": "Reusable agents and skills: verify with deterministic tools first, agent judgment last." },
+  "plugins": [
+    {
+      "name": "kit",
+      "source": "./plugins/kit",
+      "description": "Agent team + skills for guardrails, testing, adversarial review and planning. Based on pstack (Lauren Tan) and mattpocock/skills."
+    }
+  ]
+}

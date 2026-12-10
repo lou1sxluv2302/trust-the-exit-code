@@ -1,0 +1,152 @@
+"""Each rule in check_kit has a fixture that must fail and one that must pass.
+
+Run: python -m unittest discover -s tests
+"""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import check_kit  # noqa: E402
+
+GOOD_SKILL = "---\nname: {name}\ndescription: Does a thing.\n---\n\nBody.\n"
+GOOD_AGENT = "---\nname: {name}\ndescription: An agent.\ntools: Read, Grep\nskills:\n  - kit:alpha\n---\n\nBody.\n"
+
+
+class Repo:
+    """A minimal valid kit layout in a temp dir; tests mutate one thing each."""
+
+    def __init__(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.write("plugins/kit/.claude-plugin/plugin.json", json.dumps({"name": "kit"}))
+        self.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe"))
+        self.write("plugins/kit/external-skills.txt", "# external\nsimplify\n")
+
+    def write(self, rel: str, text: str) -> Path:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def errors(self) -> list[str]:
+        return [str(f) for f in check_kit.check(self.root) if f.level == "ERROR"]
+
+    def close(self) -> None:
+        self._tmp.cleanup()
+
+
+class CheckKitTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.repo = Repo()
+
+    def tearDown(self) -> None:
+        self.repo.close()
+
+    def assertFailsWith(self, fragment: str) -> None:
+        errors = self.repo.errors()
+        self.assertTrue(any(fragment in e for e in errors), f"expected an error containing {fragment!r}, got {errors}")
+
+    def test_baseline_passes(self) -> None:
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_invalid_json_fails(self) -> None:
+        self.repo.write("plugins/kit/.claude-plugin/plugin.json", "{name: kit}")
+        self.assertFailsWith("invalid JSON")
+
+    def test_skill_name_must_match_folder(self) -> None:
+        self.repo.write("plugins/kit/skills/beta/SKILL.md", GOOD_SKILL.format(name="gamma"))
+        self.assertFailsWith("must equal folder name")
+
+    def test_skill_without_frontmatter_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/beta/SKILL.md", "# no frontmatter\n")
+        self.assertFailsWith("missing YAML frontmatter")
+
+    def test_skill_without_description_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/beta/SKILL.md", "---\nname: beta\n---\n")
+        self.assertFailsWith("description is empty")
+
+    def test_agent_unknown_skill_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("kit:alpha", "kit:nope"))
+        self.assertFailsWith("neither in the kit nor in external-skills.txt")
+
+    def test_agent_external_skill_passes(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("kit:alpha", "simplify"))
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_agent_ignored_plugin_field_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("tools:", "permissionMode: plan\ntools:"))
+        self.assertFailsWith("ignored for plugin agents")
+
+    def test_agent_too_many_skills_fails(self) -> None:
+        many = "".join(f"  - kit:alpha\n" for _ in range(33))
+        self.repo.write("plugins/kit/agents/probe.md", f"---\nname: probe\ndescription: x\nskills:\n{many}---\n")
+        self.assertFailsWith("max is 32")
+
+    def test_agent_name_must_match_file(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="other"))
+        self.assertFailsWith("must equal file name")
+
+    def test_dangling_kit_reference_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Call kit:missing next.\n")
+        self.assertFailsWith("reference 'kit:missing' does not exist")
+
+    def test_kit_reference_to_agent_passes(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Spawn kit:probe.\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_broken_relative_link_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "See [x](missing.md).\n")
+        self.assertFailsWith("broken relative link")
+
+    def test_working_relative_link_passes(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/ref.md", "ref\n")
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "See [x](ref.md) and [y](https://example.com).\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_leaked_term_fails(self) -> None:
+        self.repo.write("templates/CLAUDE.md.tmpl", "Use the LEAKME data.\n")
+        self.assertFailsWith("leaked into the kit")
+
+    def test_leak_check_is_whole_token(self) -> None:
+        self.repo.write("templates/CLAUDE.md.tmpl", "LEAKMEX timecode and XLEAKME ids are fine.\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_em_dash_in_kit_file_fails(self) -> None:
+        self.repo.write("README.md", "Kit — agents.\n")
+        self.assertFailsWith("em dash")
+
+    def test_em_dash_in_forked_skill_is_exempt(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Upstream — text.\n")
+        self.repo.write("upstream.json", json.dumps({"sources": {"o/r": {"sha": "1fffdf0c54d9", "skills": {"alpha": "skills/alpha"}}}}))
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_upstream_missing_skill_fails(self) -> None:
+        self.repo.write("upstream.json", json.dumps({"sources": {"o/r": {"sha": "1fffdf0c54d9", "skills": {"ghost": "skills/ghost"}}}}))
+        self.assertFailsWith("forked skill 'ghost' not found")
+
+    def test_upstream_bad_sha_fails(self) -> None:
+        self.repo.write("upstream.json", json.dumps({"sources": {"o/r": {"sha": "main", "skills": {}}}}))
+        self.assertFailsWith("malformed sha")
+
+
+class FrontmatterTest(unittest.TestCase):
+    def test_parses_scalars_quotes_and_lists(self) -> None:
+        fm = check_kit.parse_frontmatter('---\nname: a\ndescription: "x: y"\nskills:\n  - s1\n  - kit:s2\n---\nbody')
+        self.assertEqual(fm, {"name": "a", "description": "x: y", "skills": ["s1", "kit:s2"]})
+
+
+class RealRepoTest(unittest.TestCase):
+    def test_this_repo_passes(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        errors = [str(f) for f in check_kit.check(root) if f.level == "ERROR"]
+        self.assertEqual(errors, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

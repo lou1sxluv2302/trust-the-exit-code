@@ -1,0 +1,8 @@
+{
+  "name": "kit",
+  "version": "0.1.0",
+  "description": "Agent team + skills that push verification from agent judgment down to deterministic checks (lint, types, tests, CI, hooks).",
+  "author": { "name": "Đỗ Đăng Long" },
+  "license": "MIT",
+  "keywords": ["agents", "lint", "testing", "guardrails", "review"]
+}

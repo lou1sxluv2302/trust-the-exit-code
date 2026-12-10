@@ -1,0 +1,4 @@
+# Skills that agents may preload but that are NOT shipped in this kit.
+# check_kit.py: a name here is allowed in an agent's `skills:` list; a WARN is printed if it is missing on this machine.
+simplify
+dataviz
