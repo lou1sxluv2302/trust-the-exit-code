@@ -25,8 +25,8 @@ Cho team: khai báo marketplace và plugin trong `.claude/settings.json` của p
 
 Yêu cầu và lưu ý:
 - Đã kiểm trên Claude Code 2.1.278; bản cũ hơn có thể chưa hỗ trợ `disallowedTools` hay `isolation: worktree` cho agent.
-- 9 agent chạy `sonnet`; `coordinator`, `critic` và `adversarial-reviewer` dùng model của session.
-- `maintainer` preload `simplify` và `report-writer` preload `dataviz`, hai skill không nằm trong kit ([external-skills.txt](plugins/kit/external-skills.txt)). Thiếu chúng thì agent vẫn chạy, chỉ không có skill đó.
+- 9 agent chạy `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` và `ui-reviewer` dùng model của session.
+- `maintainer` preload `simplify`, `report-writer` preload `dataviz` và `ui-reviewer` preload `ui-ux-pro-max`, các skill không nằm trong kit ([external-skills.txt](plugins/kit/external-skills.txt)). Thiếu chúng thì agent vẫn chạy, chỉ không có skill đó.
 
 Mỗi project nên có CLAUDE.md ghi check command và file trạng thái, rồi làm theo mục "Dùng cho dự án mới" bên dưới.
 
@@ -42,7 +42,7 @@ Mọi thứ có tiền tố `kit:`: skill gọi bằng `/kit:<tên>`, agent là 
 
 8 agent chính: `coordinator` (điều phối), `critic` (phản biện plan hoặc kết quả), `builder` (viết code, "xong" phải có bằng chứng), `maintainer` (dọn code và tài liệu), `guardrail-engineer` (biến lỗi lặp thành check), `test-engineer` (test, kiểm chứng app, kiểm chứng hình thức), `adversarial-reviewer` (cố phá diff, chỉ giữ lỗi chứng minh được bằng lệnh), `security-auditor` (bí mật, giấy phép, quyền riêng tư).
 
-4 agent tuỳ chọn: `research-advisor`, `report-writer`, `job-runner`, `analyst`.
+5 agent tuỳ chọn: `research-advisor`, `report-writer`, `job-runner`, `analyst`, `ui-reviewer` (render giao diện và hình ảnh, đo tràn chữ, độ tương phản, cỡ chữ, rồi review thứ bậc và câu chữ; chỉ báo cáo).
 
 Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái và ràng buộc, và trả lời theo ngôn ngữ người dùng.
 
@@ -65,6 +65,7 @@ flowchart LR
     AR["adversarial-reviewer"]
     CR["critic: result"]
     SA["security-auditor"]
+    UI["ui-reviewer"]
   end
   RW["report-writer"]
   G2{{"owner: chi tiền, xoá, push, publish"}}
@@ -73,7 +74,7 @@ flowchart LR
   B -- diff --> AR
   AR -. findings .-> B
   AN --> CR
-  AR & CR & SA --> RW --> G2
+  AR & CR & SA & UI --> RW --> G2
 
   subgraph LOOP["Vòng guardrail"]
     MX["lỗi lặp lại"] --> GE["guardrail-engineer"] --> CC["một check command:<br/>types, lint, CI, hooks"]

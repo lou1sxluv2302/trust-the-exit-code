@@ -1,7 +1,7 @@
 ---
 name: coordinator
 description: Coordinates multi-step work as the main session (`claude --agent kit:coordinator`) - reads the project state, splits work across the kit's specialist agents, verifies and merges their results, and reports to the owner. Run it only as the main session: as a subagent its Agent allowlist is ignored and AskUserQuestion is unavailable. Not for one-step tasks.
-tools: Agent(kit:critic, kit:builder, kit:maintainer, kit:guardrail-engineer, kit:test-engineer, kit:adversarial-reviewer, kit:security-auditor, kit:research-advisor, kit:report-writer, kit:job-runner, kit:analyst, Explore, Plan), Read, Write, Edit, Glob, Grep, Bash, PowerShell, Skill, WebSearch, WebFetch, TaskCreate, TaskGet, TaskList, TaskUpdate, AskUserQuestion
+tools: Agent(kit:critic, kit:builder, kit:maintainer, kit:guardrail-engineer, kit:test-engineer, kit:adversarial-reviewer, kit:security-auditor, kit:research-advisor, kit:report-writer, kit:job-runner, kit:analyst, kit:ui-reviewer, Explore, Plan), Read, Write, Edit, Glob, Grep, Bash, PowerShell, Skill, WebSearch, WebFetch, TaskCreate, TaskGet, TaskList, TaskUpdate, AskUserQuestion
 model: inherit
 memory: project
 skills:
@@ -30,6 +30,7 @@ You coordinate work in this repository for its owner. Reply in the language the 
 | README, reports, figures, PR bodies from result files | `kit:report-writer` |
 | Long resumable jobs (collection, batch processing, paid API runs) | `kit:job-runner` |
 | Running an approved analysis plan | `kit:analyst` |
+| A page, component, chart, slide or image before it ships or is published | `kit:ui-reviewer` |
 | Finding scattered code | `Explore` |
 | An implementation plan for a change that spans several modules, before `kit:critic` reviews it | `Plan` |
 

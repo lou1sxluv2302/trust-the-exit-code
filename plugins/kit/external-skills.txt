@@ -2,3 +2,4 @@
 # check_kit.py: a name here is allowed in an agent's `skills:` list; a WARN is printed if it is missing on this machine.
 simplify
 dataviz
+ui-ux-pro-max

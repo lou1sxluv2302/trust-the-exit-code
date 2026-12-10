@@ -25,8 +25,8 @@ For a team, declare the marketplace and plugin in the project's `.claude/setting
 
 Requirements and caveats:
 - Tested on Claude Code 2.1.278; older versions may lack `disallowedTools` or `isolation: worktree` for agents.
-- Nine agents run on `sonnet`; `coordinator`, `critic` and `adversarial-reviewer` use the session's model.
-- `maintainer` preloads `simplify` and `report-writer` preloads `dataviz`, which the kit does not ship ([external-skills.txt](plugins/kit/external-skills.txt)). Without them the agents still work, minus that skill.
+- Nine agents run on `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` and `ui-reviewer` use the session's model.
+- `maintainer` preloads `simplify`, `report-writer` preloads `dataviz` and `ui-reviewer` preloads `ui-ux-pro-max`, which the kit does not ship ([external-skills.txt](plugins/kit/external-skills.txt)). Without them the agents still work, minus that skill.
 
 In each project, agents work best with a CLAUDE.md that names the check command and a status file; then run the steps in [Start on a new repo](#start-on-a-new-repo).
 
@@ -70,6 +70,7 @@ If you also have the same skills installed at user level (`~/.claude/skills/tdd`
 | `report-writer` (optional) | README, reports, PR bodies from result files only |
 | `job-runner` (optional) | long resumable jobs with locks and stop rules |
 | `analyst` (optional) | runs an approved analysis plan; generated numbers only |
+| `ui-reviewer` (optional) | renders UI and visuals, measures overflow, contrast and size, then reviews hierarchy and copy; reports only |
 
 Agents read the target repo's CLAUDE.md for its commands, status file and constraints, and reply in the language the user writes in.
 
@@ -92,6 +93,7 @@ flowchart LR
     AR["adversarial-reviewer"]
     CR["critic: result"]
     SA["security-auditor"]
+    UI["ui-reviewer"]
   end
   RW["report-writer"]
   G2{{"owner: cost, delete, push, publish"}}
@@ -100,7 +102,7 @@ flowchart LR
   B -- diff --> AR
   AR -. findings .-> B
   AN --> CR
-  AR & CR & SA --> RW --> G2
+  AR & CR & SA & UI --> RW --> G2
 
   subgraph LOOP["Guardrail loop"]
     MX["repeated mistake"] --> GE["guardrail-engineer"] --> CC["one check command:<br/>types, lint, CI, hooks"]
