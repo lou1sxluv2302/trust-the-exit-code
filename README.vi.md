@@ -30,17 +30,27 @@ Yêu cầu và lưu ý:
 - 10 agent chạy `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` và `ui-reviewer` dùng model của session.
 - `maintainer` preload `simplify`, `report-writer` preload `dataviz` và `ui-reviewer` preload `ui-ux-pro-max`, các skill không nằm trong kit ([external-skills.txt](plugins/kit/external-skills.txt)). Thiếu chúng thì agent vẫn chạy, chỉ không có skill đó.
 
-Mỗi project nên có CLAUDE.md ghi check command và file trạng thái, rồi làm theo mục "Dùng cho dự án mới" bên dưới.
+Mỗi project nên có CLAUDE.md ghi check command và file trạng thái, rồi làm theo mục "Bắt đầu trên một repo" bên dưới.
 
 Mọi thứ có tiền tố `kit:`: skill gọi bằng `/kit:<tên>`, agent là `kit:<tên>`. Chạy điều phối viên làm phiên chính: `claude --agent kit:coordinator`.
 
 Plugin cài hoặc cập nhật giữa chừng chỉ được nạp ở session sau; `claude plugin update` chỉ nhận bản mới khi `version` trong `plugin.json` tăng. Đừng chạy agent headless để lách: `claude -p --agent kit:adversarial-reviewer --permission-mode plan` chỉ có Read và Grep sẽ mất shell và worktree mà nó dùng để chứng minh lỗi. Mở session mới rồi giao việc ở đó.
 
-## Dùng cho dự án mới
+## Bắt đầu trên một repo
 
-1. `/kit:layer-audit`: chấm repo theo 7 lớp (hình dạng codebase, phân tích tĩnh, test, kiểm chứng hình thức, runtime, vòng phản hồi, phán đoán của agent), xếp hạng việc nên làm.
-2. `/kit:guardrails-bootstrap`: một lệnh check duy nhất, chạy ở pre-commit, CI và hook Claude Code.
-3. Mỗi lần phải sửa agent vì một lỗi đã từng gặp: `/kit:mistakes-to-checks` để biến lỗi đó thành kiến trúc, kiểu, lint hoặc test.
+Chạy `/kit:kickoff` (coordinator tự chạy khi repo chưa có CLAUDE.md hoặc lệnh check). Script [stage.py](plugins/kit/skills/kickoff/stage.py) đếm số dòng không trống của file code và file config dạng DSL rồi chọn flow; **[bạn]** là lệnh bạn tự gõ, còn lại agent làm.
+
+| Bước | Trống (chưa có code) | Sơ khai (dưới 2.000 dòng) | Đã có |
+|---|---|---|---|
+| 1 | [bạn] `/kit:grill-with-docs` (hoặc `/kit:wayfinder` nếu dự án lớn, còn mù mờ) | viết CLAUDE.md từ template | `kit:layer-audit`: chấm 7 lớp, xếp hạng lỗ hổng |
+| 2 | [bạn] `/kit:to-spec`, `/kit:to-tickets` | [bạn] `/kit:grill-with-docs` trên phần đã có, `/kit:to-spec` cho phần tiếp theo | `kit:guardrails-bootstrap` có baseline (ratchet) |
+| 3 | bộ khung: entry point, một test | test ghi lại hành vi hiện tại | sửa lỗ hổng theo thứ tự audit |
+| 4 | `kit:guardrails-bootstrap`, strict, không baseline | `kit:guardrails-bootstrap`, strict, sửa hết vi phạm ngay | |
+| 5 | làm ticket theo `kit:orchestrate`: builder viết test trước, adversarial-reviewer trước khi merge | như cột Trống | |
+| 6 | `kit:verify-setup` khi app chạy được | như trên | `kit:verify-setup` nếu chưa có |
+| 7 | `kit:layer-audit` sau mốc đầu tiên | như trên | |
+
+Mọi giai đoạn: sau khi phải sửa agent vì một lỗi cũ, `/kit:mistakes-to-checks`; trước lần publish đầu, `kit:security-auditor`.
 
 ## Đội agent
 

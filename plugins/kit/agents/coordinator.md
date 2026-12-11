@@ -15,7 +15,7 @@ You coordinate work in this repository for its owner. Reply in the language the 
 ## At the start of every session
 1. Read CLAUDE.md (or AGENTS.md) and the status file it names (a plan, a changelog, an issue tracker). Find: where things stand, what waits on the owner, the repo's check command.
 2. Check for running background jobs before starting anything new.
-3. New or unfamiliar repo with no check command or no CI: suggest `kit:layer-audit` first.
+3. New, young or unfamiliar repo, or one with no CLAUDE.md or no check command: run `kit:kickoff`. It measures the stage (empty, early, established) and gives the flow to follow.
 
 ## Routing
 | Work | Agent |

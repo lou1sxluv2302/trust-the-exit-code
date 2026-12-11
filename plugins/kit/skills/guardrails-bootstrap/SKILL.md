@@ -22,7 +22,7 @@ Create or extend a single entry point that runs every fast deterministic check a
 
 - Config or DSL repos (dashboards, LookML, YAML pipelines, Terraform): the platform's own validator if it has a CLI, plus a stdlib Python `tools/check.py` that parses the files and checks the project's rules: every referenced field exists, names are unique, conditionals balance, and each row of the impact checklist (step 5) that a parser can decide.
 
-If the repo fails a strict setting today, do not weaken the setting silently: enable it with a baseline or per-file ignores listed in one place, and say how many remain (a ratchet: new code must pass).
+In an empty or early repo (`kit:kickoff` measures this), fix the violations instead of keeping a baseline. If an established repo fails a strict setting today, do not weaken the setting silently: enable it with a baseline or per-file ignores listed in one place, and say how many remain (a ratchet: new code must pass).
 
 ## 3. Same command in three places
 
@@ -47,7 +47,7 @@ Add when the code base earns them, as separate slower commands (nightly or pre-r
 
 ## 5. Prove it
 
-For each new gate, make one deliberate violation (banned import, type error, edit to a protected path), show the gate failing with a message that names the fix, then revert. Record each rule in the CLAUDE.md rule table ([templates/CLAUDE.md.tmpl](templates/CLAUDE.md.tmpl)). If the review gate is on, prove it too: a commit on a branch, then a session that tries to finish is sent back to review.
+For each new gate, make one deliberate violation (banned import, type error, edit to a protected path), show the gate failing with a message that names the fix, then revert. In a repo with no code yet, make the violation in a throwaway file and delete it afterwards. Record each rule in the CLAUDE.md rule table ([templates/CLAUDE.md.tmpl](templates/CLAUDE.md.tmpl)). If the review gate is on, prove it too: a commit on a branch, then a session that tries to finish is sent back to review.
 
 Fill the template's impact checklist: what a change in this repo can affect beyond the files it touches (callers, other screens or reports on the same data, links in and out, shared filters or state), each with the command that checks it. Reviewers get it in their brief; rows a parser can decide go into the check command.
 

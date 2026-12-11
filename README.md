@@ -30,7 +30,7 @@ Requirements and caveats:
 - Ten agents run on `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` and `ui-reviewer` use the session's model.
 - `maintainer` preloads `simplify`, `report-writer` preloads `dataviz` and `ui-reviewer` preloads `ui-ux-pro-max`, which the kit does not ship ([external-skills.txt](plugins/kit/external-skills.txt)). Without them the agents still work, minus that skill.
 
-In each project, agents work best with a CLAUDE.md that names the check command and a status file; then run the steps in [Start on a new repo](#start-on-a-new-repo).
+In each project, agents work best with a CLAUDE.md that names the check command and a status file; then follow [Start on a repo](#start-on-a-repo).
 
 Everything is namespaced: skills are `/kit:<skill>`, agents are `kit:<agent>`. Run the coordinator as the main session with `claude --agent kit:coordinator`.
 
@@ -40,11 +40,21 @@ Planning skills (`kit:to-spec`, `kit:to-tickets`, `kit:triage`, `kit:wayfinder`,
 
 If you also have the same skills installed at user level (`~/.claude/skills/tdd` and so on), both copies show up; the kit's agents and skills always call the `kit:` copy.
 
-## Start on a new repo
+## Start on a repo
 
-1. `/kit:layer-audit` scores the repo on the seven layers below and ranks what to fix.
-2. `/kit:guardrails-bootstrap` sets up one check command, run by pre-commit, CI and Claude Code hooks.
-3. Every time you correct an agent for something it did before: `/kit:mistakes-to-checks`.
+Run `/kit:kickoff` (the coordinator runs it by itself in a repo with no CLAUDE.md or check command). Its [stage.py](plugins/kit/skills/kickoff/stage.py) counts the non-blank lines of code and config-DSL files and picks a flow; **[you]** marks commands you type, the rest the agents do.
+
+| Step | Empty (no code) | Early (under 2,000 lines) | Established |
+|---|---|---|---|
+| 1 | [you] `/kit:grill-with-docs` (or `/kit:wayfinder` for a big, foggy project) | write CLAUDE.md from the template | `kit:layer-audit`: score seven layers, rank the gaps |
+| 2 | [you] `/kit:to-spec`, `/kit:to-tickets` | [you] `/kit:grill-with-docs` on what exists, `/kit:to-spec` for what is next | `kit:guardrails-bootstrap` with a ratchet baseline |
+| 3 | walking skeleton: entry point, one test | behaviour tests that pin today's behaviour | fix the gaps in the audit's order |
+| 4 | `kit:guardrails-bootstrap`, strict, no baseline | `kit:guardrails-bootstrap`, strict, fix every violation now | |
+| 5 | tickets under `kit:orchestrate`: builder test first, adversarial-reviewer before merge | same as Empty | |
+| 6 | `kit:verify-setup` once the app runs | same | `kit:verify-setup` if missing |
+| 7 | `kit:layer-audit` after the first milestone | same | |
+
+Every stage: after a correction you have given before, `/kit:mistakes-to-checks`; before the first publish, `kit:security-auditor`.
 
 ## The seven layers and who owns them
 
@@ -87,7 +97,7 @@ Agents never call each other: the `coordinator` relays every hand-off and checks
 
 ## Skills
 
-**Kit skills** (new or adapted from pstack): `layer-audit`, `mistakes-to-checks`, `prose-audit`, `guardrails-bootstrap`, `runtime-guards`, `test-audit`, `verify-setup`, `formal-check`, `interrogate`, `orchestrate`.
+**Kit skills** (new or adapted from pstack): `layer-audit`, `mistakes-to-checks`, `prose-audit`, `guardrails-bootstrap`, `runtime-guards`, `test-audit`, `verify-setup`, `formal-check`, `interrogate`, `orchestrate`, `kickoff`.
 
 **Forked from mattpocock/skills** (30): design and code (`codebase-design`, `improve-codebase-architecture`, `domain-modeling`, `prototype`, `diagnosing-bugs`, `tdd`, `code-review`, `implement`), planning (`to-spec`, `to-tickets`, `triage`, `wayfinder`, `implement-spec`, `setup-matt-pocock-skills`, `ask-matt`), environment (`writing-for-agents`, `software-factory`, `git-guardrails-claude-code`, `setup-pre-commit`, `setup-ts-deep-modules`), conversation (`grilling`, `grill-me`, `grill-with-docs`, `wait-what`, `handoff`, `claude-handoff`, `research`, `teach`, `to-questionnaire`, `pr`).
 
