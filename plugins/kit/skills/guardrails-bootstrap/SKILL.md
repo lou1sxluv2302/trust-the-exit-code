@@ -1,6 +1,6 @@
 ---
 name: guardrails-bootstrap
-description: "Set up the deterministic floor of a repo: one check command (lint, strict types, import boundaries, dead code, tests) run identically by a pre-commit hook, CI and Claude Code hooks that block protected paths and lint every edit. Python and TypeScript templates included. Use for /guardrails-bootstrap, when a repo has no lint/type/test gate, or when layer-audit reports layers 2 or 6 below 2."
+description: "Set up the deterministic floor of a repo: one check command (lint, strict types, import boundaries, dead code, tests) run identically by a pre-commit hook, CI and Claude Code hooks that block protected paths and lint every edit. Python and TypeScript templates included; a local mode keeps every file out of git when the team will not commit them. Use for /guardrails-bootstrap, when a repo has no lint/type/test gate, or when layer-audit reports layers 2 or 6 below 2."
 ---
 
 # Guardrails bootstrap
@@ -20,15 +20,23 @@ Create or extend a single entry point that runs every fast deterministic check a
 - Python: [templates/python/check.py](templates/python/check.py) as `tools/check.py` with tool config from [templates/python/pyproject-tools.toml](templates/python/pyproject-tools.toml): ruff (+ banned-api messages that name the fix), pyright strict, import-linter contracts for module boundaries, vulture for dead code, pytest.
 - TypeScript: an `npm run check` script chaining `tsc --noEmit` (with [templates/ts/tsconfig.strict.json](templates/ts/tsconfig.strict.json)), eslint ([templates/ts/eslint.config.mjs](templates/ts/eslint.config.mjs), `no-restricted-imports` messages that name the fix), knip for unused exports ([templates/ts/knip.json](templates/ts/knip.json)), vitest. For package boundaries ask the user to run `/kit:setup-ts-deep-modules` (user-invoked).
 
+- Config or DSL repos (dashboards, LookML, YAML pipelines, Terraform): the platform's own validator if it has a CLI, plus a stdlib Python `tools/check.py` that parses the files and checks the project's rules: every referenced field exists, names are unique, conditionals balance, and each row of the impact checklist (step 5) that a parser can decide.
+
 If the repo fails a strict setting today, do not weaken the setting silently: enable it with a baseline or per-file ignores listed in one place, and say how many remain (a ratchet: new code must pass).
 
 ## 3. Same command in three places
 
 1. **Pre-commit**: Python [templates/python/pre-commit-config.yaml](templates/python/pre-commit-config.yaml); JS/TS use `kit:setup-pre-commit` (Husky + lint-staged).
 2. **CI**: [templates/ci/check.yml](templates/ci/check.yml) runs exactly the local command.
-3. **Claude Code hooks**: copy [templates/hooks/guard.py](templates/hooks/guard.py) to `.claude/hooks/guard.py`, merge [templates/settings.json](templates/settings.json) into `.claude/settings.json`, and write `.claude/guardrails.json` from [templates/guardrails.json](templates/guardrails.json): `protected` globs are blocked before an edit (data, secrets, generated files, pre-registered plans), `lint` runs the per-file linter after each edit and sends failures back to the agent. `protected` covers Claude's file-editing tools only; a shell command can still write there, so also add `permissions.deny` rules for the riskiest paths or keep that data outside the repo. For destructive git commands use `kit:git-guardrails-claude-code`.
+3. **Claude Code hooks**: copy [templates/hooks/guard.py](templates/hooks/guard.py) to `.claude/hooks/guard.py`, merge [templates/settings.json](templates/settings.json) into `.claude/settings.json`, and write `.claude/guardrails.json` from [templates/guardrails.json](templates/guardrails.json): `protected` globs are blocked before an edit (data, secrets, generated files, pre-registered plans), `lint` runs the per-file linter after each edit and sends failures back to the agent, and `review_gate` (the `Stop` hook) keeps the main session working while the branch has commits nobody reviewed (see `kit:orchestrate`; set `base` to the default branch, or drop the key to turn it off). `protected` covers Claude's file-editing tools only; a shell command can still write there, so also add `permissions.deny` rules for the riskiest paths or keep that data outside the repo. For destructive git commands use `kit:git-guardrails-claude-code`.
 
 Hooks are Python so they run on Windows too. Ask before writing `.claude/settings.json` if it already has hooks.
+
+### Local mode
+
+When the team will not have these files in the repo, install the same pieces without committing any of them: CLAUDE.md (Claude Code reads it tracked or not), `tools/check.py`, `.claude/hooks/guard.py`, `.claude/guardrails.json`, and the hooks in `.claude/settings.local.json` instead of `.claude/settings.json`. Add each path to `.git/info/exclude` (local to this clone, never pushed), use `.git/hooks/pre-commit` running the check command instead of a committed pre-commit config, and skip CI. Prove it: `git status --porcelain` lists none of them.
+
+To make every session in the repo run as the coordinator, add `"agent": "kit:coordinator"` to the same settings file. Check it once: a new session there should answer as the coordinator and list its routing table.
 
 ## 4. Optional heavier gates
 
@@ -39,7 +47,9 @@ Add when the code base earns them, as separate slower commands (nightly or pre-r
 
 ## 5. Prove it
 
-For each new gate, make one deliberate violation (banned import, type error, edit to a protected path), show the gate failing with a message that names the fix, then revert. Record each rule in the CLAUDE.md rule table ([templates/CLAUDE.md.tmpl](templates/CLAUDE.md.tmpl)).
+For each new gate, make one deliberate violation (banned import, type error, edit to a protected path), show the gate failing with a message that names the fix, then revert. Record each rule in the CLAUDE.md rule table ([templates/CLAUDE.md.tmpl](templates/CLAUDE.md.tmpl)). Prove the review gate too: a commit on a branch, then a session that tries to finish is sent back to review.
+
+Fill the template's impact checklist: what a change in this repo can affect beyond the files it touches (callers, other screens or reports on the same data, links in and out, shared filters or state), each with the command that checks it. Reviewers get it in their brief; rows a parser can decide go into the check command.
 
 ## Reply
 

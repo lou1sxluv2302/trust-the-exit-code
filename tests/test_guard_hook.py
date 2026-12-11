@@ -66,5 +66,103 @@ class GuardHookTest(unittest.TestCase):
         self.assertEqual(self.run_hook("pre", "data/raw/file.csv").returncode, 0)
 
 
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+
+
+class ReviewGateTest(unittest.TestCase):
+    """`guard.py stop` blocks ending a turn while the branch has commits with no review record."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self._tmp.name) / "repo"
+        self.project.mkdir()
+        git(self.project, "init", "-q", "-b", "main")
+        git(self.project, "config", "user.email", "t@example.com")
+        git(self.project, "config", "user.name", "t")
+        git(self.project, "config", "commit.gpgsign", "false")
+        (self.project / ".claude").mkdir()
+        self.write_config({"review_gate": {"base": "main"}})
+        git(self.project, "add", ".claude/guardrails.json")
+        self.commit("a.txt", "base")
+        git(self.project, "checkout", "-q", "-b", "feature")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write_config(self, config: dict) -> None:
+        (self.project / ".claude/guardrails.json").write_text(json.dumps(config), encoding="utf-8")
+
+    def commit(self, name: str, text: str) -> str:
+        (self.project / name).write_text(text, encoding="utf-8")
+        git(self.project, "add", name)
+        git(self.project, "commit", "-q", "-m", text)
+        return git(self.project, "rev-parse", "HEAD")
+
+    def record(self, sha: str, cwd: Path | None = None) -> None:
+        common = Path(git(cwd or self.project, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+        (common / "kit-reviews").mkdir(exist_ok=True)
+        (common / "kit-reviews" / f"{sha}.md").write_text("reviewer: kit:adversarial-reviewer\nverdict: approve\n", encoding="utf-8")
+
+    def stop(self, cwd: Path | None = None, active: bool = False) -> subprocess.CompletedProcess:
+        event = {"cwd": str(cwd or self.project), "hook_event_name": "Stop", "stop_hook_active": active}
+        return subprocess.run([sys.executable, str(GUARD), "stop"], input=json.dumps(event), capture_output=True, text=True)
+
+    def test_blocks_unreviewed_commit(self) -> None:
+        sha = self.commit("b.txt", "feature work")
+        result = self.stop()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(sha, result.stderr)
+        self.assertIn("kit:adversarial-reviewer", result.stderr)
+
+    def test_allows_reviewed_head(self) -> None:
+        self.record(self.commit("b.txt", "feature work"))
+        self.assertEqual(self.stop().returncode, 0)
+
+    def test_new_commit_after_review_blocks_again(self) -> None:
+        self.record(self.commit("b.txt", "feature work"))
+        self.commit("c.txt", "more work")
+        self.assertEqual(self.stop().returncode, 2)
+
+    def test_empty_record_does_not_count(self) -> None:
+        sha = self.commit("b.txt", "feature work")
+        self.record(sha)
+        common = Path(git(self.project, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+        (common / "kit-reviews" / f"{sha}.md").write_text("", encoding="utf-8")
+        self.assertEqual(self.stop().returncode, 2)
+
+    def test_no_commits_ahead_of_base_is_a_no_op(self) -> None:
+        self.assertEqual(self.stop().returncode, 0)
+
+    def test_second_stop_in_a_row_is_let_through(self) -> None:
+        self.commit("b.txt", "feature work")
+        self.assertEqual(self.stop(active=True).returncode, 0)
+
+    def test_without_review_gate_config_is_a_no_op(self) -> None:
+        self.write_config({"protected": [".env"]})
+        self.commit("b.txt", "feature work")
+        self.assertEqual(self.stop().returncode, 0)
+
+    def test_missing_base_ref_is_a_no_op(self) -> None:
+        self.write_config({"review_gate": {"base": "no-such-branch"}})
+        self.commit("b.txt", "feature work")
+        self.assertEqual(self.stop().returncode, 0)
+
+    def test_outside_a_git_repo_is_a_no_op(self) -> None:
+        plain = Path(self._tmp.name) / "plain"
+        (plain / ".claude").mkdir(parents=True)
+        (plain / ".claude/guardrails.json").write_text(json.dumps({"review_gate": {"base": "main"}}), encoding="utf-8")
+        self.assertEqual(self.stop(cwd=plain).returncode, 0)
+
+    def test_record_is_shared_with_worktrees(self) -> None:
+        sha = self.commit("b.txt", "feature work")
+        tree = Path(self._tmp.name) / "tree"
+        git(self.project, "worktree", "add", "-q", "--detach", str(tree), sha)
+        self.assertEqual(self.stop(cwd=tree).returncode, 2)
+        self.record(sha, cwd=tree)
+        self.assertEqual(self.stop(cwd=self.project).returncode, 0)
+        self.assertEqual(self.stop(cwd=tree).returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

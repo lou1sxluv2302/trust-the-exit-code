@@ -1,0 +1,50 @@
+---
+name: orchestrate
+description: "Rules for the session that delegates work to subagents and reports to the owner: a spec table before any code, every plan step tracked to Done/Skipped/Changed, complete review briefs, settling disagreements between agents with a command, recording reviews, and a report that separates what was verified from what the owner must check. Use whenever a session plans work and hands parts of it to kit agents (critic, builder, adversarial-reviewer, ui-reviewer), with or without the coordinator."
+---
+
+# Orchestrate
+
+The session that delegates owns the result. A subagent knows only its brief and sees only its scope; what it returns is a claim to check, not a conclusion. These rules close the gaps a retro found when they were missing: reviewers briefed on a fixed file list missed cross-dashboard effects, a critic's uncited claim reached a commit message, two reviewers contradicted each other in the report, a planned review step was skipped silently, and a fix was proposed for a defect nobody had reproduced.
+
+## 1. Spec table before any code
+
+From the ticket, issue or owner's message, write one row per requirement: requirement (quoted or linked), planned change, how it will be verified (a command, a test, or a manual step the owner runs). Anything the source says is out of scope gets its own row marked out of scope.
+
+The table goes into every brief (section 3) and comes back in the final report (section 6). When the source is a screenshot or table, copy it into the brief as text; never describe it from memory.
+
+## 2. Track every plan step
+
+When the owner approves a plan, create one task per step (TaskCreate) and update it as work moves (TaskUpdate). Without task tools, keep the same list in the status file CLAUDE.md names. A step ends as **Done**, **Skipped (why)** or **Changed (why)**; a reviewer approving early does not close the steps after it.
+
+## 3. Briefs
+
+Every brief to a subagent names:
+- the goal and the spec table;
+- the scope as **everything the change can affect**: callers, consumers, config, links in and out, shared state, other screens or reports built on the same thing. Never only a list of changed files;
+- the project's impact checklist and check command, if CLAUDE.md has them;
+- the evidence format: each finding cites the command and its output, or file:line with the quoted code; anything else is labelled Inference;
+- for `kit:adversarial-reviewer`: the commit to check out (commit to a branch first) and `small-change` mode of `kit:interrogate` when the diff is a few lines, so it lists and proves every caller and consumer.
+
+Route any change to what people see, including UI declared in config (dashboard files, form or report definitions), to `kit:ui-reviewer`.
+
+## 4. Settle facts before reporting
+
+- A finding without evidence is a lead, not a fact. Run the search or command that settles it before it reaches the owner, a commit message or a PR.
+- When two agents disagree on a fact, run the command that settles it. Report the resolved fact, its evidence, and which agent was wrong. Never pass both versions to the owner.
+
+## 5. Scope
+
+Never propose a fix for a defect nobody has reproduced. An effect outside the spec table goes to **Known limitations** with the step that would confirm it; changing it is the owner's call, asked with a recommendation.
+
+## 6. Review record
+
+After you have checked a review of the branch's last commit against the real files, write `.git/kit-reviews/<full sha>.md` (create the folder; it sits inside `.git`, so it is never committed) with: reviewer, commit, verdict, findings and what was done about each. If the owner waives review, write the record with `waived by owner:` and their reason. The repo's Stop hook (`guard.py stop`, from `kit:guardrails-bootstrap`) blocks ending the turn while the branch has unreviewed commits.
+
+## 7. Final report
+
+1. **Plan ledger**: every step, Done / Skipped (why) / Changed (why).
+2. **Spec table** with a filled "verified by" column.
+3. **Findings** from agents, each with evidence, and how disagreements were settled.
+4. **Not verified: owner must check**: steps no agent could run (render in the real product, the platform's validator, production data), each as an exact action and what to look at. Say "reviewed statically" when nothing was rendered or run.
+5. **Known limitations** outside the spec.

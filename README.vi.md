@@ -9,7 +9,7 @@ Dựa trên [pstack](https://github.com/cursor/plugins/tree/main/pstack) của L
 Cài một lần ở phạm vi user là mọi project trên máy đều dùng được.
 
 ```bash
-# từ GitHub, không cần clone (cập nhật: claude plugin marketplace update claude-agent-kit)
+# từ GitHub, không cần clone (cập nhật: claude plugin marketplace update claude-agent-kit, rồi claude plugin update kit@claude-agent-kit)
 claude plugin marketplace add lou1sxluv2302/claude-agent-kit
 claude plugin install kit@claude-agent-kit
 
@@ -32,6 +32,8 @@ Mỗi project nên có CLAUDE.md ghi check command và file trạng thái, rồi
 
 Mọi thứ có tiền tố `kit:`: skill gọi bằng `/kit:<tên>`, agent là `kit:<tên>`. Chạy điều phối viên làm phiên chính: `claude --agent kit:coordinator`.
 
+Plugin cài hoặc cập nhật giữa chừng chỉ được nạp ở session sau; `claude plugin update` chỉ nhận bản mới khi `version` trong `plugin.json` tăng. Đừng chạy agent headless để lách: `claude -p --agent kit:adversarial-reviewer --permission-mode plan` chỉ có Read và Grep sẽ mất shell và worktree mà nó dùng để chứng minh lỗi. Mở session mới rồi giao việc ở đó.
+
 ## Dùng cho dự án mới
 
 1. `/kit:layer-audit`: chấm repo theo 7 lớp (hình dạng codebase, phân tích tĩnh, test, kiểm chứng hình thức, runtime, vòng phản hồi, phán đoán của agent), xếp hạng việc nên làm.
@@ -50,7 +52,7 @@ Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái
 
 [![Workflow claude-agent-kit: owner duyệt các gate đỏ, coordinator điều phối qua khởi động, kế hoạch, thực thi, kiểm chứng và bàn giao, vòng guardrail biến lỗi lặp thành check](docs/workflow.vi.svg)](docs/workflow.vi.svg)
 
-Các agent không gọi nhau: `coordinator` chuyển mọi kết quả giữa các agent và kiểm lại trên file và lệnh thật. Ô đỏ là quyết định chỉ owner được đưa ra. Không agent nào tự chạy: Claude giao việc cho agent khi yêu cầu khớp với description của nó (critic, adversarial-reviewer và security-auditor có "use proactively"), khi bạn gọi tên agent, hoặc khi bạn chạy cả session dưới dạng coordinator.
+Các agent không gọi nhau: `coordinator` chuyển mọi kết quả giữa các agent và kiểm lại trên file và lệnh thật. Ô đỏ là quyết định chỉ owner được đưa ra. Không agent nào tự chạy: Claude giao việc cho agent khi yêu cầu khớp với description của nó (critic, adversarial-reviewer và security-auditor có "use proactively"), khi bạn gọi tên agent, hoặc khi bạn chạy cả session dưới dạng coordinator. "Use proactively" chỉ là gợi ý, không bảo đảm. Muốn tự động trong một repo: `kit:guardrails-bootstrap` (có chế độ local, không commit gì) đặt `"agent": "kit:coordinator"` để mọi session mở ra là coordinator, và thêm hook `Stop` giữ session làm tiếp khi branch còn commit chưa có biên bản review. Session giao việc làm theo `kit:orchestrate`.
 
 ## Lưu ý
 

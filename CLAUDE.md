@@ -25,7 +25,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | No em dash in kit-written files (forked files exempt) | check_kit |
 | Forked skills listed in `upstream.json` with a pinned sha | check_kit |
 | LF line endings | `.gitattributes` |
-| Hook template blocks protected paths, reports lint failures, never runs a shell | `tests/test_guard_hook.py` |
+| Hook template blocks protected paths, reports lint failures, never runs a shell, and blocks Stop while HEAD has commits not on the base and no `.git/kit-reviews/<sha>.md` | `tests/test_guard_hook.py` |
 | In `docs/**/*.svg`, no text overflows its container rect or the canvas, no text is crossed by a stroked line/path/rect border, no two texts overlap, measured with the bundled Liberation Sans (Arial metrics) | `check_svg.py` |
 | Third-party text keeps its licence notice | NOTICE + LICENSES/ (prose: check nested credits, e.g. `pr/CREDITS.md`, when vendoring) |
 
@@ -44,3 +44,5 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 - SVG text is measured with the bundled Liberation Sans, not system Arial: Windows renders Arial at weight 800 as Arial Black, about 16% wider, so a Windows-only check flagged overflow that macOS and Linux readers never see (measured 2026-12-10).
 - Hooks are never shipped in the plugin (they would always fire); they live as templates in `guardrails-bootstrap/templates/`.
 - A local marketplace is read in place: every project sees edits at its next session. Develop on a branch; keep `main` working.
+- Bump `version` in `plugins/kit/.claude-plugin/plugin.json` when a change reaches `main`: `claude plugin update` compares versions only, so an unchanged version leaves installs on their old cached copy (seen 2026-12-11, cache 10 commits behind, Claude Code 2.1.278).
+- `"agent": "kit:coordinator"` in `.claude/settings.local.json` starts every session in that repo as the coordinator (tested 2026-12-11). A Stop hook exiting 2 sends its stderr back and keeps the turn going; the next Stop has `stop_hook_active` and is let through (tested 2026-12-11).

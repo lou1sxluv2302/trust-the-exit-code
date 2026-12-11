@@ -4,5 +4,6 @@
     "*.py": "ruff check {file}",
     "*.ts": "npx eslint {file}",
     "*.tsx": "npx eslint {file}"
-  }
+  },
+  "review_gate": { "base": "main" }
 }

@@ -9,7 +9,7 @@ Based on [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren 
 Install once at user scope and every project on the machine sees the kit.
 
 ```bash
-# from GitHub, no clone (update later: claude plugin marketplace update claude-agent-kit)
+# from GitHub, no clone (update: claude plugin marketplace update claude-agent-kit, then claude plugin update kit@claude-agent-kit)
 claude plugin marketplace add lou1sxluv2302/claude-agent-kit
 claude plugin install kit@claude-agent-kit
 
@@ -31,6 +31,8 @@ Requirements and caveats:
 In each project, agents work best with a CLAUDE.md that names the check command and a status file; then run the steps in [Start on a new repo](#start-on-a-new-repo).
 
 Everything is namespaced: skills are `/kit:<skill>`, agents are `kit:<agent>`. Run the coordinator as the main session with `claude --agent kit:coordinator`.
+
+A plugin installed or updated during a session loads at the next session; `claude plugin update` only moves to a new `version` in `plugin.json`. Do not run agents headless to work around it: `claude -p --agent kit:adversarial-reviewer --permission-mode plan` with only Read and Grep takes away the shell and worktree it proves findings with. Start a new session and delegate there.
 
 Planning skills (`kit:to-spec`, `kit:to-tickets`, `kit:triage`, `kit:wayfinder`, `kit:implement-spec`) need an issue tracker configured once per repo with `/kit:setup-matt-pocock-skills`.
 
@@ -79,11 +81,11 @@ Agents read the target repo's CLAUDE.md for its commands, status file and constr
 
 [![claude-agent-kit workflow: the owner approves the red gates, the coordinator routes work through start, plan, build, verify and deliver, and the guardrail loop turns repeated mistakes into checks](docs/workflow.svg)](docs/workflow.svg)
 
-Agents never call each other: the `coordinator` relays every hand-off and checks the result against the real files. Red nodes are decisions only the owner makes. Nothing starts on its own: Claude delegates to an agent when a task matches its description (critic, adversarial-reviewer and security-auditor are marked "use proactively"), you name one, or you run the whole session as the coordinator.
+Agents never call each other: the `coordinator` relays every hand-off and checks the result against the real files. Red nodes are decisions only the owner makes. Nothing starts on its own: Claude delegates to an agent when a task matches its description (critic, adversarial-reviewer and security-auditor are marked "use proactively", which is a hint, not a guarantee), you name one, or you run the whole session as the coordinator. To make it automatic in a repo, `kit:guardrails-bootstrap` (also in a local mode that commits nothing) sets `"agent": "kit:coordinator"` so every session starts as the coordinator, and a `Stop` hook that keeps the session working while the branch has commits with no review record. The session that delegates follows `kit:orchestrate`.
 
 ## Skills
 
-**Kit skills** (new or adapted from pstack): `layer-audit`, `mistakes-to-checks`, `prose-audit`, `guardrails-bootstrap`, `runtime-guards`, `test-audit`, `verify-setup`, `formal-check`, `interrogate`.
+**Kit skills** (new or adapted from pstack): `layer-audit`, `mistakes-to-checks`, `prose-audit`, `guardrails-bootstrap`, `runtime-guards`, `test-audit`, `verify-setup`, `formal-check`, `interrogate`, `orchestrate`.
 
 **Forked from mattpocock/skills** (30): design and code (`codebase-design`, `improve-codebase-architecture`, `domain-modeling`, `prototype`, `diagnosing-bugs`, `tdd`, `code-review`, `implement`), planning (`to-spec`, `to-tickets`, `triage`, `wayfinder`, `implement-spec`, `setup-matt-pocock-skills`, `ask-matt`), environment (`writing-for-agents`, `software-factory`, `git-guardrails-claude-code`, `setup-pre-commit`, `setup-ts-deep-modules`), conversation (`grilling`, `grill-me`, `grill-with-docs`, `wait-what`, `handoff`, `claude-handoff`, `research`, `teach`, `to-questionnaire`, `pr`).
 

@@ -12,6 +12,13 @@
 3. Any number you report was measured, and you can say what limits it.
 4. New behaviour has a test that fails without the change.
 
+## Impact checklist
+What a change here can affect beyond the files it touches. Every review brief includes this table.
+
+| Check | Command | Automated in check command? |
+|---|---|---|
+| <callers, consumers, links in/out, shared filters or state> | <grep / script / manual step> | <yes / no: owner checks by hand> |
+
 ## Rules and what enforces them
 Rules no tool enforces yet are debts: move them down a layer with `/kit:mistakes-to-checks`.
 
