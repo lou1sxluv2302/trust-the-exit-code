@@ -1,4 +1,4 @@
-# claude-agent-kit (tóm tắt tiếng Việt)
+# trust-the-exit-code (tóm tắt tiếng Việt)
 
 Plugin Claude Code gồm một đội agent và bộ skill dùng lại được cho nhiều dự án. Ý chính: **quy tắc càng được chuyển từ "agent tự nhớ" sang "công cụ làm build fail" thì kết quả càng đều, tốn ít token và không phụ thuộc model.** Lint, kiểu, test, CI và hook làm phần kiểm tra; chữ trong CLAUDE.md chỉ giữ cho những chỗ cần phán đoán.
 
@@ -10,16 +10,18 @@ Cài một lần ở phạm vi user là mọi project trên máy đều dùng đ
 
 ```bash
 # từ GitHub, không cần clone (cập nhật: claude plugin marketplace update claude-agent-kit, rồi claude plugin update kit@claude-agent-kit)
-claude plugin marketplace add lou1sxluv2302/claude-agent-kit
+claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
 claude plugin install kit@claude-agent-kit
 
 # từ bản clone, nếu muốn sửa kit (đọc trực tiếp: `git pull` là session sau dùng bản mới)
-claude plugin marketplace add <đường dẫn tới claude-agent-kit>
+claude plugin marketplace add <đường dẫn tới trust-the-exit-code>
 claude plugin install kit@claude-agent-kit
 
 # hoặc thử không cài:
 claude --plugin-dir <đường dẫn>/plugins/kit
 ```
+
+Marketplace vẫn giữ tên cũ của repo, `claude-agent-kit`, nên máy đã cài trước khi đổi tên vẫn chạy bình thường.
 
 Cho team: khai báo marketplace và plugin trong `.claude/settings.json` của project (`extraKnownMarketplaces`, `enabledPlugins`); đồng nghiệp sẽ được gợi ý cài khi tin tưởng thư mục.
 
@@ -50,7 +52,7 @@ Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái
 
 ## Workflow
 
-[![Workflow claude-agent-kit: owner duyệt các gate đỏ, coordinator điều phối qua khởi động, kế hoạch, thực thi, kiểm chứng và bàn giao, vòng guardrail biến lỗi lặp thành check](docs/workflow.vi.svg)](docs/workflow.vi.svg)
+[![Workflow trust-the-exit-code: owner duyệt các gate đỏ, coordinator điều phối qua khởi động, kế hoạch, thực thi, kiểm chứng và bàn giao, vòng guardrail biến lỗi lặp thành check](docs/workflow.vi.svg)](docs/workflow.vi.svg)
 
 Các agent không gọi nhau: `coordinator` chuyển mọi kết quả giữa các agent và kiểm lại trên file và lệnh thật. Ô đỏ là quyết định chỉ owner được đưa ra. Không agent nào tự chạy: Claude giao việc cho agent khi yêu cầu khớp với description của nó (critic, adversarial-reviewer và security-auditor có "use proactively"), khi bạn gọi tên agent, hoặc khi bạn chạy cả session dưới dạng coordinator. "Use proactively" chỉ là gợi ý, không bảo đảm. Muốn tự động trong một repo: `kit:guardrails-bootstrap` (có chế độ local, không commit gì) có thể đặt `"agent": "kit:coordinator"` (chế độ local) để mọi session mở ra là coordinator, và thêm hook `Stop` (tuỳ chọn, phải bật) giữ session làm tiếp khi branch còn commit chưa có biên bản review. Session giao việc làm theo `kit:orchestrate`.
 

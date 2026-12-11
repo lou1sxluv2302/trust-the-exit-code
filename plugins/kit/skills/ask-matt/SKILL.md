@@ -97,7 +97,7 @@ Off the main flow entirely.
 **`/setup-matt-pocock-skills`**: run before your first engineering flow to configure the issue tracker, triage labels, and doc layout the other skills assume. Custom issue trackers also work.
 
 <!-- kit: local addition -->
-## Kit skills (claude-agent-kit)
+## Kit skills (trust-the-exit-code)
 
 In this plugin every skill is namespaced: `/grill-with-docs` above is `/kit:grill-with-docs`. The kit adds a verification track that runs beside the main flow, built on one idea: move each rule from agent judgment down to a deterministic check.
 

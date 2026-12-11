@@ -1,4 +1,4 @@
-"""Deterministic checks for claude-agent-kit. Stdlib only.
+"""Deterministic checks for trust-the-exit-code. Stdlib only.
 
 Usage: python scripts/check_kit.py [repo_root]
 Exit code 1 if any ERROR. WARN lines do not fail the run.

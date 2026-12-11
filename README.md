@@ -1,4 +1,4 @@
-# claude-agent-kit
+# trust-the-exit-code
 
 A Claude Code plugin with a reusable agent team and skills. It is built on one idea: **the more a rule moves from "the agent remembers it" to "a tool fails the build", the more reliable, cheaper and model-independent the result.** Lint, types, tests, CI and hooks do the checking; prose instructions are kept for the few judgment calls no tool can make.
 
@@ -10,16 +10,18 @@ Install once at user scope and every project on the machine sees the kit.
 
 ```bash
 # from GitHub, no clone (update: claude plugin marketplace update claude-agent-kit, then claude plugin update kit@claude-agent-kit)
-claude plugin marketplace add lou1sxluv2302/claude-agent-kit
+claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
 claude plugin install kit@claude-agent-kit
 
 # from a clone, to change the kit (read in place: `git pull` and the next session uses it)
-claude plugin marketplace add /path/to/claude-agent-kit
+claude plugin marketplace add /path/to/trust-the-exit-code
 claude plugin install kit@claude-agent-kit
 
 # try without installing
-claude --plugin-dir /path/to/claude-agent-kit/plugins/kit
+claude --plugin-dir /path/to/trust-the-exit-code/plugins/kit
 ```
+
+The marketplace keeps the repo's earlier name, `claude-agent-kit`, so installs made before the rename keep working.
 
 For a team, declare the marketplace and plugin in the project's `.claude/settings.json` (`extraKnownMarketplaces`, `enabledPlugins`): teammates are offered the install when they trust the folder.
 
@@ -79,7 +81,7 @@ Agents read the target repo's CLAUDE.md for its commands, status file and constr
 
 ## Workflow
 
-[![claude-agent-kit workflow: the owner approves the red gates, the coordinator routes work through start, plan, build, verify and deliver, and the guardrail loop turns repeated mistakes into checks](docs/workflow.svg)](docs/workflow.svg)
+[![trust-the-exit-code workflow: the owner approves the red gates, the coordinator routes work through start, plan, build, verify and deliver, and the guardrail loop turns repeated mistakes into checks](docs/workflow.svg)](docs/workflow.svg)
 
 Agents never call each other: the `coordinator` relays every hand-off and checks the result against the real files. Red nodes are decisions only the owner makes. Nothing starts on its own: Claude delegates to an agent when a task matches its description (critic, adversarial-reviewer and security-auditor are marked "use proactively", which is a hint, not a guarantee), you name one, or you run the whole session as the coordinator. To make it automatic in a repo, `kit:guardrails-bootstrap` (also in a local mode that commits nothing) can set `"agent": "kit:coordinator"` in local mode so every session starts as the coordinator, and can add an opt-in `Stop` hook that keeps the session working while the branch has commits with no review record. The session that delegates follows `kit:orchestrate`.
 

@@ -1,4 +1,4 @@
-# claude-agent-kit
+# trust-the-exit-code
 
 Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents and skills that push verification from agent judgment down to deterministic checks. Only `plugins/kit/` is installed into other projects; everything else here is for developing the kit.
 
@@ -43,6 +43,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 - Subagents nest at most three layers below the main session; `Agent(a, b)` allowlists apply only to the main session (`claude --agent`), so the coordinator is main-session only.
 - SVG text is measured with the bundled Liberation Sans, not system Arial: Windows renders Arial at weight 800 as Arial Black, about 16% wider, so a Windows-only check flagged overflow that macOS and Linux readers never see (measured 2026-12-10).
 - Hooks are never shipped in the plugin (they would always fire); they live as templates in `guardrails-bootstrap/templates/`.
+- The repo was renamed from `claude-agent-kit` to `trust-the-exit-code` (2026-12-11); the marketplace keeps the name `claude-agent-kit` so existing installs (`kit@claude-agent-kit`) keep working. Do not rename it: every install would have to re-add the marketplace.
 - A local marketplace is read in place: every project sees edits at its next session. Develop on a branch; keep `main` working.
 - Bump `version` in `plugins/kit/.claude-plugin/plugin.json` when a change reaches `main`: `claude plugin update` compares versions only, so an unchanged version leaves installs on their old cached copy (seen 2026-12-11, cache 10 commits behind, Claude Code 2.1.278).
 - `"agent": "kit:coordinator"` in `.claude/settings.local.json` starts every session in that repo as the coordinator (tested 2026-12-11). A Stop hook exiting 2 sends its stderr back and keeps the turn going; the next Stop has `stop_hook_active` and is let through (tested 2026-12-11).
