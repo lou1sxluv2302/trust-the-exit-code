@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -134,6 +135,92 @@ class StageTest(unittest.TestCase):
         self.write("src/app.ts", self.lines(10))
         self.write("src/app.test.ts", self.lines(5))
         self.assertTrue(self.stage()["has"]["tests"])
+
+    def test_web_pipeline_and_build_files_count(self) -> None:
+        self.write("site/index.html", self.lines(10))
+        self.write("site/app.css", self.lines(10))
+        self.write("pipelines/load.yaml", self.lines(10))
+        self.write("build.gradle", self.lines(10))
+        self.write("tools/report.pl", self.lines(10))
+        self.assertEqual(self.stage()["source_lines"], 50)
+
+    def test_ci_files_and_lockfiles_do_not_count(self) -> None:
+        self.write(".github/workflows/ci.yml", self.lines(500))
+        self.write("pnpm-lock.yaml", self.lines(5000))
+        self.write(".pre-commit-config.yaml", self.lines(50))
+        self.assertEqual(self.stage()["stage"], "empty")
+
+    def test_notebook_counts_only_cell_source(self) -> None:
+        cells = [{"cell_type": "code", "source": ["import x\n", "\n", "x.run()\n"], "outputs": [{"text": ["a\n"] * 500}]},
+                 {"cell_type": "markdown", "source": ["# title\n"]}]
+        self.write("analysis.ipynb", json.dumps({"cells": cells}))
+        self.assertEqual(self.stage()["source_lines"], 2)
+
+    def test_binary_file_with_source_extension_does_not_count(self) -> None:
+        (self.repo / "media").mkdir()
+        (self.repo / "media/clip.ts").write_bytes(bytes(range(256)) * 400)
+        self.write("a.py", "x = 1\n")
+        report = self.stage()
+        self.assertEqual(report["source_lines"], 1)
+        self.assertEqual(report["source_files"], 1)
+
+    def test_tracked_code_in_generic_folder_names_counts(self) -> None:
+        for name in ("build", "env", "target", "out"):
+            self.write(f"src/{name}/core.py", self.lines(10))
+        self.init_git()
+        self.assertEqual(self.stage()["source_lines"], 40)
+
+    def test_dependency_folders_skipped_even_when_tracked(self) -> None:
+        self.write("packages/web/node_modules/lib/index.js", self.lines(5000))
+        self.write("a.py", "x = 1\n")
+        self.init_git()
+        self.assertEqual(self.stage()["source_lines"], 1)
+
+    def test_without_git_on_path_it_warns(self) -> None:
+        self.write(".gitignore", "gen/\n")
+        self.write("gen/big.py", self.lines(50))
+        self.write("a.py", "x = 1\n")
+        self.init_git()
+        env = dict(os.environ, PATH=str(Path(sys.executable).parent))
+        result = subprocess.run([sys.executable, str(STAGE), str(self.repo)], capture_output=True, text=True, env=env)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["listed_by"], "walk")
+        self.assertIsNone(report["git"])
+        self.assertTrue(report["warnings"])
+
+    def test_clean_run_has_no_warnings(self) -> None:
+        self.write("a.py", "x = 1\n")
+        self.init_git()
+        self.assertEqual(self.stage()["warnings"], [])
+
+    def test_subdirectory_reports_the_repo_root(self) -> None:
+        self.write("CLAUDE.md", "# app\n")
+        self.write(".github/workflows/ci.yml", "name: ci\n")
+        self.write("sub/a.py", "x = 1\n")
+        self.write("b.py", "y = 2\n")
+        self.init_git()
+        result = subprocess.run([sys.executable, str(STAGE), str(self.repo / "sub")], capture_output=True, text=True)
+        report = json.loads(result.stdout)
+        self.assertTrue(report["has"]["claude_md"])
+        self.assertTrue(report["has"]["ci"])
+        self.assertEqual(report["source_lines"], 2)
+
+    def test_dotnet_and_capitalised_test_names_are_recognised(self) -> None:
+        self.write("src/App.cs", self.lines(10))
+        self.write("MyApp.Tests/UnitTest1.cs", self.lines(5))
+        self.assertTrue(self.stage()["has"]["tests"])
+        (self.repo / "MyApp.Tests/UnitTest1.cs").unlink()
+        self.write("src/Foo.Test.ts", self.lines(5))
+        self.assertTrue(self.stage()["has"]["tests"])
+
+    @unittest.skipUnless(sys.platform == "win32", "directory junctions are Windows-only")
+    def test_junction_back_into_the_repo_is_not_counted_twice(self) -> None:
+        self.write("src/a.py", self.lines(40))
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(self.repo / "src" / "loop"), str(self.repo)], capture_output=True, check=True)
+        try:
+            self.assertEqual(self.stage()["source_lines"], 40)
+        finally:
+            os.rmdir(self.repo / "src" / "loop")
 
     def test_missing_path_is_an_error(self) -> None:
         result = subprocess.run([sys.executable, str(STAGE), str(self.repo / "nope")], capture_output=True, text=True)

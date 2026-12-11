@@ -56,7 +56,7 @@
 <rect x="960" y="214" width="220" height="50"/><rect x="960" y="276" width="220" height="50"/>
 </g>
 <g font-size="13" fill="#111">
-<text x="32" y="235" font-weight="800">/kit:layer-audit</text><text x="32" y="253" font-size="11">repo mới: chấm 7 tầng</text>
+<text x="32" y="235" font-weight="800">/kit:layer-audit</text><text x="32" y="253" font-size="11">repo đã có: chấm 7 lớp</text>
 <text x="32" y="297" font-weight="800">Explore</text><text x="32" y="315" font-size="11">tìm code rải rác</text>
 
 <text x="267" y="235" font-weight="800">critic · plan</text><text x="267" y="253" font-size="11">read-only, tấn công plan</text>

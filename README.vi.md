@@ -42,9 +42,9 @@ Chạy `/kit:kickoff` (coordinator tự chạy khi repo chưa có CLAUDE.md ho�
 
 | Bước | Trống (chưa có code) | Sơ khai (dưới 2.000 dòng) | Đã có |
 |---|---|---|---|
-| 1 | [bạn] `/kit:grill-with-docs` (hoặc `/kit:wayfinder` nếu dự án lớn, còn mù mờ) | viết CLAUDE.md từ template | `kit:layer-audit`: chấm 7 lớp, xếp hạng lỗ hổng |
-| 2 | [bạn] `/kit:to-spec`, `/kit:to-tickets` | [bạn] `/kit:grill-with-docs` trên phần đã có, `/kit:to-spec` cho phần tiếp theo | `kit:guardrails-bootstrap` có baseline (ratchet) |
-| 3 | bộ khung: entry point, một test | test ghi lại hành vi hiện tại | sửa lỗ hổng theo thứ tự audit |
+| 1 | [bạn] `/kit:grill-with-docs` (hoặc `/kit:wayfinder` nếu dự án lớn, còn mù mờ) | viết CLAUDE.md từ template, nếu chưa có | `kit:layer-audit`: chấm 7 lớp, xếp hạng lỗ hổng |
+| 2 | [bạn] `/kit:setup-matt-pocock-skills` một lần, rồi `/kit:to-spec`, `/kit:to-tickets` | [bạn] `/kit:grill-with-docs` trên phần đã có, `/kit:to-spec` cho phần tiếp theo | `kit:guardrails-bootstrap` có baseline (ratchet) |
+| 3 | [bạn] chọn stack; rồi dựng bộ khung: entry point, một test | test ghi lại hành vi hiện tại | sửa lỗ hổng theo thứ tự audit |
 | 4 | `kit:guardrails-bootstrap`, strict, không baseline | `kit:guardrails-bootstrap`, strict, sửa hết vi phạm ngay | |
 | 5 | làm ticket theo `kit:orchestrate`: builder viết test trước, adversarial-reviewer trước khi merge | như cột Trống | |
 | 6 | `kit:verify-setup` khi app chạy được | như trên | `kit:verify-setup` nếu chưa có |

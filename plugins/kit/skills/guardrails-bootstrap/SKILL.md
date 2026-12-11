@@ -22,7 +22,7 @@ Create or extend a single entry point that runs every fast deterministic check a
 
 - Config or DSL repos (dashboards, LookML, YAML pipelines, Terraform): the platform's own validator if it has a CLI, plus a stdlib Python `tools/check.py` that parses the files and checks the project's rules: every referenced field exists, names are unique, conditionals balance, and each row of the impact checklist (step 5) that a parser can decide.
 
-In an empty or early repo (`kit:kickoff` measures this), fix the violations instead of keeping a baseline. If an established repo fails a strict setting today, do not weaken the setting silently: enable it with a baseline or per-file ignores listed in one place, and say how many remain (a ratchet: new code must pass).
+In an empty or early repo (under about 2,000 lines of code; `kit:kickoff` measures it), fix the violations now; keep a baseline only for one the owner agrees to defer. Otherwise, if the repo fails a strict setting today, do not weaken the setting silently: enable it with a baseline or per-file ignores listed in one place, and say how many remain (a ratchet: new code must pass).
 
 ## 3. Same command in three places
 

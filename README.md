@@ -46,9 +46,9 @@ Run `/kit:kickoff` (the coordinator runs it by itself in a repo with no CLAUDE.m
 
 | Step | Empty (no code) | Early (under 2,000 lines) | Established |
 |---|---|---|---|
-| 1 | [you] `/kit:grill-with-docs` (or `/kit:wayfinder` for a big, foggy project) | write CLAUDE.md from the template | `kit:layer-audit`: score seven layers, rank the gaps |
-| 2 | [you] `/kit:to-spec`, `/kit:to-tickets` | [you] `/kit:grill-with-docs` on what exists, `/kit:to-spec` for what is next | `kit:guardrails-bootstrap` with a ratchet baseline |
-| 3 | walking skeleton: entry point, one test | behaviour tests that pin today's behaviour | fix the gaps in the audit's order |
+| 1 | [you] `/kit:grill-with-docs` (or `/kit:wayfinder` for a big, foggy project) | write CLAUDE.md from the template, unless one exists | `kit:layer-audit`: score seven layers, rank the gaps |
+| 2 | [you] `/kit:setup-matt-pocock-skills` once, then `/kit:to-spec`, `/kit:to-tickets` | [you] `/kit:grill-with-docs` on what exists, `/kit:to-spec` for what is next | `kit:guardrails-bootstrap` with a ratchet baseline |
+| 3 | [you] choose the stack; then a walking skeleton: entry point, one test | behaviour tests that pin today's behaviour | fix the gaps in the audit's order |
 | 4 | `kit:guardrails-bootstrap`, strict, no baseline | `kit:guardrails-bootstrap`, strict, fix every violation now | |
 | 5 | tickets under `kit:orchestrate`: builder test first, adversarial-reviewer before merge | same as Empty | |
 | 6 | `kit:verify-setup` once the app runs | same | `kit:verify-setup` if missing |

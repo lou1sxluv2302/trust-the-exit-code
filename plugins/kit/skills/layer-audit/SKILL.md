@@ -1,6 +1,6 @@
 ---
 name: layer-audit
-description: "Score a repository against the seven verification layers (codebase shape, static analysis, testing, formal methods, runtime, feedback loop, agent judgment) with evidence, then rank the gaps by how much agent guessing each one would replace. Read-only. Use when starting on a new or unfamiliar repo, when asked how agent-ready or trustworthy a codebase is, or before setting up guardrails."
+description: "Score a repository against the seven verification layers (codebase shape, static analysis, testing, formal methods, runtime, feedback loop, agent judgment) with evidence, then rank the gaps by how much agent guessing each one would replace. Read-only. Use on an unfamiliar repo that already has code (an empty or young repo starts with kit:kickoff), when asked how agent-ready or trustworthy a codebase is, or before setting up guardrails."
 ---
 
 # Layer audit
