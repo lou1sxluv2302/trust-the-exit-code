@@ -25,7 +25,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | No em dash in kit-written files (forked files exempt) | check_kit |
 | Forked skills listed in `upstream.json` with a pinned sha | check_kit |
 | LF line endings | `.gitattributes` |
-| Hook template blocks protected paths, reports lint failures, never runs a shell, and blocks Stop while HEAD has commits not on the base and no `.git/kit-reviews/<sha>.md` | `tests/test_guard_hook.py` |
+| Hook template blocks protected paths, reports lint failures, never runs a shell, and, when `review_gate` is on, blocks Stop while HEAD has commits not on the base and no `<git common dir>/kit-reviews/<sha>.md` | `tests/test_guard_hook.py` |
 | In `docs/**/*.svg`, no text overflows its container rect or the canvas, no text is crossed by a stroked line/path/rect border, no two texts overlap, measured with the bundled Liberation Sans (Arial metrics) | `check_svg.py` |
 | Third-party text keeps its licence notice | NOTICE + LICENSES/ (prose: check nested credits, e.g. `pr/CREDITS.md`, when vendoring) |
 

@@ -143,10 +143,60 @@ class ReviewGateTest(unittest.TestCase):
         self.commit("b.txt", "feature work")
         self.assertEqual(self.stop().returncode, 0)
 
-    def test_missing_base_ref_is_a_no_op(self) -> None:
+    def test_missing_base_ref_is_reported(self) -> None:
         self.write_config({"review_gate": {"base": "no-such-branch"}})
         self.commit("b.txt", "feature work")
-        self.assertEqual(self.stop().returncode, 0)
+        result = self.stop()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("no-such-branch", result.stderr)
+
+    def test_empty_review_gate_defaults_to_main(self) -> None:
+        self.write_config({"review_gate": {}})
+        self.commit("b.txt", "feature work")
+        self.assertEqual(self.stop().returncode, 2)
+
+    def test_malformed_review_gate_is_reported_not_crashed(self) -> None:
+        self.commit("b.txt", "feature work")
+        for gate in (True, "main", ["main"], {"base": ""}, {"base": None}):
+            with self.subTest(gate=gate):
+                self.write_config({"review_gate": gate})
+                result = self.stop()
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("review_gate", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_invalid_config_json_is_reported_not_crashed(self) -> None:
+        (self.project / ".claude/guardrails.json").write_text("{not json", encoding="utf-8")
+        result = self.stop()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("guardrails.json", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_non_utf8_record_counts_as_written(self) -> None:
+        sha = self.commit("b.txt", "feature work")
+        self.record(sha)
+        common = Path(git(self.project, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+        target = common / "kit-reviews" / f"{sha}.md"
+        for data in ("révisé".encode("latin-1"), "reviewed".encode("utf-16")):
+            with self.subTest(data=data):
+                target.write_bytes(data)
+                result = self.stop()
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_bom_or_nul_only_record_does_not_count(self) -> None:
+        sha = self.commit("b.txt", "feature work")
+        self.record(sha)
+        common = Path(git(self.project, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+        for data in (b"\xef\xbb\xbf", b"\x00\x00", b"\xff\xfe", b"\xff\xfe\n\x00"):
+            with self.subTest(data=data):
+                (common / "kit-reviews" / f"{sha}.md").write_bytes(data)
+                self.assertEqual(self.stop().returncode, 2)
+
+    def test_gate_holds_from_a_subdirectory(self) -> None:
+        self.commit("b.txt", "feature work")
+        sub = self.project / "src"
+        sub.mkdir()
+        self.assertEqual(self.stop(cwd=sub).returncode, 2)
 
     def test_outside_a_git_repo_is_a_no_op(self) -> None:
         plain = Path(self._tmp.name) / "plain"

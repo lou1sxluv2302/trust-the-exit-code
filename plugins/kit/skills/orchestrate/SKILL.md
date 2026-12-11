@@ -24,7 +24,7 @@ Every brief to a subagent names:
 - the scope as **everything the change can affect**: callers, consumers, config, links in and out, shared state, other screens or reports built on the same thing. Never only a list of changed files;
 - the project's impact checklist and check command, if CLAUDE.md has them;
 - the evidence format: each finding cites the command and its output, or file:line with the quoted code; anything else is labelled Inference;
-- for `kit:adversarial-reviewer`: the commit to check out (commit to a branch first) and `small-change` mode of `kit:interrogate` when the diff is a few lines, so it lists and proves every caller and consumer.
+- for `kit:adversarial-reviewer`: the commit to check out (commit to a branch first, if the owner has agreed to commits) and `small-change` mode of `kit:interrogate` when the diff is a few lines, so it lists and proves every caller and consumer.
 
 Route any change to what people see, including UI declared in config (dashboard files, form or report definitions), to `kit:ui-reviewer`.
 
@@ -39,7 +39,7 @@ Never propose a fix for a defect nobody has reproduced. An effect outside the sp
 
 ## 6. Review record
 
-After you have checked a review of the branch's last commit against the real files, write `.git/kit-reviews/<full sha>.md` (create the folder; it sits inside `.git`, so it is never committed) with: reviewer, commit, verdict, findings and what was done about each. If the owner waives review, write the record with `waived by owner:` and their reason. The repo's Stop hook (`guard.py stop`, from `kit:guardrails-bootstrap`) blocks ending the turn while the branch has unreviewed commits.
+After you have checked a review of the branch's last commit against the real files, write `<git common dir>/kit-reviews/<full sha>.md`, where `git rev-parse --path-format=absolute --git-common-dir` gives the folder (in a linked worktree `.git` is a file, so never build the path by hand). Create `kit-reviews` if missing; it sits inside git's own folder, so it is never committed. Write UTF-8 with: reviewer, commit, verdict, findings and what was done about each. If the owner waives review, write the record with `waived by owner:` and their reason. Where the owner turned on the review gate (`guard.py stop`, from `kit:guardrails-bootstrap`), ending the turn is blocked while the branch has commits with no record.
 
 ## 7. Final report
 

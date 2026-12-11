@@ -8,7 +8,7 @@ Wire it in .claude/settings.json (see settings.json next to this file):
 Config: .claude/guardrails.json
   {"protected": ["data/**", ".env*"],                 # edits here are blocked
    "lint": {"*.py": "ruff check {file}", "*.ts": "npx eslint {file}"},  # run after each edit
-   "review_gate": {"base": "main"}}                    # no stopping with unreviewed commits
+   "review_gate": {"base": "main"}}                    # opt-in: no stopping with unreviewed commits
 
 Exit code 2 = block (pre), send the lint output back to Claude (post), or keep Claude working
 (stop). Exit 0 = fine.
@@ -16,7 +16,9 @@ Exit code 2 = block (pre), send the lint output back to Claude (post), or keep C
 Review gate: while HEAD has commits that `base` lacks, Claude may not end its turn until
 <git common dir>/kit-reviews/<HEAD sha>.md exists and is not empty (written after a review, see
 kit:orchestrate). It lives inside .git, so it is never committed and worktrees share it. The
-second Stop in a row (stop_hook_active) is let through, so a refusal cannot loop forever.
+second Stop in a row (stop_hook_active) is let through, so a refusal cannot loop forever. Config is
+read from the repo root, so a session that cd'd into a subfolder is still gated. A broken config or a
+base that is not a commit is reported, never silently ignored.
 
 Scope: "protected" stops Claude's file-editing tools only. A shell command (Bash/PowerShell) can
 still write there; deny those with permission rules or keep the data outside the repo.
@@ -94,20 +96,51 @@ def git(project: Path, *args: str) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def stop(event: dict, config: dict, project: Path) -> int:
-    gate = config.get("review_gate")
-    if not gate or event.get("stop_hook_active"):
+def record_written(record: Path) -> bool:
+    """True when the record holds some text. Tolerates any encoding (PowerShell writes ANSI or UTF-16)."""
+    try:
+        text = record.read_bytes().decode("utf-8", errors="replace")
+    except OSError:
+        return False
+    return bool("".join(ch for ch in text if ch not in "\ufeff\ufffd\x00").strip())
+
+
+def stop(event: dict, cwd: Path) -> int:
+    if event.get("stop_hook_active"):
         return 0
-    base = gate.get("base", "main")
-    head = git(project, "rev-parse", "HEAD")
-    ahead = git(project, "rev-list", "--count", f"{base}..HEAD")
-    common = git(project, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if not head or not ahead or not common or ahead == "0":
+    top = git(cwd, "rev-parse", "--show-toplevel")
+    if not top:
+        return 0
+    root = Path(top)
+    try:
+        config = load_config(root)
+    except (ValueError, OSError) as error:
+        print(f"Review gate: cannot read {root.as_posix()}/.claude/guardrails.json ({error}). Fix the file, "
+              "or tell the owner the gate is off.", file=sys.stderr)
+        return 2
+    if not isinstance(config, dict) or "review_gate" not in config:
+        return 0
+    gate = config["review_gate"]
+    base = gate.get("base", "main") if isinstance(gate, dict) else None
+    if not isinstance(base, str) or not base.strip():
+        print(f"Review gate: review_gate in .claude/guardrails.json must look like {{\"base\": \"main\"}}, got {gate!r}. "
+              "Fix it, or remove the key to turn the gate off.", file=sys.stderr)
+        return 2
+    head = git(root, "rev-parse", "HEAD")
+    if not head:
+        return 0
+    if git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is None:
+        print(f"Review gate: base '{base}' is not a commit here. Set review_gate.base in .claude/guardrails.json "
+              "to the default branch (for example main, master or origin/main).", file=sys.stderr)
+        return 2
+    ahead = git(root, "rev-list", "--count", f"{base}..HEAD")
+    common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if not ahead or ahead == "0" or not common:
         return 0
     record = Path(common) / "kit-reviews" / f"{head}.md"
-    if record.is_file() and record.read_text(encoding="utf-8").strip():
+    if record.is_file() and record_written(record):
         return 0
-    print(f"Review gate: HEAD {head} has {ahead} commit(s) not on '{base}' and no review record at {record.as_posix()}. "
+    print(f"Review gate: HEAD {head} has commits not on '{base}' and no review record at {record.as_posix()}. "
           "Before ending: send this commit to kit:adversarial-reviewer, check its findings against the real files, "
           "then write the record (reviewer, commit, verdict, findings and what was done) as kit:orchestrate describes. "
           "If the owner waived review, write the record with 'waived by owner:' and their reason.", file=sys.stderr)
@@ -118,13 +151,13 @@ def main(argv: list[str]) -> int:
     mode = argv[1] if len(argv) > 1 else ""
     event = json.loads(sys.stdin.read() or "{}")
     project = Path(event.get("cwd") or ".")
+    if mode == "stop":
+        return stop(event, project)
     config = load_config(project)
     if mode == "pre":
         return pre(event, config, project)
     if mode == "post":
         return post(event, config, project)
-    if mode == "stop":
-        return stop(event, config, project)
     print(f"usage: guard.py pre|post|stop (got {mode!r})", file=sys.stderr)
     return 1
 
