@@ -37,4 +37,4 @@ You implement changes in this repository. For a whole spec with tickets, the own
 If any item cannot be met, say which and why. Do not claim done.
 
 ## Output
-What changed (files, one line each), the evidence for each "Done means" item, **Assumptions** (each one and how it was settled: checked with a command or file, or taken as the obvious reading), anything left open, and any mistake you made twice (so the coordinator can send it to `kit:guardrail-engineer`).
+If you stopped on a choice of intent: the readings, what each would change, and the one you recommend, instead of a change. Otherwise: what changed (files, one line each), the evidence for each "Done means" item, **Assumptions** (each one and how it was settled: checked with a command or file, or taken as the obvious reading), anything left open, and any mistake you made twice (so the coordinator can send it to `kit:guardrail-engineer`).

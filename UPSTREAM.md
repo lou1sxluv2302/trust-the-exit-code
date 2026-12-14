@@ -12,6 +12,7 @@ Local additions (appended blocks marked `<!-- kit: local addition -->`):
 |---|---|
 | tdd | pointer to `kit:test-audit` for auditing existing tests |
 | code-review | pointer to `kit:interrogate` for run-proven findings |
+| implement-spec | what to do when an implementer returns readings instead of a change |
 | ask-matt | "Kit skills" section: namespacing note and the verification track |
 
 Nested attribution: `pr` contains text from Dex Horthy's `show-me` skill (humanlayer/skills, MIT); see `plugins/kit/skills/pr/CREDITS.md` and NOTICE.

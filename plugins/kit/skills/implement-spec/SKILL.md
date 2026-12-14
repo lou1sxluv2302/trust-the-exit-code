@@ -40,3 +40,6 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 8. If a draft PR exists, rewrite its body (keeping the closing references), comment the code review's reports on it and mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
 
 9. Clean up all **implementer subagent** worktrees.
+
+<!-- kit: local addition -->
+An implementer that returns readings of a ticket instead of a change (a `kit:builder` stops on a choice of intent rather than pick one) has nothing to merge. Ask the user which reading, with the implementer's recommendation, record the answer on the ticket, and start a fresh implementer with it.
