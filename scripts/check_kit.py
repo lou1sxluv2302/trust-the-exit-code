@@ -331,6 +331,15 @@ def _split_tools(tools: str) -> list[str]:
     return parts
 
 
+def _link_exists(base: Path, file_part: str) -> bool:
+    """Exists on every OS: Windows strips trailing dots and spaces from names, so it alone
+    would accept "ref.md." or "..../x" that Linux CI rejects."""
+    for seg in file_part.split("/"):
+        if seg not in ("", ".", "..") and seg != seg.rstrip(". "):
+            return False
+    return (base / file_part).exists()
+
+
 def check_references(root: Path, plugin: Path, skill_names: set[str], agent_names: set[str]) -> list[Finding]:
     out = []
     if not plugin.exists():
@@ -346,7 +355,9 @@ def check_references(root: Path, plugin: Path, skill_names: set[str], agent_name
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
             file_part = target.split("#", 1)[0]
-            if file_part and not (path.parent / file_part).exists():
+            if file_part.strip(".\u2026") == "" and file_part not in (".", ".."):
+                continue  # "(...)" is an ellipsis placeholder in an example, not a path
+            if file_part and not _link_exists(path.parent, file_part):
                 out.append(Finding("ERROR", rel, f"broken relative link '{target}'"))
     return out
 

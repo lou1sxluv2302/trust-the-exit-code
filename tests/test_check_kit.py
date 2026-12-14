@@ -180,6 +180,17 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "See [x](ref.md) and [y](https://example.com).\n")
         self.assertEqual(self.repo.errors(), [])
 
+    def test_trailing_dot_link_fails_on_every_os(self) -> None:
+        # Windows strips trailing dots and spaces, so Path("ref.md.").exists() is True there; Linux CI says no.
+        self.repo.write("plugins/kit/skills/alpha/ref.md", "ref\n")
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "See [x](ref.md.) and [y](..../ref.md).\n")
+        errors = [e for e in self.repo.errors() if "broken relative link" in e]
+        self.assertEqual(len(errors), 2, errors)
+
+    def test_ellipsis_placeholder_link_passes(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "> Explain it ([link](...)) or ([link](…)).\n")
+        self.assertEqual(self.repo.errors(), [])
+
     def test_leaked_term_fails(self) -> None:
         self.repo.write(".leaked-terms", "# private terms\nLEAKME\n")
         self.repo.write("templates/CLAUDE.md.tmpl", "Use the LEAKME data.\n")
