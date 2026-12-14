@@ -27,9 +27,9 @@ CACHE = ROOT / ".upstream-cache"
 
 
 def vendored_sources() -> dict[str, dict]:
-    """Sources whose skills are copied verbatim (those with a "skills" map), by repo."""
+    """Sources whose skills are copied verbatim (a non-empty "skills" map), by repo. Adapted-only sources are skipped."""
     sources = json.loads((ROOT / "upstream.json").read_text(encoding="utf-8"))["sources"]
-    return {repo: cfg for repo, cfg in sources.items() if "skills" in cfg}
+    return {repo: cfg for repo, cfg in sources.items() if cfg.get("skills")}
 
 
 def fetch(repo: str, ref: str) -> Path:

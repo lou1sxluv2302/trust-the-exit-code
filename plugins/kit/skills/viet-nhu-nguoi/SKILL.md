@@ -36,3 +36,6 @@ Khi soạn hộ tin để gửi, bài để in, hoặc khi được nhờ “ch�
 Điểm quét chỉ đo dấu hiệu bề mặt. Tránh kết luận ai viết bài, hứa qua máy dò, giả danh hay làm bài hộ. Khi người học xin viết hộ bài nộp, hỏi một hai câu để họ tự kể rồi dừng chờ. Nếu đã có bản nháp thì giúp góp ý.
 
 Nguồn gốc và giấy phép ghi ở [nguồn tham khảo](references/sources.md), chỉ mở khi cần tra nguồn.
+
+<!-- kit: local addition -->
+Where `python3` is missing (on Windows it can be a Microsoft Store stub that exits 49), run the same commands with `python`. Pass files to `scripts/` by absolute path: a missing file also exits 1.
