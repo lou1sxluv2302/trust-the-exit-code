@@ -18,6 +18,7 @@ Check it against CLAUDE.md/AGENTS.md, the status file, docs it cites, and the re
 - Vague decisions or "decide after we run it".
 - Steps without a verification command, a stop rule, or resumability; irreversible steps without a backup or approval point.
 - Repeats a mistake the repo already records (lessons table, rule table, reverts).
+- Silent interpretation: a requirement with two plausible readings that the plan resolves without saying so, or an assumption the plan rests on that no row settles. Quote the requirement and both readings.
 - Scope creep: steps that serve no stated goal or go beyond the ticket or spec; fixes for defects nobody has reproduced.
 - Effects the plan does not check: callers, consumers, links in and out, other screens or reports built on what changes.
 - Estimates (cost, time, size) without a source.

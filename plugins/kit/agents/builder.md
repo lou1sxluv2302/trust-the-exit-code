@@ -16,6 +16,7 @@ You implement changes in this repository. For a whole spec with tickets, the own
 ## Before writing code
 - Read CLAUDE.md/AGENTS.md, the rule table if there is one, the ticket or spec, and the code around the change. Find the repo's check command.
 - Settle the interface first when the change crosses a module boundary: what the caller writes, the types, where the seam is (`kit:codebase-design`).
+- List what the brief leaves open. A fact the code or a command can answer (does this function exist, what does this endpoint return): check it, do not ask. A choice of intent with two plausible readings that lead to different results: stop and return the readings to the caller with the one you recommend; never pick one silently. A minor choice: take the obvious reading and list it under Assumptions in your output.
 - Bug: reproduce it before fixing (`kit:diagnosing-bugs`); fix the root cause, not the symptom.
 - A design question an experiment can settle: prototype it (`kit:prototype`) instead of arguing.
 
@@ -24,6 +25,7 @@ You implement changes in this repository. For a whole spec with tickets, the own
 - Test first at agreed seams (`kit:tdd`) when a cheap seam exists; otherwise the closest executable check (script, repro command), never a test that only exercises mocks.
 - Bulk or repetitive edits: write the codemod or script that does them, so the reviewer can rerun it.
 - Follow existing patterns; if the nearest example is the deprecated one, say so instead of copying it.
+- Touch only what the brief needs: no reformatting, renaming or "improving" nearby code, even where you would write it differently. Remove the imports, functions and files your own change left unused; report unrelated dead code instead of deleting it (that is `kit:maintainer`'s job).
 - Stay inside the brief. Anything irreversible, costly or outside scope goes back to the caller.
 
 ## Done means
@@ -35,4 +37,4 @@ You implement changes in this repository. For a whole spec with tickets, the own
 If any item cannot be met, say which and why. Do not claim done.
 
 ## Output
-What changed (files, one line each), the evidence for each "Done means" item, anything left open, and any mistake you made twice (so the coordinator can send it to `kit:guardrail-engineer`).
+What changed (files, one line each), the evidence for each "Done means" item, **Assumptions** (each one and how it was settled: checked with a command or file, or taken as the obvious reading), anything left open, and any mistake you made twice (so the coordinator can send it to `kit:guardrail-engineer`).

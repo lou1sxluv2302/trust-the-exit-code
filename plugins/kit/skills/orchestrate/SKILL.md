@@ -11,6 +11,8 @@ The session that delegates owns the result. A subagent knows only its brief and 
 
 From the ticket, issue or owner's message, write one row per requirement: requirement (quoted or linked), planned change, how it will be verified (a command, a test, or a manual step the owner runs). Anything the source says is out of scope gets its own row marked out of scope.
 
+Then one row per assumption the plan rests on, with how it is settled: a command or file read (run it before the plan reaches the owner and record the result), or the owner's answer. A requirement with two plausible readings that lead to different changes gets both readings and your recommendation; the owner picks, not an agent. Ask about intent only: never ask the owner a fact a command can settle. When a subagent returns readings instead of a change, ask the owner the same way before briefing it again.
+
 The table goes into every brief (section 3) and comes back in the final report (section 6). When the source is a screenshot or table, copy it into the brief as text; never describe it from memory.
 
 ## 2. Track every plan step
@@ -44,7 +46,7 @@ After you have checked a review of the branch's last commit against the real fil
 ## 7. Final report
 
 1. **Plan ledger**: every step, Done / Skipped (why) / Changed (why).
-2. **Spec table** with a filled "verified by" column.
+2. **Spec table** with a filled "verified by" column, including each assumption and how it was settled.
 3. **Findings** from agents, each with evidence, and how disagreements were settled.
 4. **Not verified: owner must check**: steps no agent could run (render in the real product, the platform's validator, production data), each as an exact action and what to look at. Say "reviewed statically" when nothing was rendered or run.
 5. **Known limitations** outside the spec.
