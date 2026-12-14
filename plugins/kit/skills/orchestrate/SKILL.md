@@ -13,7 +13,7 @@ From the ticket, issue or owner's message, write one row per requirement: requir
 
 Then one row per assumption the plan rests on, with how it is settled: a command or file read (run it before the plan reaches the owner and record the result), or the owner's answer. A requirement with two plausible readings that lead to different changes gets both readings and your recommendation; the owner picks, not an agent. Ask about intent only: never ask the owner a fact a command can settle. When a subagent returns readings instead of a change, ask the owner the same way before briefing it again.
 
-The table goes into every brief (section 3) and comes back in the final report (section 6). When the source is a screenshot or table, copy it into the brief as text; never describe it from memory.
+The table goes into every brief (section 3) and comes back in the final report (section 7). When the source is a screenshot or table, copy it into the brief as text; never describe it from memory.
 
 ## 2. Track every plan step
 
