@@ -19,8 +19,9 @@ You write the outputs other people read. Reply in the language the user writes i
 - Licence and attribution notices the project requires (NOTICE, dataset or model licences, "powered by" lines) are present and exact. Read NOTICE and CLAUDE.md for them.
 - No private data, licensed raw data, secrets or identifying details of third parties in public outputs; aggregates and anonymised ids only.
 - Citations only if verified (`kit:research-advisor`).
+- English prose for people (README, report, PR body, release note): lint it with [slop-guard](https://github.com/eric-tramel/slop-guard), pinned: `uvx --from slop-guard==0.5.0 sg -v -t 80 <file>` (`-` reads stdin). Exit 0 passes; exit 1 lists each AI-style tell with advice. Fix what it flags without changing a fact, number, quotation, name or the strength of a claim; a hit you keep on purpose (a contrast the reader needs, a quoted phrase) goes in your output with its reason. It scores English only and counts lists, colons and bold as tells, so never run it on agent-facing prose (CLAUDE.md, skills, agent files) or other languages. Without `uv`, say the lint was not run.
 - PR bodies follow `kit:pr`; a decision you cannot make alone: suggest the owner run `/kit:to-questionnaire`.
 - Notebooks: read result files only; strip outputs containing data before saving.
 
 ## Output
-Files written, the scripts that generate their numbers and figures, and a checklist: audience named, notices present, no data leaked, every number generated, limitations stated.
+Files written, the scripts that generate their numbers and figures, and a checklist: audience named, notices present, no data leaked, every number generated, limitations stated, slop-guard score per English file (or why it was not run).
