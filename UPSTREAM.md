@@ -19,6 +19,10 @@ Nested attribution: `pr` contains text from Dex Horthy's `show-me` skill (humanl
 
 Not taken: `retro` (merged into `mistakes-to-checks`), `writing-beats`, `writing-fragments`, `writing-shape`, `scaffold-exercises`, `migrate-to-shoehorn`, `loop-me`, `chief-of-staff`, `perfect-docs`.
 
+## anhnx000/viet-nhu-nguoi (MIT), forked at `7a1c2fe61dc4` (2026-12-14)
+
+One skill, `viet-nhu-nguoi`: rewrites and reviews Vietnamese prose so it does not read like an LLM wrote it, with `scripts/scan.py`, a stdlib-only scorer (0 to 100, higher means more tells; `--max N` exits 1 above N). `kit:report-writer` uses it for Vietnamese text the way it uses slop-guard for English. Vendored by `sync_upstream.py vendor --source anhnx000/viet-nhu-nguoi`; `agents/openai.yaml` is dropped. No local additions. Nested attribution: `LICENSE-humanizer` (blader/humanizer) and `references/sources.md`.
+
 ## pstack by Lauren Tan (MIT), read at `cursor/plugins@688d288e2100` (2026-12-10)
 
 Not vendored. Condensed rewrites for Claude Code, without the Cursor-only parts (multi-model routing, bugbot, automations):

@@ -16,3 +16,9 @@ trust-the-exit-code includes or adapts work from:
    SIL Open Font License 1.1, Copyright (c) 2010 Google Corporation, (c) 2012 Red Hat, Inc.
    Full text: LICENSES/liberation-fonts-OFL.txt
    scripts/fonts/LiberationSans-{Regular,Bold}.ttf, unmodified; used only by scripts/check_svg.py to measure text.
+
+5. viet-nhu-nguoi - https://github.com/anhnx000/viet-nhu-nguoi
+   MIT License, Copyright (c) 2026 anhnx000. Full text: LICENSES/viet-nhu-nguoi-MIT.txt
+   Forked unmodified as plugins/kit/skills/viet-nhu-nguoi/ (commit in UPSTREAM.md). It contains
+   work from blader/humanizer, MIT License, Copyright (c) 2025 Siqi Chen (LICENSES/humanizer-MIT.txt);
+   its references/sources.md credits every other source it drew on.

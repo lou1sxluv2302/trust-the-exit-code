@@ -1,7 +1,9 @@
 """Vendor forked skills from upstream and show drift. Stdlib + the `gh` CLI.
 
-  python scripts/sync_upstream.py vendor [--ref SHA]   copy upstream skills into plugins/kit/skills (overwrites!)
-  python scripts/sync_upstream.py diff   [--ref REF]   list forked files that differ from upstream at REF (default: pinned sha)
+  python scripts/sync_upstream.py vendor [--source REPO] [--ref SHA]   copy upstream skills into plugins/kit/skills (overwrites!)
+  python scripts/sync_upstream.py diff   [--source REPO] [--ref REF]   list forked files that differ from upstream at REF (default: pinned sha)
+
+Every source in upstream.json with a "skills" map is vendored; --source picks one (needed with --ref).
 
 Both apply the same mechanical transform (bare skill names after "Skill tool" become kit:<name>),
 so `diff` only shows real local edits or real upstream changes. It never writes in diff mode.
@@ -22,20 +24,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "plugins" / "kit" / "skills"
 CACHE = ROOT / ".upstream-cache"
-SOURCE = "mattpocock/skills"
 
 
-def load_config() -> dict:
-    return json.loads((ROOT / "upstream.json").read_text(encoding="utf-8"))["sources"][SOURCE]
+def vendored_sources() -> dict[str, dict]:
+    """Sources whose skills are copied verbatim (those with a "skills" map), by repo."""
+    sources = json.loads((ROOT / "upstream.json").read_text(encoding="utf-8"))["sources"]
+    return {repo: cfg for repo, cfg in sources.items() if "skills" in cfg}
 
 
-def fetch(ref: str) -> Path:
+def fetch(repo: str, ref: str) -> Path:
     """Download the upstream tarball at ref once; return the extracted root."""
-    target = CACHE / ref
+    target = CACHE / repo.replace("/", "__") / ref
     if target.exists():
         return target
     data = subprocess.run(
-        ["gh", "api", f"repos/{SOURCE}/tarball/{ref}"], check=True, capture_output=True
+        ["gh", "api", f"repos/{repo}/tarball/{ref}"], check=True, capture_output=True
     ).stdout
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         for member in tar.getmembers():
@@ -79,10 +82,9 @@ def rendered(content: bytes, rel: str, names: set[str]) -> bytes:
     return content
 
 
-def vendor(ref: str) -> int:
-    cfg = load_config()
+def vendor(repo: str, cfg: dict, ref: str) -> int:
     names = set(cfg["skills"])
-    root = fetch(ref)
+    root = fetch(repo, ref)
     for name, rel_dir in cfg["skills"].items():
         dest = SKILLS / name
         if dest.exists():
@@ -95,10 +97,9 @@ def vendor(ref: str) -> int:
     return 0
 
 
-def diff(ref: str, show: bool) -> int:
-    cfg = load_config()
+def diff(repo: str, cfg: dict, ref: str, show: bool) -> int:
     names = set(cfg["skills"])
-    root = fetch(ref)
+    root = fetch(repo, ref)
     changed = 0
     for name, rel_dir in cfg["skills"].items():
         theirs = {rel: rendered(c, rel, names) for rel, c in upstream_files(root, rel_dir, cfg.get("exclude", [])).items()}
@@ -115,7 +116,7 @@ def diff(ref: str, show: bool) -> int:
                 sys.stdout.writelines(difflib.unified_diff(
                     a.decode("utf-8").splitlines(True), b.decode("utf-8").splitlines(True),
                     f"upstream/{name}/{rel}", f"kit/{name}/{rel}"))
-    print(f"sync_upstream: {changed} file(s) differ from {SOURCE}@{ref[:12]}")
+    print(f"sync_upstream: {changed} file(s) differ from {repo}@{ref[:12]}")
     return 0
 
 
@@ -123,11 +124,24 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["vendor", "diff"])
-    parser.add_argument("--ref", help="upstream sha or branch (default: pinned sha in upstream.json)")
+    parser.add_argument("--source", help="one repo from upstream.json (default: every vendored source)")
+    parser.add_argument("--ref", help="upstream sha or branch (default: pinned sha in upstream.json); needs --source")
     parser.add_argument("--show", action="store_true", help="print unified diffs (diff mode)")
     args = parser.parse_args()
-    ref = args.ref or load_config()["sha"]
-    return vendor(ref) if args.mode == "vendor" else diff(ref, args.show)
+    sources = vendored_sources()
+    if args.source:
+        if args.source not in sources:
+            parser.error(f"--source must be one of: {', '.join(sources)}")
+        sources = {args.source: sources[args.source]}
+    elif args.ref and len(sources) > 1:
+        parser.error("--ref needs --source when upstream.json vendors more than one source")
+    for repo, cfg in sources.items():
+        ref = args.ref or cfg["sha"]
+        if args.mode == "vendor":
+            vendor(repo, cfg, ref)
+        else:
+            diff(repo, cfg, ref, args.show)
+    return 0
 
 
 if __name__ == "__main__":

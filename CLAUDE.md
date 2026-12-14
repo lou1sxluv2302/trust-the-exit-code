@@ -5,7 +5,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 ## Commands
 - Check everything: `python scripts/check_kit.py && python -m unittest discover -s tests && python scripts/check_svg.py` (CI runs the same)
 - Validate manifests: `claude plugin validate plugins/kit --strict` and `claude plugin validate . --strict`
-- Upstream drift: `python scripts/sync_upstream.py diff [--ref main] [--show]`
+- Upstream drift: `python scripts/sync_upstream.py diff [--source <repo> --ref main] [--show]`
 - Try the plugin without installing: `claude --plugin-dir plugins/kit`
 
 ## Rules and what enforces them
@@ -30,7 +30,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | Third-party text keeps its licence notice | NOTICE + LICENSES/ (prose: check nested credits, e.g. `pr/CREDITS.md`, when vendoring) |
 
 ## Judgment calls
-- Forked skills (`upstream.json`): never edit them by hand except for an appended block marked `<!-- kit: local addition -->`; record it in UPSTREAM.md. Refresh with `sync_upstream.py vendor --ref <sha>` after reading `diff --show`, then re-apply the local additions.
+- Forked skills (`upstream.json`): never edit them by hand except for an appended block marked `<!-- kit: local addition -->`; record it in UPSTREAM.md. Refresh with `sync_upstream.py vendor --source <repo> --ref <sha>` after reading `diff --show`, then re-apply the local additions.
 - Kit skills and agents: English, no project-specific details; agents reply in the user's or CLAUDE.md's language.
 - Reference other skills as `kit:<name>`, never bare: user-level copies with the same name may exist (bare names resolve when only one copy exists; tested 2026-12-10, Claude Code 2.1.278).
 - A skill with `disable-model-invocation: true` is user-only: not preloaded into agents and not callable by the model (tested 2026-12-10). Kit skills that agents need must not set it; Matt Pocock's user-driven flows keep it, and agents suggest the `/kit:` command instead.
@@ -42,7 +42,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 - Models: agents whose judgment decides the outcome (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) use `inherit`; agents that execute a detailed brief whose result is verified afterwards use `sonnet`. A smoke test with every agent on Opus spent 96% of its estimated cost there (2026-12-10).
 - Subagents nest at most three layers below the main session; `Agent(a, b)` allowlists apply only to the main session (`claude --agent`), so the coordinator is main-session only.
 - SVG text is measured with the bundled Liberation Sans, not system Arial: Windows renders Arial at weight 800 as Arial Black, about 16% wider, so a Windows-only check flagged overflow that macOS and Linux readers never see (measured 2026-12-10).
-- slop-guard (0.5.0) lints only English prose for people: the kit's READMEs score 85 and 92, while agent files and skills score 5 to 74 because lists, colons and bold count as tells (measured 2026-12-14). Never point it at agent-facing prose.
+- slop-guard (0.5.0) lints only English prose for people: the kit's READMEs score 85 and 92, while agent files and skills score 5 to 74 because lists, colons and bold count as tells (measured 2026-12-14). Never point it at agent-facing prose. Vietnamese prose uses the forked `viet-nhu-nguoi` `scan.py` (README.vi.md 10, an LLM-style sample 55, agent files 5 to 11; threshold 30).
 - Hooks are never shipped in the plugin (they would always fire); they live as templates in `guardrails-bootstrap/templates/`.
 - The repo was renamed from `claude-agent-kit` to `trust-the-exit-code` (2026-12-11); the marketplace keeps the name `claude-agent-kit` so existing installs (`kit@claude-agent-kit`) keep working. Do not rename it: every install would have to re-add the marketplace.
 - A local marketplace is read in place: every project sees edits at its next session. Develop on a branch; keep `main` working.

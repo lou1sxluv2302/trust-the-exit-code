@@ -71,6 +71,16 @@
           "pstack/skills/blast-radius"
         ]
       }
+    },
+    "anhnx000/viet-nhu-nguoi": {
+      "url": "https://github.com/anhnx000/viet-nhu-nguoi",
+      "license": "MIT",
+      "sha": "7a1c2fe61dc4445222bb981a2a92bd857406508c",
+      "date": "2026-12-14",
+      "exclude": ["agents/openai.yaml"],
+      "skills": {
+        "viet-nhu-nguoi": "skills/viet-nhu-nguoi"
+      }
     }
   }
 }
