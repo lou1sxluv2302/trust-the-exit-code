@@ -455,7 +455,9 @@ class ProjectContextTest(unittest.TestCase):
 
     def test_extended_length_prefix_cannot_bypass_protection(self) -> None:
         """`//?/` and `\\?\\` name the same file as the plain path on Windows; both must be judged alike."""
-        prefixes = ["//?/"] + (["\\\\?\\"] if os.name == "nt" else [])
+        if os.name != "nt":
+            self.skipTest("extended-length prefixes only exist on Windows")
+        prefixes = ["//?/", "\\\\?\\"]
         other = self.make_other_repo({"protected": ["data/raw/**"]})
         for prefix in prefixes:
             native = str(self.project / "data/raw/x.csv")
@@ -486,6 +488,80 @@ class ProjectContextTest(unittest.TestCase):
                     self.assertIn("malformed hook event", result.stderr)
 
 
+    def windows_forms(self) -> dict[str, str]:
+        """Every spelling of the project directory that Windows accepts, keyed by a name; skips what the host lacks."""
+        import ctypes
+        base = str(self.project.resolve())
+        drive, rest = base[:2], base[2:]
+        forms = {
+            "plain": base,
+            "extended": "\\\\?\\" + base,
+            "extended, forward slashes": "//?/" + base.replace("\\", "/"),
+            "extended UNC admin share": "\\\\?\\UNC\\localhost\\" + drive[0] + "$" + rest,
+            "extended unc lowercase": "\\\\?\\unc\\localhost\\" + drive[0] + "$" + rest,
+            "device": "\\\\.\\" + base,
+            "nt namespace": "\\??\\" + base,
+        }
+        buf = ctypes.create_unicode_buffer(1024)
+        if ctypes.windll.kernel32.QueryDosDeviceW(drive, buf, 1024):
+            forms["GLOBALROOT"] = "\\\\?\\GLOBALROOT" + buf.value + rest
+        mount = subprocess.run(["mountvol", drive, "/L"], capture_output=True, text=True).stdout.strip()
+        if mount.startswith("\\\\?\\Volume{"):
+            forms["Volume GUID"] = mount.rstrip("\\") + rest
+        return forms
+
+    def test_every_windows_spelling_of_a_path_is_judged_alike(self) -> None:
+        if os.name != "nt":
+            self.skipTest("these path spellings only exist on Windows")
+        forms = self.windows_forms()
+        self.assertIn("GLOBALROOT", forms, "QueryDosDeviceW gave no device for the drive")
+        self.assertIn("Volume GUID", forms, "mountvol gave no volume GUID for the drive")
+        for name, directory in forms.items():
+            for target, expected in (("data\\raw\\f.csv", 2), ("src\\a.py", 0)):
+                with self.subTest(form=name, target=target):
+                    event = {"cwd": str(self.project), "tool_input": {"file_path": directory + "\\" + target}}
+                    result = self.run_event("pre", event)
+                    self.assertEqual(result.returncode, expected, result.stderr)
+        self.write_config("{not json")
+        for name in ("plain", "extended", "extended, forward slashes"):
+            with self.subTest(form=name, case="config self-exemption"):
+                event = {"cwd": str(self.project), "tool_input": {"file_path": forms[name] + "\\.claude\\guardrails.json"}}
+                self.assertEqual(self.run_event("pre", event).returncode, 0)
+
+    def test_unresolved_volume_path_fails_closed(self) -> None:
+        if os.name != "nt":
+            self.skipTest("Volume GUID paths only exist on Windows")
+        path = "\\\\?\\Volume{00000000-0000-0000-0000-000000000000}\\data\\raw\\f.csv"
+        result = self.run_event("pre", {"cwd": str(self.project), "tool_input": {"file_path": path}})
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_double_slash_question_mark_is_a_real_folder_on_posix(self) -> None:
+        if os.name == "nt":
+            self.skipTest("on Windows //?/ is the extended-length prefix")
+        path = "//?" + str(self.project / "data/raw/f.csv")  # /?/<project>/..., not the protected file
+        result = self.run_event("pre", {"cwd": str(self.project), "tool_input": {"file_path": path}})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_symlink_loop_is_a_malformed_event(self) -> None:
+        loop = self.project / "loop"
+        loop.mkdir()
+        if os.name == "nt":
+            first = self.project / "first"
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(first), str(loop)], capture_output=True, check=True)
+            loop.rmdir()
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(loop), str(first)], capture_output=True, check=True)
+        else:
+            loop.rmdir()
+            (self.project / "other").symlink_to(loop)
+            loop.symlink_to(self.project / "other")
+        for mode in ("pre", "post"):
+            with self.subTest(mode=mode):
+                result = self.run_event(mode, {"cwd": str(self.project), "tool_input": {"file_path": str(loop / "f.txt")}})
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+
 def load_guard():
     spec = importlib.util.spec_from_file_location("guard_under_test", GUARD)
     module = importlib.util.module_from_spec(spec)
@@ -501,6 +577,9 @@ class PlainPathTest(unittest.TestCase):
             "//?/C:/repo/data/x.csv": "C:/repo/data/x.csv",
             "\\\\?\\UNC\\srv\\share\\a.txt": "\\\\srv\\share\\a.txt",
             "//?/UNC/srv/share/a.txt": "//srv/share/a.txt",
+            "\\\\?\\unc\\srv\\share\\a.txt": "\\\\srv\\share\\a.txt",
+            "\\\\?\\UNC\\localhost\\D$\\data\\x.csv": "D:\\data\\x.csv",
+            "\\\\localhost\\c$": "C:\\",
             "C:\\plain\\a.txt": "C:\\plain\\a.txt",
             "/usr/a.txt": "/usr/a.txt",
         }
