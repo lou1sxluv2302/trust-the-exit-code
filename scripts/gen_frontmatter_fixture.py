@@ -202,6 +202,11 @@ MAPPINGS = {
 }
 
 
+BLOCK_HEADERS = ["|", ">", "|-", "|2"]
+BLOCK_BLANKS = [0, 2, 4]  # spaces on a blank line before the first text line
+BLOCK_INDENTS = [2, 3]
+
+
 def keyed(key: str, *lines: str) -> str:
     """An agent with a valid name and description, except where `key` is the one under test."""
     base = [l for l in ("name: probe", "description: An agent.") if not l.startswith(key + ":")]
@@ -221,6 +226,11 @@ def generated() -> list[tuple[str, str]]:
             out.append((f"gen_{key}_null_{label}", keyed(key, f"{key}: {value}")))
         for label, rows in MAPPINGS.items():
             out.append((f"gen_{key}_map_{label}", keyed(key, f"{key}:", *rows)))
+        for header in BLOCK_HEADERS:
+            for blank in BLOCK_BLANKS:
+                for indent in BLOCK_INDENTS:
+                    name = f"gen_{key}_block_{header.replace('|', 'pipe').replace('>', 'gt').replace('-', 'strip')}_b{blank}_i{indent}"
+                    out.append((name, keyed(key, f"{key}: {header}", " " * blank, " " * indent + "Read, Glob", " " * indent + "more")))
         for label, value in NEXT_LINE_VALUES.items():
             out.append((f"gen_{key}_nextline_{label}", keyed(key, f"{key}:", f"  {value}")))
         out.append((f"gen_{key}_plain_then_zero_indent_items", keyed(key, f"{key}: Read", "- Bash")))
@@ -291,7 +301,9 @@ def _fuzz_entry(rng, key: str) -> list[str]:
     if shape == 5:
         return [f"{key}: {value}", f"- {_pick(rng)}"]
     if shape == 6:
-        return [f"{key}: {rng.choice(['>', '|', '>-', '|+', '|2', '>1'])}", f"  {value}", f"  {_pick(rng)}"]
+        blank = [" " * rng.randint(0, 5)] if rng.random() < 0.5 else []
+        pad = " " * rng.choice([1, 2, 3])
+        return [f"{key}: {rng.choice(['>', '|', '>-', '|+', '|2', '>1'])}", *blank, f"{pad}{value}", f"{pad}{_pick(rng)}"]
     if shape == 7:
         return [f"{key}:", *[f"  {rng.choice(['a', 'TodoWrite', 'Bash'])}: {_pick(rng)}" for _ in range(rng.randint(1, 3))]]
     if shape == 8:

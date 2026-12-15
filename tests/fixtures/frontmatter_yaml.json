@@ -3461,6 +3461,378 @@
     }
    }
   },
+  "gen_name_block_pipe_b0_i2": {
+   "text": "---\ndescription: An agent.\nname: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_name_block_pipe_b0_i3": {
+   "text": "---\ndescription: An agent.\nname: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_name_block_pipe_b2_i2": {
+   "text": "---\ndescription: An agent.\nname: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_name_block_pipe_b2_i3": {
+   "text": "---\ndescription: An agent.\nname: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_name_block_pipe_b4_i2": {
+   "text": "---\ndescription: An agent.\nname: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_name_block_pipe_b4_i3": {
+   "text": "---\ndescription: An agent.\nname: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_name_block_gt_b0_i2": {
+   "text": "---\ndescription: An agent.\nname: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_name_block_gt_b0_i3": {
+   "text": "---\ndescription: An agent.\nname: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_name_block_gt_b2_i2": {
+   "text": "---\ndescription: An agent.\nname: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_name_block_gt_b2_i3": {
+   "text": "---\ndescription: An agent.\nname: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_name_block_gt_b4_i2": {
+   "text": "---\ndescription: An agent.\nname: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_name_block_gt_b4_i3": {
+   "text": "---\ndescription: An agent.\nname: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_name_block_pipestrip_b0_i2": {
+   "text": "---\ndescription: An agent.\nname: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_name_block_pipestrip_b0_i3": {
+   "text": "---\ndescription: An agent.\nname: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_name_block_pipestrip_b2_i2": {
+   "text": "---\ndescription: An agent.\nname: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_name_block_pipestrip_b2_i3": {
+   "text": "---\ndescription: An agent.\nname: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_name_block_pipestrip_b4_i2": {
+   "text": "---\ndescription: An agent.\nname: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_name_block_pipestrip_b4_i3": {
+   "text": "---\ndescription: An agent.\nname: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_name_block_pipe2_b0_i2": {
+   "text": "---\ndescription: An agent.\nname: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_name_block_pipe2_b0_i3": {
+   "text": "---\ndescription: An agent.\nname: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_name_block_pipe2_b2_i2": {
+   "text": "---\ndescription: An agent.\nname: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_name_block_pipe2_b2_i3": {
+   "text": "---\ndescription: An agent.\nname: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_name_block_pipe2_b4_i2": {
+   "text": "---\ndescription: An agent.\nname: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_name_block_pipe2_b4_i3": {
+   "text": "---\ndescription: An agent.\nname: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "description": "An agent.",
+     "name": "  \n Read, Glob\n more\n"
+    }
+   }
+  },
   "gen_name_nextline_plain": {
    "text": "---\ndescription: An agent.\nname:\n  Read, Glob\n---\n\nBody.\n",
    "libyaml": {
@@ -6158,6 +6530,378 @@
        "a": "b deeper"
       }
      }
+    }
+   }
+  },
+  "gen_description_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_description_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_description_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_description_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_description_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_description_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_description_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_description_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_description_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_description_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_description_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_description_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_description_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_description_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_description_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_description_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_description_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_description_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_description_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_description_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_description_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_description_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_description_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_description_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "  \n Read, Glob\n more\n"
     }
    }
   },
@@ -8933,6 +9677,414 @@
        "a": "b deeper"
       }
      }
+    }
+   }
+  },
+  "gen_tools_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_tools_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_tools_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_tools_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_tools_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_tools_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_tools_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_tools_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_tools_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_tools_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_tools_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_tools_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_tools_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_tools_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_tools_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_tools_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_tools_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_tools_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_tools_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_tools_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_tools_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_tools_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_tools_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_tools_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "  \n Read, Glob\n more\n"
     }
    }
   },
@@ -11837,6 +12989,414 @@
     }
    }
   },
+  "gen_disallowedTools_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disallowedTools_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disallowedTools_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disallowedTools_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disallowedTools_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disallowedTools_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disallowedTools_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disallowedTools_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disallowedTools": "  \n Read, Glob\n more\n"
+    }
+   }
+  },
   "gen_disallowedTools_nextline_plain": {
    "text": "---\nname: probe\ndescription: An agent.\ndisallowedTools:\n  Read, Glob\n---\n\nBody.\n",
    "libyaml": {
@@ -14735,6 +16295,414 @@
        "a": "b deeper"
       }
      }
+    }
+   }
+  },
+  "gen_skills_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_skills_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_skills_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_skills_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_skills_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_skills_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_skills_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_skills_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_skills_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_skills_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_skills_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_skills_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_skills_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_skills_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_skills_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_skills_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_skills_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_skills_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_skills_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_skills_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_skills_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_skills_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_skills_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_skills_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "  \n Read, Glob\n more\n"
     }
    }
   },
@@ -17639,6 +19607,414 @@
     }
    }
   },
+  "gen_memory_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_memory_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_memory_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_memory_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_memory_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_memory_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_memory_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_memory_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_memory_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_memory_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_memory_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_memory_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_memory_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_memory_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_memory_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_memory_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_memory_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_memory_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_memory_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_memory_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_memory_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_memory_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_memory_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_memory_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "  \n Read, Glob\n more\n"
+    }
+   }
+  },
   "gen_memory_nextline_plain": {
    "text": "---\nname: probe\ndescription: An agent.\nmemory:\n  Read, Glob\n---\n\nBody.\n",
    "libyaml": {
@@ -20537,6 +22913,414 @@
        "a": "b deeper"
       }
      }
+    }
+   }
+  },
+  "gen_isolation_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_isolation_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_isolation_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_isolation_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_isolation_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_isolation_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_isolation_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_isolation_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_isolation_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_isolation_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_isolation_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_isolation_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_isolation_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_isolation_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_isolation_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_isolation_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_isolation_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_isolation_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_isolation_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_isolation_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_isolation_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_isolation_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_isolation_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_isolation_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nisolation: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "isolation": "  \n Read, Glob\n more\n"
     }
    }
   },
@@ -23441,6 +26225,414 @@
     }
    }
   },
+  "gen_disable-model-invocation_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disable-model-invocation_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disable-model-invocation_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disable-model-invocation_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disable-model-invocation_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disable-model-invocation_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_disable-model-invocation_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_disable-model-invocation_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "disable-model-invocation": "  \n Read, Glob\n more\n"
+    }
+   }
+  },
   "gen_disable-model-invocation_nextline_plain": {
    "text": "---\nname: probe\ndescription: An agent.\ndisable-model-invocation:\n  Read, Glob\n---\n\nBody.\n",
    "libyaml": {
@@ -26339,6 +29531,414 @@
        "a": "b deeper"
       }
      }
+    }
+   }
+  },
+  "gen_hooks_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_hooks_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_hooks_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_hooks_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_hooks_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_hooks_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_hooks_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_hooks_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_hooks_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_hooks_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_hooks_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_hooks_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_hooks_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_hooks_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_hooks_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_hooks_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_hooks_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_hooks_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_hooks_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_hooks_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_hooks_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_hooks_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_hooks_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_hooks_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nhooks: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "hooks": "  \n Read, Glob\n more\n"
     }
    }
   },
@@ -29243,6 +32843,414 @@
     }
    }
   },
+  "gen_mcpServers_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_mcpServers_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_mcpServers_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_mcpServers_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_mcpServers_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_mcpServers_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_mcpServers_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_mcpServers_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nmcpServers: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "mcpServers": "  \n Read, Glob\n more\n"
+    }
+   }
+  },
   "gen_mcpServers_nextline_plain": {
    "text": "---\nname: probe\ndescription: An agent.\nmcpServers:\n  Read, Glob\n---\n\nBody.\n",
    "libyaml": {
@@ -32144,6 +36152,414 @@
     }
    }
   },
+  "gen_permissionMode_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_permissionMode_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_permissionMode_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_permissionMode_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_permissionMode_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_permissionMode_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_permissionMode_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_permissionMode_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\npermissionMode: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "permissionMode": "  \n Read, Glob\n more\n"
+    }
+   }
+  },
   "gen_permissionMode_nextline_plain": {
    "text": "---\nname: probe\ndescription: An agent.\npermissionMode:\n  Read, Glob\n---\n\nBody.\n",
    "libyaml": {
@@ -35042,6 +39458,414 @@
        "a": "b deeper"
       }
      }
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_initialPrompt_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_initialPrompt_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_initialPrompt_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_initialPrompt_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_initialPrompt_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_initialPrompt_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_initialPrompt_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\ninitialPrompt: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "initialPrompt": "  \n Read, Glob\n more\n"
     }
    }
   },

@@ -491,7 +491,21 @@ class CheckKitTest(unittest.TestCase):
         self.assertEqual(read(">+"), "one two\nthree\n")
 
     def test_block_scalar_line_indented_less_than_the_first_fails(self) -> None:
-        self.assertUnsupported("description: An agent.", "description: >\n    a\n  b", "a block scalar line is indented less than its first line")
+        self.assertUnsupported("description: An agent.", "description: >\n    a\n  b", "a block scalar line is indented less than its first line, or a leading blank line is indented more than it")
+
+    def test_block_scalar_leading_blank_line_indented_more_than_the_text_fails(self) -> None:
+        reason = "a block scalar line is indented less than its first line, or a leading blank line is indented more than it"
+        for header, blank in (("|", "    "), (">", "     "), ("|-", "   "), (">+", "      ")):
+            with self.subTest(header=header, blank=len(blank)):
+                self.assertUnsupported("description: An agent.", f"description: {header}\n{blank}\n  A read-only agent.", reason)
+        self._agent_with("tools: Read, Grep", "tools: |\n    \n  Read, Glob")
+        self.assertFailsWith(f"is not supported ({reason})")
+
+    def test_block_scalar_leading_blank_lines_up_to_the_indent_pass(self) -> None:
+        for blank in ("", " ", "  "):
+            fm = check_kit.parse_frontmatter(f"---\nd: |\n{blank}\n  text\n---\n")
+            self.assertEqual(fm["d"], "\ntext\n")
+        self.assertEqual(check_kit.frontmatter_problems("---\nd: |2\n     \n  text\n---\n"), [])  # an explicit indent allows it
 
     def test_skill_frontmatter_problems_are_reported_too(self) -> None:
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha").replace("---\n\n", "tools: [a]\n---\n\n", 1))
