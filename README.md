@@ -6,56 +6,62 @@ Based on [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren 
 
 ## Install
 
-Install once at user scope and every project on the machine sees the kit.
-
 ```bash
-# from GitHub, no clone
+# from GitHub: install once, every project on the machine sees the kit
 claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
 claude plugin install kit@claude-agent-kit
 
-# from a clone, to change the kit
+# from a clone, if you want to change the kit
 claude plugin marketplace add /path/to/trust-the-exit-code
 claude plugin install kit@claude-agent-kit
 
-# try without installing
+# try it without installing
 claude --plugin-dir /path/to/trust-the-exit-code/plugins/kit
 ```
 
-### Update
+## Update
 
 ```bash
-# installed from GitHub
-claude plugin marketplace update claude-agent-kit
-claude plugin update kit@claude-agent-kit
-
-# installed from a clone: the kit is read in place
-git pull
-
-# see which version you have
-claude plugin list
+claude plugin marketplace update claude-agent-kit   # fetch the new version (installed from GitHub)
+claude plugin update kit@claude-agent-kit           # move the kit to it
+git pull                                            # installed from a clone: the kit is read in place
+claude plugin list                                  # see which version you have
 ```
 
-Start a new session after updating. A session that is already open keeps the version it started with.
+Then start a new session: one that is already open keeps the version it started with.
 
-The marketplace keeps the repo's earlier name, `claude-agent-kit`, so installs made before the rename keep working.
+## Everyday commands
 
-For a team, declare the marketplace and plugin in the project's `.claude/settings.json` (`extraKnownMarketplaces`, `enabledPlugins`): teammates are offered the install when they trust the folder.
+| Command | What it does |
+|---|---|
+| `claude --agent kit:coordinator` | starts a session where the coordinator plans the work, hands it to the specialist agents and checks their results |
+| `/kit:kickoff` | first run in a repo: measures how far along it is and walks you through the matching setup |
+| `/kit:ask-matt` | tells you which skill fits what you want to do |
+| `/kit:setup-matt-pocock-skills` | once per repo, before the planning skills (`to-spec`, `to-tickets`, `triage`, `wayfinder`, `implement-spec`): sets up the issue tracker |
+| `/kit:grill-with-docs` | questions you about a plan until it is clear, and records the decisions (ADRs, glossary) as it goes |
+| `/kit:to-spec`, `/kit:to-tickets` | turn the plan into a spec, then into tickets in your tracker |
+| `/kit:mistakes-to-checks` | an agent repeated a mistake you already corrected: turns it into a check that fails the build |
+| `/kit:interrogate` | tries to break a diff or design before it merges |
+| `/kit:layer-audit` | scores an existing repo on the seven layers below and ranks what to fix first |
+| `/kit:guardrails-bootstrap` | sets up one check command (lint, types, tests) run the same way by pre-commit, CI and Claude Code hooks |
 
-Requirements and caveats:
-- Start `claude` from the project root. Started in a subfolder, Claude Code loads none of the project's `.claude/settings.json`, so the guardrail hooks and the `permissions.deny` rules are off, and nothing warns you.
+Skills are called as `/kit:<skill>`, agents as `kit:<agent>`. You can also just ask Claude in plain words; it hands a task to an agent whose description matches.
+
+## Good to know
+
+- Start `claude` from the project root. Started in a subfolder, Claude Code loads none of the project's `.claude/settings.json`: the guardrail hooks and `permissions.deny` rules are off, and nothing warns you.
+- A plugin installed or updated mid-session loads at the next session. `claude plugin update` only moves when `version` in `plugin.json` changes.
+- Don't run agents headless to work around that: `claude -p --agent kit:adversarial-reviewer --permission-mode plan` with only Read and Grep takes away the shell and worktree it proves findings with. Start a new session instead.
+- Each project needs a CLAUDE.md that names its check command and a status file; `/kit:kickoff` helps write one.
+
+Setup details:
+
+- For a team, declare the marketplace and plugin in the project's `.claude/settings.json` (`extraKnownMarketplaces`, `enabledPlugins`); teammates are offered the install when they trust the folder.
+- If the same skill is also installed at user level (`~/.claude/skills/tdd` and so on), both copies show up; the kit's agents and skills always call the `kit:` copy.
+- The marketplace keeps the repo's earlier name, `claude-agent-kit`, so installs made before the rename keep working.
 - Agents tested on Claude Code 2.1.278, hooks and settings on 2.1.347; older versions may lack `disallowedTools` or `isolation: worktree` for agents.
 - Ten agents run on `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` and `ui-reviewer` use the session's model.
-- `maintainer` preloads `simplify`, `report-writer` preloads `dataviz` and `ui-reviewer` preloads `ui-ux-pro-max`, which the kit does not ship ([external-skills.txt](plugins/kit/external-skills.txt)). Without them the agents still work, minus that skill. Prose for people goes through `prose-lint` (used by `report-writer`, `orchestrate`, `pr`): it lints English with [slop-guard](https://github.com/eric-tramel/slop-guard) through `uvx` (needs [uv](https://docs.astral.sh/uv/)); without uv it reports the lint as not run. Vietnamese goes through the forked `viet-nhu-nguoi` skill and its `scan.py` instead (Python only).
-
-In each project, agents work best with a CLAUDE.md that names the check command and a status file; then follow [Start on a repo](#start-on-a-repo).
-
-Everything is namespaced: skills are `/kit:<skill>`, agents are `kit:<agent>`. Run the coordinator as the main session with `claude --agent kit:coordinator`.
-
-A plugin installed or updated during a session loads at the next session; `claude plugin update` only moves to a new `version` in `plugin.json`. Do not run agents headless to work around it: `claude -p --agent kit:adversarial-reviewer --permission-mode plan` with only Read and Grep takes away the shell and worktree it proves findings with. Start a new session and delegate there.
-
-Planning skills (`kit:to-spec`, `kit:to-tickets`, `kit:triage`, `kit:wayfinder`, `kit:implement-spec`) need an issue tracker configured once per repo with `/kit:setup-matt-pocock-skills`.
-
-If you also have the same skills installed at user level (`~/.claude/skills/tdd` and so on), both copies show up; the kit's agents and skills always call the `kit:` copy.
+- `maintainer` preloads `simplify`, `report-writer` preloads `dataviz` and `ui-reviewer` preloads `ui-ux-pro-max`, which the kit does not ship ([external-skills.txt](plugins/kit/external-skills.txt)); without them the agents still work, minus that skill. `prose-lint` lints English with [slop-guard](https://github.com/eric-tramel/slop-guard) through `uvx` (needs [uv](https://docs.astral.sh/uv/); without it the lint is reported as not run) and Vietnamese with the `scan.py` of the forked `viet-nhu-nguoi` skill (Python only).
 
 ## Start on a repo
 
@@ -110,7 +116,11 @@ Agents read the target repo's CLAUDE.md for its commands, status file and constr
 
 [![trust-the-exit-code workflow: the owner approves the red gates, the coordinator routes work through start, plan, build, verify and deliver, and the guardrail loop turns repeated mistakes into checks](docs/workflow.svg)](docs/workflow.svg)
 
-Agents never call each other: the `coordinator` relays every hand-off and checks the result against the real files. Red nodes are decisions only the owner makes. Nothing starts on its own: Claude delegates to an agent when a task matches its description (critic, adversarial-reviewer and security-auditor are marked "use proactively", which is a hint, not a guarantee), you name one, or you run the whole session as the coordinator. To make it automatic in a repo, `kit:guardrails-bootstrap` (also in a local mode that commits nothing) can set `"agent": "kit:coordinator"` in local mode so every session started at the repo root runs as the coordinator, and can add an opt-in `Stop` hook that keeps the session working while the branch has commits with no review record. The session that delegates follows `kit:orchestrate`.
+- Agents never call each other: the `coordinator` relays every hand-off and checks the result against the real files.
+- Red nodes are decisions only the owner makes.
+- Nothing starts on its own: Claude hands a task to an agent when it matches the agent's description, when you name the agent, or when the whole session runs as the coordinator. "Use proactively" on critic, adversarial-reviewer and security-auditor is only a hint.
+- To make it automatic in a repo, `kit:guardrails-bootstrap` (also in a local mode that commits nothing) can set `"agent": "kit:coordinator"` in local mode, so every session started at the repo root runs as the coordinator, and can add an opt-in `Stop` hook that keeps the session working while the branch has commits with no review record.
+- The session that delegates follows `kit:orchestrate`.
 
 ## Skills
 
@@ -118,13 +128,15 @@ Agents never call each other: the `coordinator` relays every hand-off and checks
 
 **Forked from mattpocock/skills** (30): design and code (`codebase-design`, `improve-codebase-architecture`, `domain-modeling`, `prototype`, `diagnosing-bugs`, `tdd`, `code-review`, `implement`), planning (`to-spec`, `to-tickets`, `triage`, `wayfinder`, `implement-spec`, `setup-matt-pocock-skills`, `ask-matt`), environment (`writing-for-agents`, `software-factory`, `git-guardrails-claude-code`, `setup-pre-commit`, `setup-ts-deep-modules`), conversation (`grilling`, `grill-me`, `grill-with-docs`, `wait-what`, `handoff`, `claude-handoff`, `research`, `teach`, `to-questionnaire`, `pr`).
 
-`/kit:ask-matt` is the router: ask it which skill fits.
-
 Some forked skills are **user-invoked** flows that need you in the loop (`grill-me`, `grill-with-docs`, `to-spec`, `to-tickets`, `implement`, `implement-spec`, `triage`, `wayfinder`, `handoff`, `software-factory`, `improve-codebase-architecture`, `setup-ts-deep-modules`, ...). Agents cannot call them; they tell you which `/kit:` command to type.
 
 ## Developing the kit
 
-See [CLAUDE.md](CLAUDE.md). The kit checks itself: `python scripts/check_kit.py && python -m unittest discover -s tests && python scripts/check_svg.py`, and every rule in the checker has a test that must fail.
+See [CLAUDE.md](CLAUDE.md). The kit checks itself, and every rule in the checker has a test that must fail:
+
+```bash
+python scripts/check_kit.py && python -m unittest discover -s tests && python scripts/check_svg.py
+```
 
 ## License
 
