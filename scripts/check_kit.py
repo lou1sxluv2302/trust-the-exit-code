@@ -144,6 +144,7 @@ def check(root: Path) -> list[Finding]:
     findings += check_user_only(root, plugin, user_only_skills(skills_dir))
     findings += check_pinned_actions(root)
     findings += check_roster(root, agents_dir, agent_names)
+    findings += check_prose_lint(root, skills_dir)
     return findings
 
 
@@ -427,6 +428,26 @@ def check_em_dash(root: Path, forked: set[str]) -> list[Finding]:
             continue
         if EM_DASH in path.read_text(encoding="utf-8"):
             out.append(Finding("ERROR", _rel(root, path), "em dash found; use '-' (third-party forked files are exempt)"))
+    return out
+
+
+# Skills that deliver prose for human readers without going through kit:report-writer.
+# Listed by hand: "instructions to write a report" cannot be detected without false
+# positives (audit skills say "report" for evidence tables). The list also guards the
+# forked ones, whose local addition a re-vendor would silently drop.
+PROSE_LINT_SKILLS = ("orchestrate", "improve-codebase-architecture", "pr")
+
+
+def check_prose_lint(root: Path, skills_dir: Path) -> list[Finding]:
+    out = []
+    for name in PROSE_LINT_SKILLS:
+        folder = skills_dir / name
+        if not folder.is_dir():
+            continue
+        text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.md")))
+        if "kit:report-writer" not in text:
+            out.append(Finding("ERROR", _rel(root, folder / "SKILL.md"),
+                               "delivers prose for people: must reference kit:report-writer (its prose lint)"))
     return out
 
 

@@ -168,3 +168,6 @@ Execution-based evidence is A-tier. Test results, console output. Show the exact
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+
+<!-- kit: local addition -->
+Before the PR body is delivered, lint its prose (not the diagrams, diffs and code blocks) for its language, chosen and run as the "Prose for people" rule of `kit:report-writer` says: slop-guard for English, `kit:viet-nhu-nguoi` scan.py with threshold 30 for Vietnamese.

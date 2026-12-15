@@ -249,6 +249,17 @@ class CheckKitTest(unittest.TestCase):
         self.assertFailsWith("malformed sha")
 
 
+    def test_prose_lint_skill_without_report_writer_reference_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", GOOD_SKILL.format(name="orchestrate"))
+        self.assertFailsWith("must reference kit:report-writer")
+
+    def test_prose_lint_skill_with_report_writer_reference_passes(self) -> None:
+        body = GOOD_SKILL.format(name="orchestrate") + "Lint as kit:report-writer says.\n"
+        self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", body)
+        self.repo.write("plugins/kit/agents/report-writer.md", GOOD_AGENT.format(name="report-writer"))
+        self.assertEqual(self.repo.errors(), [])
+
+
 class FrontmatterTest(unittest.TestCase):
     def test_parses_scalars_quotes_and_lists(self) -> None:
         fm = check_kit.parse_frontmatter('---\nname: a\ndescription: "x: y"\nskills:\n  - s1\n  - kit:s2\n---\nbody')
