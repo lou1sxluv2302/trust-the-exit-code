@@ -1,8 +1,11 @@
 """Behaviour of the guard.py hook template, driven through its CLI like Claude Code does."""
 from __future__ import annotations
 
+import importlib.util
+import io
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -15,6 +18,21 @@ SETTINGS = Path(__file__).resolve().parents[1] / "plugins/kit/skills/guardrails-
 # A session running these tests may have it set; the hook must not pick it up by accident.
 os.environ.pop("CLAUDE_PROJECT_DIR", None)
 GUARD = Path(__file__).resolve().parents[1] / "plugins/kit/skills/guardrails-bootstrap/templates/hooks/guard.py"
+
+
+def load_guard():
+    spec = importlib.util.spec_from_file_location("guard_under_test", GUARD)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def make_link(link: Path, target: Path) -> None:
+    """A directory link: a junction on Windows (needs no privilege), a symlink elsewhere."""
+    if os.name == "nt":
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, check=True)
+    else:
+        link.symlink_to(target, target_is_directory=True)
 
 
 class GuardHookTest(unittest.TestCase):
@@ -556,6 +574,112 @@ class ProjectContextTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("protected pattern", result.stderr)
 
+    def test_pre_with_a_missing_session_root_is_not_a_crash(self) -> None:
+        gone = self.project / "gone"
+        for target, expected in (("data/raw/f.csv", 2), ("src/a.py", 0)):
+            with self.subTest(target=target):
+                result = self.run_hook("pre", target, cwd=gone)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_a_stray_empty_git_dir_does_not_hide_the_files_repo(self) -> None:
+        other = self.make_other_repo({"protected": ["data/*.csv"]})
+        (other / "data/.git").mkdir(parents=True)
+        result = self.run_hook("pre", "data/x.csv", cwd=self.project, root=other)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("protected pattern", result.stderr)
+
+    def test_repo_walk_accepts_only_real_git_entries(self) -> None:
+        guard = load_guard()
+        cases = {}
+        for name in ("dir_with_head", "file_gitdir", "empty_dir", "file_junk"):
+            (self.project / name / "sub").mkdir(parents=True)
+        (self.project / "dir_with_head/.git").mkdir()
+        (self.project / "dir_with_head/.git/HEAD").write_text("ref: refs/heads/main", encoding="utf-8")
+        (self.project / "file_gitdir/.git").write_text("gitdir: ../elsewhere", encoding="utf-8")
+        (self.project / "empty_dir/.git").mkdir()
+        (self.project / "file_junk/.git").write_text("hello", encoding="utf-8")
+        for name, found in (("dir_with_head", True), ("file_gitdir", True), ("empty_dir", False), ("file_junk", False)):
+            with self.subTest(case=name):
+                top = guard.walk_to_repo(self.project / name / "sub")
+                if found:
+                    self.assertEqual(top, self.project / name)
+                else:  # skipped, so the walk reaches the real repo above
+                    self.assertEqual(top, self.project)
+
+    def test_a_link_out_of_the_repo_does_not_hide_a_protected_path(self) -> None:
+        outside = Path(self._tmp.name) / "outside"
+        outside.mkdir()
+        make_link(self.project / "data", outside)
+        result = self.run_hook("pre", "data/raw/f.csv")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("protected pattern", result.stderr)
+        self.assertEqual(self.run_hook("pre", "src/a.py").returncode, 0)
+
+    def test_a_link_out_of_the_files_repo_does_not_hide_a_protected_path(self) -> None:
+        outside = Path(self._tmp.name) / "outside"
+        outside.mkdir()
+        make_link(self.project / "data", outside)
+        other = self.make_other_repo({"protected": ["unrelated/**"]})
+        result = self.run_hook("pre", "data/raw/f.csv", cwd=other, root=self.project)
+        self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_pre_allows_editing_the_main_checkouts_broken_config_from_a_worktree(self) -> None:
+        tree = Path(self._tmp.name) / "tree"
+        git(self.project, "worktree", "add", "-q", "--detach", str(tree))
+        self.write_config("{not json")
+        result = self.run_hook("pre", ".claude/guardrails.json", cwd=tree, root=self.project)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_basename_pattern_still_matches_a_file_outside_the_project(self) -> None:
+        self.write_config({"protected": [".env"]})
+        outside = Path(self._tmp.name) / "plain"
+        outside.mkdir()
+        event = {"cwd": str(self.project), "tool_input": {"file_path": str(outside / ".env")}}
+        self.assertEqual(self.run_event("pre", event).returncode, 2)
+
+    def test_same_file_does_not_trust_zero_inodes(self) -> None:
+        guard = load_guard()
+
+        def fake(ino: int, dev: int) -> os.stat_result:
+            return os.stat_result((0o040000, ino, dev, 1, 0, 0, 0, 0, 0, 0))
+
+        here, there = self.project, self.project / "src"
+        self.assertTrue(guard.same_file(fake(5, 1), fake(5, 1), here, there))
+        self.assertFalse(guard.same_file(fake(5, 1), fake(6, 1), here, here))
+        self.assertFalse(guard.same_file(fake(0, 0), fake(0, 0), here, there))
+        self.assertTrue(guard.same_file(fake(0, 0), fake(0, 0), here, here))
+        self.assertFalse(guard.same_file(fake(0, 0), fake(0, 0)))
+
+    def test_malformed_review_gate_is_reported_in_every_mode(self) -> None:
+        self.write_config({"review_gate": {"base": ""}})
+        for mode in ("pre", "post", "stop"):
+            with self.subTest(mode=mode):
+                result = self.run_hook(mode, "src/a.py")
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("review_gate", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_unparseable_or_empty_lint_command_is_reported(self) -> None:
+        for command in ('ruff "unclosed', "", "   "):
+            self.write_config({"lint": {"*.py": command}})
+            with self.subTest(command=command):
+                result = self.run_hook("post", "src/a.py")
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertIn("Lint command", result.stderr)
+
+    def test_deeply_nested_event_json_is_reported(self) -> None:
+        for mode in ("pre", "post", "stop"):
+            with self.subTest(mode=mode):
+                result = subprocess.run([sys.executable, str(GUARD), mode], input="[" * 200000, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("cannot read the hook event", result.stderr)
+        self.write_config("[" * 200000)
+        result = self.run_hook("pre", "src/a.py")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_unresolved_volume_path_fails_closed(self) -> None:
         if os.name != "nt":
             self.skipTest("Volume GUID paths only exist on Windows")
@@ -588,6 +712,72 @@ class ProjectContextTest(unittest.TestCase):
                 result = self.run_event(mode, {"cwd": str(self.project), "tool_input": {"file_path": str(loop / "f.txt")}})
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
+
+
+class NeverCrashesTest(unittest.TestCase):
+    """Random hostile input drives every mode in-process: the exit code is 0 or 2, never an exception.
+
+    Seed with GUARD_FUZZ_SEED, length with GUARD_FUZZ_ITERATIONS (a failure prints the seed and the case)."""
+
+    def test_random_events_never_crash(self) -> None:
+        seed = int(os.environ.get("GUARD_FUZZ_SEED", "20261215"))
+        iterations = int(os.environ.get("GUARD_FUZZ_ITERATIONS", "300"))
+        rng = random.Random(seed)
+        guard = load_guard()
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "repo"
+            (project / ".claude").mkdir(parents=True)
+            (project / "src").mkdir()
+            git(project, "init", "-q", "-b", "main")
+            git(project, "config", "user.email", "t@example.com")
+            git(project, "config", "user.name", "t")
+            (project / "f.txt").write_text("x", encoding="utf-8")
+            git(project, "add", "f.txt")
+            git(project, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base")
+            plain = Path(tmp) / "plain"
+            plain.mkdir()
+            configs = [
+                json.dumps({"protected": ["data/**", ".env"], "lint": {"*.py": "ruff {file}"}}).encode(),
+                b"\xef\xbb\xbf" + json.dumps({"protected": ["data/**"]}).encode(),
+                b"{not json", b"[]", b'{"protected": "data"}', b'{"lint": {"*.py": "a \\"b"}}',
+                json.dumps({"review_gate": {"base": "main"}}).encode(), json.dumps({"review_gate": 3}).encode(),
+                b"", b"\xff\xfe", json.dumps({"_note": 1, "extra": 2}).encode(),
+            ]
+            cwds = [str(project), str(project / "src"), str(project / "gone"), str(project / "f.txt"),
+                    "::|?*", "", 5, None, str(plain), "\\\\?\\" + str(project)]
+            targets = [
+                "src/a.py", "data/x.csv", str(project / "data/x.csv"), str(project / ".claude/guardrails.json"),
+                "//?/" + str(project), "\\\\?\\" + str(project / "src/a.py"), "x" * 5000, "dữ liệu/ñ.py",
+                "Q:\\nope\\a.py", "/nope/\u2603.py", "..", ".", "a/../../b", str(plain / ".env"), 7, ["a"], None, "",
+            ]
+            for number in range(iterations):
+                mode = rng.choice(["pre", "post", "stop"])
+                event: dict = {"hook_event_name": "x"}
+                cwd = rng.choice(cwds)
+                if cwd is not None:
+                    event["cwd"] = cwd
+                key = rng.choice(["file_path", "notebook_path"])
+                tool_input = rng.choice([{key: rng.choice(targets)}, {}, [], "s", None])
+                if tool_input is not None:
+                    event["tool_input"] = tool_input
+                if rng.random() < 0.2:
+                    event["stop_hook_active"] = rng.choice([True, False, "yes"])
+                (project / ".claude/guardrails.json").write_bytes(rng.choice(configs))
+                if rng.random() < 0.5:
+                    os.environ["CLAUDE_PROJECT_DIR"] = rng.choice([str(project), str(plain), str(project / "gone"), ""])
+                else:
+                    os.environ.pop("CLAUDE_PROJECT_DIR", None)
+                stdin, stderr = sys.stdin, sys.stderr
+                sys.stdin, sys.stderr = io.StringIO(json.dumps(event)), io.StringIO()
+                try:
+                    code = guard.main(["guard.py", mode])
+                    message = sys.stderr.getvalue()
+                except BaseException as error:  # noqa: BLE001 - the point is to catch everything
+                    code, message = f"raised {error!r}", ""
+                finally:
+                    sys.stdin, sys.stderr = stdin, stderr
+                    os.environ.pop("CLAUDE_PROJECT_DIR", None)
+                self.assertIn(code, (0, 2), f"seed={seed} iteration={number} mode={mode} event={event!r} -> {code}\n{message}")
 
 
 class WorktreeLayoutTest(unittest.TestCase):
