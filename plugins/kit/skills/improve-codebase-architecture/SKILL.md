@@ -69,3 +69,6 @@ Side effects happen inline as decisions crystallize:
 - **Sharpening a fuzzy term during the conversation?** Update `GLOSSARY.md` right there.
 - **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing; skip ephemeral reasons ("not worth it right now") and self-evident ones.
 - **Want to explore alternative interfaces for the deepened module?** Call the Skill tool with "kit:codebase-design" and use its design-it-twice parallel sub-agent pattern.
+
+<!-- kit: local addition -->
+Before step 2 opens the HTML report, the text of the report (card prose, recommendation, top recommendation; not markup, CSS or Mermaid source) must pass the lint for its language, chosen and run as the "Prose for people" rule of `kit:report-writer` says: slop-guard for English, `kit:viet-nhu-nguoi` scan.py with threshold 30 for Vietnamese. Extract the text to a temporary file to lint it. Fix what it flags without changing a fact, file name or the strength of a recommendation.
