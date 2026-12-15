@@ -17,7 +17,9 @@ session that cd'd into a subfolder, or works in a worktree, is judged by its own
 is $CLAUDE_PROJECT_DIR, then the cwd. If the root is a linked worktree with no config of its own, the
 config of the main working tree (the first entry of `git worktree list`, when it is a real checkout
 with a .git inside; never a bare repo, never a folder beside or inside a git dir) is used; when both
-exist the worktree's wins. No config anywhere means the hook does nothing. post and stop use only the
+exist the worktree's wins. No config anywhere means the hook does nothing, except that a pre or post
+event naming no file is still blocked (see below); so wire pre and post only to the file-editing tools
+above (Claude Code reads a matcher of only letters and `|` as exact names). post and stop use only the
 session's root. `pre` also checks every project that encloses the edited file, so a file in another
 checkout or repo, or in a submodule or nested repo of the session's project, is judged by the config of each
 one, and any one may block: a nested .git can add rules, and remove one only by a forged linked worktree (see below). The enclosing projects are the git
