@@ -325,6 +325,26 @@ class CheckKitTest(unittest.TestCase):
         self._skills_form("skills:\n  - kit:alpha\nmodel: sonnet\nskills: kit:alpha")
         self.assertFailsWith("skills must be a YAML block list")
 
+    def test_agent_tools_tab_indented_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("tools: Read, Grep", "tools:\n\t- Read\n\t- TodoWrite"))
+        self.assertFailsWith("probe.md: frontmatter is indented with a tab")
+
+    def test_skill_frontmatter_tab_indented_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha").replace("---\n\n", "metadata:\n\tauthor: x\n---\n\n", 1))
+        self.assertFailsWith("alpha/SKILL.md: frontmatter is indented with a tab")
+
+    def test_agent_skills_mixed_item_indent_fails(self) -> None:
+        self._skills_form("skills:\n  - kit:alpha\n- kit:alpha")
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_agent_skills_hash_glued_to_key_is_a_value(self) -> None:
+        self._skills_form("skills:#x\n  - kit:alpha")
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_description_that_is_only_a_comment_is_empty(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("description: An agent.", "description: # read-only"))
+        self.assertFailsWith("probe.md: description is empty")
+
     def test_is_block_list_reads_crlf_frontmatter(self) -> None:
         mapping = "---\r\nname: probe\r\nskills:\r\n  alpha: x\r\n---\r\n"
         self.assertFalse(check_kit.is_block_list(mapping, "skills"))
