@@ -365,6 +365,8 @@ def fuzz(count: int, seed: int, reader: str = "") -> int:
     base = {
         "plugins/kit/.claude-plugin/plugin.json": json.dumps({"name": "kit"}),
         "plugins/kit/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: Does a thing.\n---\n\nBody.\n",
+        "plugins/kit/skills/beta/SKILL.md": "---\nname: beta\ndescription: Does a thing.\n---\n\nBody.\n",
+        "plugins/kit/agents/probe.md": "---\nname: probe\ndescription: An agent.\ntools: Read\n---\n\nBody.\n",
         "plugins/kit/external-skills.txt": "# external\n",
         "plugins/kit/agents/consumer.md": "---\nname: consumer\ndescription: An agent.\ntools: Read\nskills:\n  - kit:alpha\n  - kit:beta\n---\n\nBody.\n",
     }
@@ -381,6 +383,10 @@ def fuzz(count: int, seed: int, reader: str = "") -> int:
             # whitespace removed: a block scalar keeps its line breaks, the canonical form does not
             return {re.sub(r"\s+", "", f"{f.path}: {f.message}") for f in check_kit.check(root) if f.level == "ERROR"}
 
+        clean = errors({})
+        if clean:  # the harness is only meaningful if an untouched tree has no ERROR of its own
+            print(f"the base tree is not clean: {sorted(clean)}")
+            return 2
         for index in range(count):
             as_skill = rng.random() < 0.3
             name = "beta" if as_skill else "probe"
@@ -396,11 +402,12 @@ def fuzz(count: int, seed: int, reader: str = "") -> int:
             text = eol.join(["---", *lines, "---", "", "Body."]) + eol
             stats["trees"] += 1
             got = errors({rel: text})
+            own = {e for e in got if e.startswith(re.sub(r"\s+", "", rel))}  # the fuzzed file's own ERRORs
             try:
                 loaded = next(iter(yaml.load_all(text, yaml.CSafeLoader)), None)
             except yaml.YAMLError:
                 stats["yaml_rejected"] += 1
-                if not got:
+                if not own:
                     stats["failures"] += 1
                     print(f"FAIL tree {index} (seed {seed}): PyYAML rejects the file and check_kit reports nothing\n{text!r}")
                 continue
@@ -414,7 +421,7 @@ def fuzz(count: int, seed: int, reader: str = "") -> int:
             if want:
                 stats["yaml_expected_errors"] += 1
             missing = {e for e in want if e not in got}
-            if missing and not any(marker in e for e in got for marker in CLOSED_SQUASHED):
+            if missing and not any(marker in e for e in own for marker in CLOSED_SQUASHED):
                 stats["failures"] += 1
                 print(f"FAIL tree {index} (seed {seed}): YAML's reading gives {sorted(missing)} that check_kit does not report\n{text!r}")
     print(f"fuzz seed {seed}: " + ", ".join(f"{k} {v}" for k, v in stats.items()))
