@@ -1,6 +1,7 @@
 """Behaviour of the guard.py hook template, driven through its CLI like Claude Code does."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -451,6 +452,61 @@ class ProjectContextTest(unittest.TestCase):
         self.assertIn((other / ".claude/guardrails.json").as_posix(), result.stderr)
         exempt = self.run_hook("pre", ".claude/guardrails.json", cwd=self.project, root=other)
         self.assertEqual(exempt.returncode, 0, exempt.stderr)
+
+    def test_extended_length_prefix_cannot_bypass_protection(self) -> None:
+        """`//?/` and `\\?\\` name the same file as the plain path on Windows; both must be judged alike."""
+        prefixes = ["//?/"] + (["\\\\?\\"] if os.name == "nt" else [])
+        other = self.make_other_repo({"protected": ["data/raw/**"]})
+        for prefix in prefixes:
+            native = str(self.project / "data/raw/x.csv")
+            with self.subTest(prefix=prefix, case="session config"):
+                event = {"cwd": str(self.project), "tool_input": {"file_path": prefix + native}}
+                self.assertEqual(self.run_event("pre", event).returncode, 2)
+            with self.subTest(prefix=prefix, case="file repo config"):
+                event = {"cwd": str(self.project), "tool_input": {"file_path": prefix + str(other / "data/raw/x.csv")}}
+                self.assertEqual(self.run_event("pre", event).returncode, 2)
+            with self.subTest(prefix=prefix, case="allowed path"):
+                event = {"cwd": str(self.project), "tool_input": {"file_path": prefix + str(self.project / "src/a.py")}}
+                self.assertEqual(self.run_event("pre", event).returncode, 0)
+            with self.subTest(prefix=prefix, case="config self-exemption"):
+                self.write_config("{not json")
+                event = {"cwd": str(self.project), "tool_input": {"file_path": prefix + str(self.project / ".claude/guardrails.json")}}
+                self.assertEqual(self.run_event("pre", event).returncode, 0)
+                self.write_config({"protected": ["data/raw/**"]})
+
+    def test_unresolvable_target_path_is_a_malformed_event(self) -> None:
+        long_path = str(self.project / "src") + "/" + "a" * 40000
+        for mode in ("pre", "post"):
+            with self.subTest(mode=mode):
+                result = self.run_event(mode, {"cwd": str(self.project), "tool_input": {"file_path": long_path}})
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertNotEqual(result.returncode, 1)
+                if os.name == "nt":  # Windows raises "path too long": the hook must fail closed
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("malformed hook event", result.stderr)
+
+
+def load_guard():
+    spec = importlib.util.spec_from_file_location("guard_under_test", GUARD)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class PlainPathTest(unittest.TestCase):
+    def test_extended_length_prefixes_are_stripped(self) -> None:
+        plain = load_guard().plain_path
+        cases = {
+            "\\\\?\\C:\\repo\\data\\x.csv": "C:\\repo\\data\\x.csv",
+            "//?/C:/repo/data/x.csv": "C:/repo/data/x.csv",
+            "\\\\?\\UNC\\srv\\share\\a.txt": "\\\\srv\\share\\a.txt",
+            "//?/UNC/srv/share/a.txt": "//srv/share/a.txt",
+            "C:\\plain\\a.txt": "C:\\plain\\a.txt",
+            "/usr/a.txt": "/usr/a.txt",
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(plain(raw), expected)
 
 
 class WorktreeLayoutTest(unittest.TestCase):
