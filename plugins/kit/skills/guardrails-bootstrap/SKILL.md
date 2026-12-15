@@ -38,7 +38,7 @@ Claude Code loads `.claude/settings.json` and `.claude/settings.local.json` only
 
 When the team will not have these files in the repo, install the same pieces without committing any of them: CLAUDE.md (Claude Code reads it tracked or not), `tools/check.py`, `.claude/hooks/guard.py`, `.claude/guardrails.json`, and the hooks in `.claude/settings.local.json` instead of `.claude/settings.json` (same `$CLAUDE_PROJECT_DIR` commands). Add each path to `.git/info/exclude` (local to this clone, never pushed), use `.git/hooks/pre-commit` running the check command instead of a committed pre-commit config, and skip CI. Prove it: `git status --porcelain` lists none of them.
 
-To make every session in the repo run as the coordinator, add `"agent": "kit:coordinator"` to the same settings file. Check it once: a new session there should answer as the coordinator and list its routing table.
+To make every session started at the repo root run as the coordinator, add `"agent": "kit:coordinator"` to the same settings file. Check it once: a new session there should answer as the coordinator and list its routing table.
 
 ## 4. Optional heavier gates
 
