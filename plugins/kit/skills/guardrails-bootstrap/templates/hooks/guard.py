@@ -24,7 +24,8 @@ another checkout or repo is judged by that project's config too, and either one 
 A config that cannot be read or fails validation (invalid JSON, wrong types, unknown key) is reported
 with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
 allows an edit of that config file itself, so it can be fixed. A hook event with fields of the wrong
-type is reported the same way (exit 2), because exit 1 would not block anything.
+type, or a target path that cannot be resolved, is reported the same way (exit 2), because exit 1
+would not block anything. A Windows extended-length prefix (`\\\\?\\`, `//?/`) is stripped from the target first.
 
 Exit code 2 = block (pre), send the lint output back to Claude (post), or keep Claude working
 (stop). Exit 0 = fine.
@@ -145,10 +146,28 @@ def validate(config: object) -> dict:
     return config
 
 
+def plain_path(file_path: str) -> str:
+    """Strip the Windows extended-length prefix (`\\\\?\\`, `//?/`), which names the same file as the plain path."""
+    if len(file_path) >= 4 and file_path[0] in "\\/" and file_path[1] in "\\/" and file_path[2] == "?" and file_path[3] in "\\/":
+        rest = file_path[4:]
+        if rest[:3].lower() == "unc" and rest[3:4] in ("\\", "/"):
+            return file_path[0] + file_path[1] + rest[4:]
+        return rest
+    return file_path
+
+
+def resolved(path: Path) -> Path:
+    """Path.resolve(), with the errors a hostile or absurd path can raise reported as a malformed event."""
+    try:
+        return path.resolve()
+    except (OSError, ValueError) as error:
+        raise EventError(f"cannot resolve the path {str(path)[:80]!r}... ({error})") from error
+
+
 def relative(file_path: str, project: Path) -> str:
     path = Path(file_path)
     try:
-        return path.resolve().relative_to(project.resolve()).as_posix()
+        return resolved(path).relative_to(resolved(project)).as_posix()
     except ValueError:
         return path.as_posix()
 
@@ -169,7 +188,8 @@ def target_of(event: dict, *keys: str) -> str | None:
             raise EventError(f"tool_input.{key} must be a string, got {value!r}")
         if value and "\x00" in value:
             raise EventError(f"tool_input.{key} contains a NUL byte")
-    return next((tool_input[key] for key in keys if tool_input.get(key)), None)
+    found = next((tool_input[key] for key in keys if tool_input.get(key)), None)
+    return plain_path(found) if found else None
 
 
 def blocked_by(file_path: str, ctx: Context) -> str | None:
@@ -183,7 +203,7 @@ def blocked_by(file_path: str, ctx: Context) -> str | None:
 
 def file_root(file_path: str) -> Path | None:
     """Git toplevel of the tree the target file lives in (nearest existing folder), or None outside git."""
-    folder = Path(file_path).resolve().parent
+    folder = resolved(Path(file_path)).parent
     while not folder.exists() and folder != folder.parent:
         folder = folder.parent
     top = git(folder, "rev-parse", "--show-toplevel")
@@ -192,10 +212,10 @@ def file_root(file_path: str) -> Path | None:
 
 def is_config_file(file_path: str, ctx: Context) -> bool:
     """True when the target is this context's guardrails config (its own path or the one in use)."""
-    candidates = {(ctx.root / ".claude" / "guardrails.json").resolve()}
+    candidates = {resolved(ctx.root / ".claude" / "guardrails.json")}
     if ctx.path:
-        candidates.add(ctx.path.resolve())
-    return Path(file_path).resolve() in candidates
+        candidates.add(resolved(ctx.path))
+    return resolved(Path(file_path)) in candidates
 
 
 def report(ctx: Context, error: ConfigError) -> int:
@@ -317,17 +337,21 @@ def main(argv: list[str]) -> int:
     root = find_root(Path(cwd or "."))
     ctx = Context(root, find_config(root))
     try:
-        ctx.load()
-    except ConfigError as error:
-        if mode == "pre" and file_path and is_config_file(file_path, ctx):
-            ctx.config = {}
-        else:
-            return report(ctx, error)
-    if mode == "pre":
-        return pre(event, ctx)
-    if mode == "post":
-        return post(event, ctx)
-    return stop(ctx)
+        try:
+            ctx.load()
+        except ConfigError as error:
+            if mode == "pre" and file_path and is_config_file(file_path, ctx):
+                ctx.config = {}
+            else:
+                return report(ctx, error)
+        if mode == "pre":
+            return pre(event, ctx)
+        if mode == "post":
+            return post(event, ctx)
+        return stop(ctx)
+    except EventError as error:
+        print(f"Guardrails: malformed hook event ({error}); protection did not run.", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
