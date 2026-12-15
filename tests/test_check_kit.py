@@ -253,11 +253,23 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", GOOD_SKILL.format(name="orchestrate"))
         self.assertFailsWith("must reference kit:prose-lint")
 
-    def test_prose_lint_skill_with_report_writer_reference_passes(self) -> None:
-        body = GOOD_SKILL.format(name="orchestrate") + "Lint with kit:prose-lint.\n"
-        self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", body)
+    def write_prose_lint_files(self, skip: str = "") -> None:
         self.repo.write("plugins/kit/skills/prose-lint/SKILL.md", GOOD_SKILL.format(name="prose-lint"))
+        for name in ("orchestrate", "improve-codebase-architecture", "pr", "to-questionnaire"):
+            if name != skip:
+                body = GOOD_SKILL.format(name=name) + "Lint with kit:prose-lint.\n"
+                self.repo.write(f"plugins/kit/skills/{name}/SKILL.md", body)
+        if skip != "report-writer":
+            body = GOOD_AGENT.format(name="report-writer") + "Lint with kit:prose-lint.\n"
+            self.repo.write("plugins/kit/agents/report-writer.md", body)
+
+    def test_prose_lint_skill_with_report_writer_reference_passes(self) -> None:
+        self.write_prose_lint_files()
         self.assertEqual(self.repo.errors(), [])
+
+    def test_a_listed_prose_file_that_is_missing_fails_once_prose_lint_exists(self) -> None:
+        self.write_prose_lint_files(skip="pr")
+        self.assertFailsWith("listed in PROSE_LINT_FILES but missing")
 
     def test_report_writer_without_prose_lint_reference_fails(self) -> None:
         self.repo.write("plugins/kit/agents/report-writer.md", GOOD_AGENT.format(name="report-writer"))

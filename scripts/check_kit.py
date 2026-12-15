@@ -446,9 +446,14 @@ PROSE_LINT_FILES = (
 
 def check_prose_lint(root: Path, plugin: Path) -> list[Finding]:
     out = []
+    required = (plugin / "skills" / "prose-lint").exists()  # minimal fixtures without the skill skip the list
     for rel in PROSE_LINT_FILES:
         path = plugin / rel
-        if path.exists() and "kit:prose-lint" not in path.read_text(encoding="utf-8"):
+        if not path.exists():
+            if required:
+                out.append(Finding("ERROR", _rel(root, path), "listed in PROSE_LINT_FILES but missing; fix the list"))
+            continue
+        if "kit:prose-lint" not in path.read_text(encoding="utf-8"):
             out.append(Finding("ERROR", _rel(root, path),
                                "delivers prose for people: must reference kit:prose-lint"))
     return out
