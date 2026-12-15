@@ -875,6 +875,111 @@ class EnclosingReposTest(unittest.TestCase):
         (self.other / "data/.git").write_text(f"gitdir: {admin}", encoding="utf-8")
         self.assertEqual(self.pre(self.session, self.other / "data/x.csv").returncode, 2)
 
+    def fake_worktree(self, folder: Path, common: Path) -> None:
+        """Files written outside any .git dir that look like a linked worktree of the repo whose git dir is `common`."""
+        admin = folder / "admin"
+        admin.mkdir(parents=True)
+        (folder / ".git").write_text(f"gitdir: {admin}", encoding="utf-8")
+        (admin / "commondir").write_text(str(common), encoding="utf-8")
+        (admin / "gitdir").write_text(str(folder / ".git"), encoding="utf-8")
+
+    def test_a_fake_worktree_in_an_unprotected_folder_does_not_drop_the_repo(self) -> None:
+        self.write_config(self.other, {"protected": ["free/sub/**"]})
+        (self.other / "free/sub").mkdir(parents=True)
+        self.fake_worktree(self.other / "free", self.other / ".git")
+        self.assertEqual(self.pre(self.session, self.other / "free/sub/x").returncode, 2)
+
+    def test_a_fake_worktree_in_a_nested_repo_does_not_drop_the_superproject(self) -> None:
+        sup = self.make_repo(self.base / "sup", {"protected": ["mod/**"]})
+        mod = self.make_repo(sup / "mod", None)
+        (mod / "x").mkdir()
+        (mod / "y").mkdir()
+        self.fake_worktree(mod / "x", sup / ".git")
+        self.assertEqual(self.pre(mod, mod / "x/a.py").returncode, 2)
+        self.assertEqual(self.pre(mod, mod / "y/a.py").returncode, 2)
+
+    def test_only_a_real_linked_worktree_counts_as_one(self) -> None:
+        guard = load_guard()
+        main = self.make_repo(self.base / "main", None)
+        self.commit_all(main)
+        common = main / ".git"
+
+        def real() -> Path:
+            tree = main / ".claude/worktrees/real"
+            git(main, "worktree", "add", "-q", "--detach", str(tree))
+            return tree
+
+        def fake_outside() -> Path:
+            self.fake_worktree(self.base / "f1", common)
+            return self.base / "f1"
+
+        def folder_named_worktrees_elsewhere() -> Path:
+            folder = self.base / "f2"
+            admin = self.base / "worktrees" / "x"
+            admin.mkdir(parents=True)
+            folder.mkdir()
+            (folder / ".git").write_text(f"gitdir: {admin}", encoding="utf-8")
+            (admin / "commondir").write_text(str(common), encoding="utf-8")
+            (admin / "gitdir").write_text(str(folder / ".git"), encoding="utf-8")
+            return folder
+
+        def common_without_head() -> Path:
+            folder, headless = self.base / "f3", self.base / "headless"
+            (headless / "worktrees/x").mkdir(parents=True)
+            folder.mkdir()
+            (folder / ".git").write_text(f"gitdir: {headless / 'worktrees/x'}", encoding="utf-8")
+            (headless / "worktrees/x/commondir").write_text("../..", encoding="utf-8")
+            (headless / "worktrees/x/gitdir").write_text(str(folder / ".git"), encoding="utf-8")
+            return folder
+
+        def back_link_mismatch() -> Path:
+            folder, admin = self.base / "f4", common / "worktrees/y"
+            admin.mkdir(parents=True)
+            folder.mkdir()
+            (folder / ".git").write_text(f"gitdir: {admin}", encoding="utf-8")
+            (admin / "commondir").write_text("../..", encoding="utf-8")
+            (admin / "gitdir").write_text(str(self.base / "elsewhere/.git"), encoding="utf-8")
+            return folder
+
+        def admin_under_another_name() -> Path:
+            folder, admin = self.base / "f5", common / "modules/x"
+            admin.mkdir(parents=True)
+            folder.mkdir()
+            (folder / ".git").write_text(f"gitdir: {admin}", encoding="utf-8")
+            (admin / "commondir").write_text("../..", encoding="utf-8")
+            (admin / "gitdir").write_text(str(folder / ".git"), encoding="utf-8")
+            return folder
+
+        def absorbed_submodule() -> Path:
+            sup = self.make_repo(self.base / "sup", {"protected": ["mod/**"]})
+            (sup / ".git/modules/mod").mkdir(parents=True)
+            (sup / ".git/modules/mod/HEAD").write_text("ref: refs/heads/main", encoding="utf-8")
+            (sup / "mod").mkdir()
+            (sup / "mod/.git").write_text("gitdir: ../.git/modules/mod", encoding="utf-8")
+            return sup / "mod"
+
+        for name, build, counts in (("real worktree", real, True), ("fake outside .git", fake_outside, False),
+                                    ("worktrees folder not in the common dir", folder_named_worktrees_elsewhere, False),
+                                    ("common dir without HEAD", common_without_head, False),
+                                    ("back-link mismatch", back_link_mismatch, False),
+                                    ("admin dir not under worktrees", admin_under_another_name, False),
+                                    ("absorbed submodule", absorbed_submodule, False)):
+            with self.subTest(case=name):
+                found = guard.linked_common_dir(build())
+                if counts:
+                    self.assertIsNotNone(found)
+                    self.assertTrue(guard.same_dir(found, common))
+                else:
+                    self.assertIsNone(found)
+
+    def test_a_submodule_with_an_absorbed_git_dir_keeps_the_superprojects_rules(self) -> None:
+        sup = self.make_repo(self.base / "sup", {"protected": ["mod/**"]})
+        (sup / ".git/modules/mod").mkdir(parents=True)
+        (sup / ".git/modules/mod/HEAD").write_text("ref: refs/heads/main", encoding="utf-8")
+        (sup / "mod").mkdir()
+        (sup / "mod/.git").write_text("gitdir: ../.git/modules/mod", encoding="utf-8")
+        self.assertEqual(self.pre(sup / "mod", sup / "mod/x.py").returncode, 2)
+
     def test_a_link_into_a_nested_repo_is_judged_by_the_superproject_too(self) -> None:
         sup = self.make_repo(self.base / "sup", {"protected": ["mod/**"]})
         mod = self.make_repo(sup / "mod", None)

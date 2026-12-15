@@ -20,16 +20,18 @@ with a .git inside; never a bare repo, never a folder beside or inside a git dir
 exist the worktree's wins. No config anywhere means the hook does nothing. post and stop use only the
 session's root. `pre` also checks every project that encloses the edited file, so a file in another
 checkout or repo, or in a submodule or nested repo of the session's project, is judged by the config of each
-one, and any one may block: a nested .git can add rules, never remove one. The enclosing projects are the git
+one, and any one may block: a nested .git can add rules, and remove one only by a forged worktree inside a .git dir (see below). The enclosing projects are the git
 toplevel of the target's nearest existing folder (`git rev-parse --show-toplevel`) plus every folder above it
 holding a real .git (a directory with a HEAD file, or a file starting `gitdir:`; a stray empty .git folder
 does not count), up to the filesystem root. Both the target as resolved and as written (a link out of the
 repo does not hide it) are walked. An enclosing project's config applies to every edit below it, however far
 above: a repo in the home folder with a config protects everything under home. A project with no config adds
-nothing. The one project left out is the same repository as a linked worktree nearer the target (same common
-git dir, and the worktree's .git file names it back, as `git worktree add` writes it): Claude Code keeps
+nothing. The one project left out is the same repository as a linked worktree nearer the target: Claude Code keeps
 worktrees under <main>/.claude/worktrees/, and the main checkout's patterns must not be matched against that
-path. The worktree's own context, with its fallback to the main checkout's config, covers it. A submodule,
+path. The worktree's own context, with its fallback to the main checkout's config, covers it. A .git file
+counts as a linked worktree only if its admin dir is <common git dir>/worktrees/<name> (the common dir named
+by file identity, holding a HEAD) and that admin dir names the .git file back; writing such an admin dir
+needs a write inside a .git dir, which this hook does not guard. A submodule,
 a nested repo or a .git file that cannot be verified is a distinct repository and keeps both configs.
 A config that cannot be read or fails validation (invalid JSON, wrong types, unknown key) is reported
 with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
@@ -298,9 +300,10 @@ def read_head(path: Path, size: int) -> bytes:
 def linked_common_dir(folder: Path) -> Path | None:
     """The common git dir of `folder` when its .git file is a verified linked worktree, else None.
 
-    Verified: `gitdir: X` where X/commondir names the common dir and X/gitdir names this very .git file back,
-    as `git worktree add` writes it. A crafted file pointing anywhere else (a submodule-style link, a link at
-    another repo's own git dir, a missing target) gives None, and None means a distinct repository."""
+    Verified, as `git worktree add` writes it: `gitdir: X` where X is `<common>/worktrees/<name>`, X/commondir
+    names that common dir (compared by file identity), the common dir holds a HEAD, and X/gitdir names this very
+    .git file back. Anything else (a submodule's absorbed git dir, an admin dir outside a git dir, a missing
+    target) gives None, and None means a distinct repository."""
     entry = folder / ".git"
     try:
         if not entry.is_file():
@@ -308,10 +311,12 @@ def linked_common_dir(folder: Path) -> Path | None:
         line = read_head(entry, 4096).decode("utf-8", errors="replace").splitlines()[0]
         if not line.startswith("gitdir:"):
             return None
-        admin = folder / line[len("gitdir:"):].strip()
+        admin = Path(os.path.abspath(folder / line[len("gitdir:"):].strip()))
         common = admin / read_head(admin / "commondir", 4096).decode("utf-8", errors="replace").strip()
         back = admin / read_head(admin / "gitdir", 4096).decode("utf-8", errors="replace").strip()
-        if not same_dir(back, entry) or not common.is_dir():
+        if admin.parent.name != "worktrees" or not same_dir(admin.parent.parent, common):
+            return None
+        if not (common / "HEAD").is_file() or not same_dir(back, entry):
             return None
         return common
     except (OSError, IndexError, ValueError):
