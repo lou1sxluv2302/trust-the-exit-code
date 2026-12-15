@@ -460,6 +460,23 @@ class ProjectContextTest(unittest.TestCase):
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertIn("names no file", result.stderr)
 
+    def test_a_non_ascii_protected_path_is_blocked_whatever_the_locale(self) -> None:
+        # Claude Code sends raw UTF-8. Under a Windows locale (cp1252) sys.stdin garbled it and the edit passed.
+        self.write_config({"protected": ["dữ-liệu/**"]})
+        event = {"cwd": str(self.project), "tool_name": "Write",
+                 "tool_input": {"file_path": str(self.project / "dữ-liệu" / "x.txt")}}
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252:replace", "PYTHONUTF8": "0"}
+        result = subprocess.run([sys.executable, str(GUARD), "pre"], env=env, capture_output=True,
+                                input=json.dumps(event, ensure_ascii=False).encode("utf-8"))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("matches protected pattern 'dữ-liệu/**'", result.stderr.decode("utf-8"))
+
+    def test_an_event_that_is_not_utf8_is_reported(self) -> None:
+        result = subprocess.run([sys.executable, str(GUARD), "pre"], capture_output=True,
+                                input=b'{"cwd": "\xff", "tool_input": {"file_path": "a"}}')
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn(b"cannot read the hook event", result.stderr)
+
     def test_an_event_that_names_no_file_is_blocked_without_any_config(self) -> None:
         result = self.run_event("pre", {"cwd": str(self.project), "toolInput": {"file_path": "a.txt"}})
         self.assertEqual(result.returncode, 2, result.stderr)
@@ -1098,7 +1115,8 @@ class NeverCrashesTest(unittest.TestCase):
                 else:
                     os.environ.pop("CLAUDE_PROJECT_DIR", None)
                 stdin, stderr = sys.stdin, sys.stderr
-                sys.stdin, sys.stderr = io.StringIO(json.dumps(event)), io.StringIO()
+                sys.stdin = io.TextIOWrapper(io.BytesIO(json.dumps(event, ensure_ascii=False).encode("utf-8")))
+                sys.stderr = io.StringIO()
                 try:
                     code = guard.main(["guard.py", mode])
                     message = sys.stderr.getvalue()

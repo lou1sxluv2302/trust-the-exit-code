@@ -495,7 +495,9 @@ def main(argv: list[str]) -> int:
         print(f"usage: guard.py pre|post|stop (got {mode!r})", file=sys.stderr)
         return 1
     try:
-        event = json.loads(sys.stdin.read() or "{}")
+        # Claude Code sends UTF-8; sys.stdin would decode with the locale (cp1252 on Windows) and garble
+        # every non-ASCII path, so a protected "dữ-liệu/**" never matched. A non-UTF-8 event is reported.
+        event = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
         if not isinstance(event, dict):
             raise ValueError("expected a JSON object")
     except (ValueError, RecursionError) as error:
@@ -554,4 +556,6 @@ def run(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    # Messages name paths; in a Windows locale (cp1252) printing a non-ASCII name would raise.
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(run(sys.argv))
