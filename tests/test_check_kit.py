@@ -453,6 +453,11 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/agents/report-writer.md", GOOD_AGENT.format(name="report-writer"))
         self.assertFailsWith("must reference kit:prose-lint")
 
+    def test_glued_prose_lint_name_is_not_a_reference(self) -> None:
+        self.write_prose_lint_files()
+        self.repo.write("plugins/kit/skills/pr/SKILL.md", GOOD_SKILL.format(name="pr") + "Lint with mykit:prose-lint.\n")
+        self.assertFailsWith("pr/SKILL.md: delivers prose for people: must reference kit:prose-lint")
+
     def test_prose_lint_reference_in_another_file_of_the_folder_does_not_count(self) -> None:
         self.repo.write("plugins/kit/skills/pr/SKILL.md", GOOD_SKILL.format(name="pr"))
         self.repo.write("plugins/kit/skills/pr/CREDITS.md", "kit:prose-lint\n")
