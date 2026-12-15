@@ -340,6 +340,14 @@ class CheckKitTest(unittest.TestCase):
                 self.repo.write("plugins/kit/agents/probe.md", agent.replace("tools: Read, Grep", "tools:\n\t- TodoWrite"))
                 self.assertFailsWith("probe.md: frontmatter is indented with a tab")
 
+    def test_dash_rule_later_in_a_file_is_not_frontmatter(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", "# Title\nname: probe\ndescription: An agent.\n---\nBody.\n")
+        self.assertFailsWith("probe.md: missing YAML frontmatter")
+
+    def test_unclosed_frontmatter_is_missing(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", "---\nname: probe\ndescription: An agent.\n")
+        self.assertFailsWith("probe.md: missing YAML frontmatter")
+
     def test_space_then_tab_indent_fails(self) -> None:
         self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("tools: Read, Grep", "tools:\n \t- Read"))
         self.assertFailsWith("probe.md: frontmatter is indented with a tab")
