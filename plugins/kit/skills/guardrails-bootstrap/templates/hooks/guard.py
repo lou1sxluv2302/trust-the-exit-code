@@ -58,14 +58,18 @@ is not a commit is reported, never silently ignored.
 
 Prose gate: with "prose_lint" on, Stop lints the main agent's last reply (event field
 last_assistant_message) with the tool for its language, as kit:prose-lint says: Vietnamese with the
-viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). Fenced and indented code,
-tables, headings, quotes, inline code, URLs and HTML tags are stripped first; a reply left with fewer than
-min_words (40) words, or in another language, is not linted. A failing lint exits 2 with the tool's hit list;
-the second Stop in a row (stop_hook_active) is let through, so one rewrite, or a kept hit named with its
-reason, ends the turn. Subagent events (SubagentStop, or an event with agent_id) are never linted. A
+viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). A reply with both languages
+(an English reply with a Vietnamese name or quote) is linted by both tools and blocked if either fails. Fenced
+code, tables, headings, quotes, inline code, URLs, HTML tags, list markers and a leading "Label:" of up to 4
+words are stripped first (indented text is kept: it is mostly list continuation); a reply left with fewer than
+min_words (40) words, or in a language without a lint, is not linted. A failing lint exits 2 with the tool's hit
+list; the second Stop in a row (stop_hook_active) is let through, so one rewrite, or a kept hit named with its
+reason, ends the turn. That also means the reply sent after the review gate blocked is not linted: the gate
+blocks first, the next Stop is the second one and passes both gates. Subagent events (SubagentStop, or an event with agent_id) are never linted. A
 missing or wrong scan path, no uvx, a tool crash or timeout, or an event without last_assistant_message is
 reported (exit 2), never passed. Keys (all optional): scan (the absolute path of scan.py, or relative to the
-project root; the only way the hook finds it), vi_max (30), en_min (80), min_words (40), timeout_s (90).
+project root; the only way the hook finds it), vi_max (30), en_min (80), min_words (40), timeout_s (90, at most 110: the Stop hook times out at 120). A tool that outlives
+timeout_s is killed with its child processes.
 The review gate message comes first when both fail.
 
 Scope: "protected" stops Claude's file-editing tools only. A shell command (Bash/PowerShell) can
@@ -79,6 +83,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -87,7 +92,7 @@ from pathlib import Path
 
 KNOWN_KEYS = {"protected", "lint", "review_gate", "prose_lint"}
 PROSE_DEFAULTS = {"min_words": 40, "vi_max": 30, "en_min": 80, "timeout_s": 90}
-PROSE_RANGES = {"min_words": (1, 10**6), "vi_max": (0, 100), "en_min": (0, 100), "timeout_s": (1, 600)}
+PROSE_RANGES = {"min_words": (1, 10**6), "vi_max": (0, 100), "en_min": (0, 100), "timeout_s": (1, 110)}  # 110: under the 120 s Stop hook timeout
 SLOP_GUARD = "slop-guard==0.5.0"
 
 
@@ -199,13 +204,14 @@ def validate_prose_lint(gate: object) -> None:
     if not isinstance(gate, dict):
         raise ConfigError(f"prose_lint must be an object, got {gate!r}. {hint}")
     allowed = sorted([*PROSE_RANGES, "scan"])
-    unknown = sorted(str(key) for key in gate if key not in allowed)
+    unknown = sorted(str(key) for key in gate if key not in allowed and not str(key).startswith("_"))
     if unknown:
-        raise ConfigError(f"prose_lint has unknown key(s) {unknown}; allowed: {allowed}")
+        raise ConfigError(f"prose_lint has unknown key(s) {unknown}; allowed: {allowed} (keys starting with _ are ignored)")
     for key, (low, high) in PROSE_RANGES.items():
         value = gate.get(key, PROSE_DEFAULTS[key])
         if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
-            raise ConfigError(f"prose_lint.{key} must be an integer from {low} to {high}, got {value!r}")
+            raise ConfigError(f"prose_lint.{key} must be an integer from {low} to {high}, got {value!r}"
+                              + (" (the Stop hook times out at 120 s)" if key == "timeout_s" else ""))
     scan = gate.get("scan", "x")
     if not isinstance(scan, str) or not scan.strip() or "\x00" in scan:
         raise ConfigError(f"prose_lint.scan must be a path string, got {scan!r}")
@@ -530,12 +536,19 @@ def review_gate(ctx: Context) -> int:
 VIETNAMESE_ONLY = set("ăâđêôơưẠạẢảÃãẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊịỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹĂÂĐÊÔƠƯ")
 ENGLISH_WORDS = set("the and of to is in that it for with was are this be on as at by we".split())
 FENCE = re.compile(r"^\s*(```|~~~)")
-LISTING = re.compile(r"^\s*([-*+]|\d+[.)])\s")
+LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+# "Label:" or "**Label:**" of up to 4 words opening a line or list item; a colon inside a sentence stays
+LABEL = re.compile(r"^\s*(?:\*\*|__)?(?:[^\s:]+\s+){0,3}[^\s:]+:(?:\*\*|__)?(?=\s|$)")
+TAG = re.compile(r"</?[A-Za-z][\w-]*(?:\s[^<>\n]*)?/?>")
 
 
 def free_prose(text: str) -> str:
-    """The reply minus what kit:prose-lint leaves out: code (fenced, indented), tables, headings, quotes, inline code,
-    URLs and HTML tags."""
+    """The reply minus what kit:prose-lint leaves out: fenced code, tables, headings, quotes, inline code, URLs, HTML
+    tags, the markers of list items and a short leading "Label:" (those count as tells and are not prose).
+
+    Indented blocks are kept: a chat reply writes code in fences, and a four-space indent is far more often the
+    continuation of a list item, so dropping it hid real prose from the lint (a missed tell is worse than linting an
+    indented code line, which carries no tells)."""
     kept: list[str] = []
     fence: str | None = None
     for line in text.splitlines():
@@ -547,26 +560,26 @@ def free_prose(text: str) -> str:
         if marker:
             fence = marker.group(1)
             continue
-        plain = line.lstrip()
-        if plain.startswith(("|", "#", ">")) or (line.startswith(("    ", "\t")) and not LISTING.match(line)):
+        if line.lstrip().startswith(("|", "#", ">")):
             continue
-        kept.append(line)
+        line = LIST_MARKER.sub("", line)
+        kept.append(LABEL.sub("", line).strip())
     prose = "\n".join(kept)
     prose = re.sub(r"`[^`\n]*`", " ", prose)
-    prose = re.sub(r"https?://\S+|<[^>\n]+>", " ", prose)
-    return prose
+    prose = re.sub(r"https?://\S+", " ", prose)
+    return TAG.sub(" ", prose)
 
 
-def language_of(prose: str) -> str | None:
-    """"vi", "en" or None (no lint for it)."""
+def languages_of(prose: str) -> list[str]:
+    """Every language in `prose` that has a lint: "vi" and/or "en" (a reply may hold both; each is linted)."""
     letters = [ch for ch in prose if ch.isalpha()]
-    if not letters:
-        return None
-    if sum(ch in VIETNAMESE_ONLY for ch in letters) * 100 >= len(letters) * 3:
-        return "vi"
-    ascii_share = sum(ch.isascii() for ch in letters) * 100 >= len(letters) * 97
-    words = set(re.findall(r"[a-z]+", prose.lower()))
-    return "en" if ascii_share and len(words & ENGLISH_WORDS) >= 3 else None
+    found = []
+    if sum(ch in VIETNAMESE_ONLY for ch in letters) * 100 >= len(letters) * 3 and letters:
+        found.append("vi")
+    words = re.findall(r"[a-z]+", prose.lower())
+    if len({w for w in words if w in ENGLISH_WORDS}) >= 3 and sum(w in ENGLISH_WORDS for w in words) >= 6:
+        found.append("en")
+    return found
 
 
 def prose_failure(what: str, fix: str) -> int:
@@ -574,24 +587,53 @@ def prose_failure(what: str, fix: str) -> int:
     return 2
 
 
+def kill_tree(process: subprocess.Popen) -> None:
+    """Stop the process and everything it started (a launcher such as uvx.bat keeps its child running)."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, timeout=10)
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        process.kill()
+    except OSError:
+        pass
+
+
 def run_prose_tool(args: list[str], text: str, timeout: int, ctx: Context) -> tuple[int, str] | int:
-    """Run a lint tool on `text` (a UTF-8 temp file, last argument). (exit code, output), or 2 after reporting."""
+    """Run a lint tool on `text` (a UTF-8 temp file, last argument). (exit code, output), or 2 after reporting.
+
+    The tool gets its own process group and its output goes to a file, not a pipe: on a timeout the whole tree is
+    killed and nothing waits on a pipe that a surviving grandchild still holds open."""
     off = f"Fix that, or remove prose_lint from {ctx.shown} to turn the gate off"
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
-    with tempfile.TemporaryDirectory() as folder:
-        target = Path(folder) / "reply.txt"
+    folder = Path(tempfile.mkdtemp(prefix="kit-prose-"))
+    try:
+        target = folder / "reply.txt"
         target.write_text(text, encoding="utf-8", newline="\n")
-        try:
-            result = subprocess.run([*args, str(target)], capture_output=True, env=env, timeout=timeout, cwd=ctx.root)
-        except subprocess.TimeoutExpired:
-            return prose_failure(f"the lint tool did not finish in {timeout} s (a first uvx run downloads it)",
-                                 f"Raise prose_lint.timeout_s, or run the command once by hand. {off}")
-        except OSError as error:
-            return prose_failure(f"cannot start {args[0]} ({error})", off)
-    output = (result.stdout + result.stderr).decode("utf-8", errors="replace").strip()
-    if result.returncode not in (0, 1):
-        return prose_failure(f"the lint tool failed (exit {result.returncode}): {output[:600]}", off)
-    return result.returncode, output
+        log = folder / "output.txt"
+        group = ({"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)} if os.name == "nt"
+                 else {"start_new_session": True})
+        with log.open("wb") as sink:
+            try:
+                process = subprocess.Popen([*args, str(target)], stdin=subprocess.DEVNULL, stdout=sink,
+                                           stderr=subprocess.STDOUT, env=env, cwd=ctx.root, **group)
+            except OSError as error:
+                return prose_failure(f"cannot start {args[0]} ({error})", off)
+            try:
+                process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                kill_tree(process)
+                return prose_failure(f"the lint tool did not finish in {timeout} s (a first uvx run downloads it)",
+                                     f"Raise prose_lint.timeout_s (at most 110), or run the command once by hand. {off}")
+        output = log.read_bytes().decode("utf-8", errors="replace").strip()
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    if process.returncode not in (0, 1):
+        return prose_failure(f"the lint tool failed (exit {process.returncode}): {output[:600]}", off)
+    return process.returncode, output
 
 
 def prose_gate(ctx: Context, event: dict) -> int:
@@ -608,33 +650,34 @@ def prose_gate(ctx: Context, event: dict) -> int:
     prose = unicodedata.normalize("NFC", free_prose(message))
     if len(re.findall(r"\w+", prose)) < settings["min_words"]:
         return 0
-    language = language_of(prose)
-    if language is None:
+    failures = []
+    for language in languages_of(prose):
+        if language == "vi":
+            scan = ctx.config["prose_lint"].get("scan")
+            where = Path(scan) if scan else None
+            if where is not None and not where.is_absolute():
+                where = ctx.root / where
+            if where is None or not where.is_file():
+                return prose_failure(f"cannot find the Vietnamese lint script ({scan!r}) for a reply that has Vietnamese in it",
+                                     f"Set prose_lint.scan in {ctx.shown} to the absolute path of kit:viet-nhu-nguoi's "
+                                     "scripts/scan.py (the 'Base directory for this skill' shown when that skill loads, "
+                                     "plus /scripts/scan.py), or remove prose_lint to turn the gate off")
+            args = [sys.executable, "-I", str(where), "--max", str(settings["vi_max"])]
+        else:
+            uvx = shutil.which("uvx")
+            if not uvx:
+                return prose_failure("uvx is not on PATH, and the English lint (slop-guard) runs through it",
+                                     f"Install uv (https://docs.astral.sh/uv/), or remove prose_lint from {ctx.shown} to turn the gate off")
+            args = [uvx, "--from", SLOP_GUARD, "sg", "-v", "-t", str(settings["en_min"])]
+        outcome = run_prose_tool(args, prose, settings["timeout_s"], ctx)
+        if isinstance(outcome, int):
+            return outcome
+        code, output = outcome
+        if code != 0:
+            failures.append(output)
+    if not failures:
         return 0
-    if language == "vi":
-        scan = ctx.config["prose_lint"].get("scan")
-        where = Path(scan) if scan else None
-        if where is not None and not where.is_absolute():
-            where = ctx.root / where
-        if where is None or not where.is_file():
-            return prose_failure(f"cannot find the Vietnamese lint script ({scan!r}) for a reply in Vietnamese",
-                                 f"Set prose_lint.scan in {ctx.shown} to the absolute path of kit:viet-nhu-nguoi's "
-                                 "scripts/scan.py (the 'Base directory for this skill' shown when that skill loads, "
-                                 "plus /scripts/scan.py), or remove prose_lint to turn the gate off")
-        args = [sys.executable, "-I", str(where), "--max", str(settings["vi_max"])]
-    else:
-        uvx = shutil.which("uvx")
-        if not uvx:
-            return prose_failure("uvx is not on PATH, and the English lint (slop-guard) runs through it",
-                                 f"Install uv (https://docs.astral.sh/uv/), or remove prose_lint from {ctx.shown} to turn the gate off")
-        args = [uvx, "--from", SLOP_GUARD, "sg", "-v", "-t", str(settings["en_min"])]
-    outcome = run_prose_tool(args, prose, settings["timeout_s"], ctx)
-    if isinstance(outcome, int):
-        return outcome
-    code, output = outcome
-    if code == 0:
-        return 0
-    print("Prose lint (kit:prose-lint) failed on your last reply:\n" + output + "\n"
+    print("Prose lint (kit:prose-lint) failed on your last reply:\n" + "\n".join(failures) + "\n"
           "Rewrite the reply: fix what each hit flags without changing a fact, number, quotation or name. If a required "
           "term or a quotation causes a hit, keep it and say so in the next message, naming the hit, the reason and the "
           "score. That next message is not linted again.", file=sys.stderr)

@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -256,6 +257,24 @@ EN_BAD = (
     "real files that the users sent to us in the last month, so that it is safe to ship."
 )
 EN_GOOD = EN_BAD.replace("groundbreaking ", "")
+# Ordinary replies: list markers and leading labels count as tells for slop-guard, but are layout, not prose.
+EN_NUMBERED = (
+    "Here is what changed.\n\n"
+    "1. The stop hook reads the event as UTF-8, so a Vietnamese reply reaches the linter intact.\n"
+    "2. Two new tests cover the decode path and a linter that prints UTF-8 under cp1252.\n"
+    "3. The check command passed with 212 tests and no failures.\n\n"
+    "I did not touch the review gate, and I did not change the template timeout of 120 seconds."
+)
+EN_LABELLED = (
+    "Done. I changed guard.py so the stop hook reads the event as UTF-8 and added two tests for it.\n\n"
+    "Summary of the change:\n"
+    "- guard.py reads the Stop event as UTF-8, so a Vietnamese reply reaches the linter intact.\n"
+    "- **Tests:** two new ones cover the decode path and a linter that prints UTF-8 under cp1252.\n"
+    "- **Check:** the command passed with 212 tests and no failures.\n\n"
+    "Not done: the cold uvx download time is still unmeasured on this machine.\n"
+    "Next step: run it once with an empty cache and decide whether the default timeout of 90 seconds needs "
+    "to change for slower networks."
+)
 FR = ("Nous avons corrigé le défaut dans la lecture du fichier de configuration quand le chemin contient une espace, "
       "puis nous avons relancé tous les tests sur la machine de développement et ils ont réussi sans aucune erreur "
       "ni avertissement, ce qui nous semble suffisant pour la livraison de la semaine prochaine.")
@@ -265,6 +284,8 @@ STUB_SG = '''import sys, time
 args = sys.argv[1:]
 open(sys.argv[0] + ".log", "a", encoding="utf-8").write(" ".join(args) + "\\n")
 text = open(args[-1], encoding="utf-8").read()
+if "HANG40" in text:
+    time.sleep(40)
 if "HANG" in text:
     time.sleep(8)
 if "CRASH" in text:
@@ -448,7 +469,7 @@ class ProseLintTest(unittest.TestCase):
 
     def test_prose_lint_config_is_validated(self) -> None:
         bad = [True, "on", [], {"min_words": "40"}, {"min_words": True}, {"min_words": 0}, {"vi_max": 101},
-               {"vi_max": -1}, {"en_min": 1.5}, {"timeout_s": 0}, {"timeout_s": 601}, {"scan": ""}, {"scan": 3},
+               {"vi_max": -1}, {"en_min": 1.5}, {"timeout_s": 0}, {"timeout_s": 111}, {"scan": ""}, {"scan": 3},
                {"nope": 1}]
         for value in bad:
             with self.subTest(value=value):
@@ -457,8 +478,86 @@ class ProseLintTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("prose_lint", self.err(result))
                 self.assertNotIn("Traceback", self.err(result))
-        self.write_config({"prose_lint": {"min_words": 40, "vi_max": 0, "en_min": 100, "timeout_s": 600, "scan": "x"}})
+        # a limit above the 120 s Stop hook timeout would let Claude Code kill the hook before the lint gives up
+        self.write_config({"prose_lint": {"scan": str(SCAN), "timeout_s": 111}})
+        over = self.stop(VI_GOOD)
+        self.assertEqual(over.returncode, 2)
+        self.assertIn("prose_lint.timeout_s", self.err(over))
+        self.write_config({"prose_lint": {"min_words": 40, "vi_max": 0, "en_min": 100, "timeout_s": 110, "scan": "x"}})
         self.assertNotIn("prose_lint", self.err(self.stop(EN_GOOD)))
+
+    def test_english_reply_with_vietnamese_names_is_still_linted_in_english(self) -> None:
+        name = " Reviewed by Đỗ Đăng Long in thư-mục dữ-liệu/đầu-vào and kết-quả."
+        quote = " The owner wrote: Bản cập nhật này đã sửa lỗi đăng nhập, đổi màu nút gửi, thêm ô tìm kiếm ở đầu trang."
+        for name_, text in (("name and path", EN_BAD + name), ("vietnamese quote", EN_BAD + quote)):
+            with self.subTest(name_):
+                result = self.stop(text)
+                self.assertEqual(result.returncode, 2, self.err(result))
+                self.assertIn("groundbreaking", self.err(result))
+
+    def test_mixed_reply_fails_when_either_language_fails(self) -> None:
+        quote = " The owner wrote: Bản cập nhật này đã sửa lỗi đăng nhập, đổi màu nút gửi, thêm ô tìm kiếm ở đầu trang."
+        clean = self.stop(EN_GOOD + quote)
+        self.assertEqual(clean.returncode, 0, self.err(clean))
+        vietnamese_bad = self.stop(EN_GOOD + " " + VI_BAD)
+        self.assertEqual(vietnamese_bad.returncode, 2)
+        self.assertIn("khám phá", self.err(vietnamese_bad))
+
+    def test_mixed_reply_reports_a_missing_tool_for_a_language_that_is_present(self) -> None:
+        text = EN_GOOD + " " + VI_GOOD
+        self.write_config({"prose_lint": {}})
+        no_scan = self.stop(text)
+        self.assertEqual(no_scan.returncode, 2)
+        self.assertIn("prose_lint.scan", self.err(no_scan))
+        self.write_config({"prose_lint": {"scan": str(SCAN)}})
+        no_uvx = self.stop(text, path=self.path(uvx=False))
+        self.assertEqual(no_uvx.returncode, 2)
+        self.assertIn("uv", self.err(no_uvx))
+
+    def test_comparison_signs_are_not_html_tags(self) -> None:
+        guard = load_guard()
+        prose = guard.free_prose("If a < b then keep this sentence and c > d too. <p>drop</p> <br/> <a href=\"x\">link</a>")
+        self.assertIn("keep this sentence", prose)
+        for gone in ("<p>", "<br/>", "href"):
+            self.assertNotIn(gone, prose)
+        result = self.stop("If a < b then " + EN_BAD + " and c > d.")
+        self.assertEqual(result.returncode, 2, self.err(result))
+
+    def test_indented_prose_under_a_list_item_is_linted(self) -> None:
+        text = "1. Kết quả\n\n" + "\n".join("    " + line for line in VI_BAD.split(". "))
+        result = self.stop(text)
+        self.assertEqual(result.returncode, 2, self.err(result))
+        self.assertIn("khám phá", self.err(result))
+
+    def test_timeout_stops_a_launcher_whose_child_keeps_running(self) -> None:
+        self.write_config({"prose_lint": {"scan": str(SCAN), "timeout_s": 2}})
+        started = time.monotonic()
+        result = self.stop(EN_GOOD + " HANG40")
+        elapsed = time.monotonic() - started
+        self.assertEqual(result.returncode, 2, self.err(result))
+        self.assertIn("timeout_s", self.err(result))
+        self.assertLess(elapsed, 15, f"the hook waited {elapsed:.0f} s for a child it should have killed")
+
+    def test_list_markers_and_labels_are_not_linted(self) -> None:
+        guard = load_guard()
+        prose = guard.free_prose("- First item here.\n* Second item.\n1. Third item.\n2) Fourth item.\n"
+                                 "**Door:** the sentence stays.\nNote: this stays too.\nThis one has a colon: it stays as is.")
+        self.assertEqual(prose.split("\n"), ["First item here.", "Second item.", "Third item.", "Fourth item.",
+                                             "the sentence stays.", "this stays too.",
+                                             "This one has a colon: it stays as is."])
+
+    @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
+    def test_plain_english_replies_with_bullets_and_labels_pass_real_slop_guard(self) -> None:
+        for name, text in (("numbered list", EN_NUMBERED), ("bullets and labels", EN_LABELLED)):
+            with self.subTest(name):
+                result = self.stop(text, path=os.environ.get("PATH", ""))
+                self.assertEqual(result.returncode, 0, self.err(result))
+
+    def test_underscore_keys_in_prose_lint_are_ignored(self) -> None:
+        self.write_config({"prose_lint": {"_comment": "why", "scan": str(SCAN)}})
+        result = self.stop(VI_GOOD)
+        self.assertEqual(result.returncode, 0, self.err(result))
+        self.assertEqual(self.stop(VI_BAD).returncode, 2)
 
     def test_non_ascii_event_round_trips_utf8(self) -> None:
         folder = self.project.parent / "dự-án"
