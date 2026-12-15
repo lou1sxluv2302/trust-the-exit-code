@@ -609,7 +609,7 @@ class ProjectContextTest(unittest.TestCase):
         (self.project / "file_junk/.git").write_text("hello", encoding="utf-8")
         for name, found in (("dir_with_head", True), ("file_gitdir", True), ("empty_dir", False), ("file_junk", False)):
             with self.subTest(case=name):
-                top = guard.walk_to_repo(self.project / name / "sub")
+                top = guard.repos_above(self.project / name / "sub")[0]
                 if found:
                     self.assertEqual(top, self.project / name)
                 else:  # skipped, so the walk reaches the real repo above
@@ -733,6 +733,101 @@ class ProjectContextTest(unittest.TestCase):
                 self.assertNotIn("Traceback", result.stderr)
 
 
+class EnclosingReposTest(unittest.TestCase):
+    """`pre` checks the config of every repo that encloses the edited file, so a nested `.git` only adds rules."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+        self.session = self.make_repo(self.base / "session", {"protected": ["unrelated/**"]})
+        self.other = self.make_repo(self.base / "other", {"protected": ["data/*.csv"]})
+        (self.other / "data").mkdir()
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def make_repo(self, path: Path, config: object | None) -> Path:
+        path.mkdir(parents=True, exist_ok=True)
+        git(path, "init", "-q", "-b", "main")
+        if config is not None:
+            self.write_config(path, config)
+        return path
+
+    def write_config(self, root: Path, config: object) -> None:
+        target = root / ".claude/guardrails.json"
+        target.parent.mkdir(exist_ok=True)
+        target.write_text(config if isinstance(config, str) else json.dumps(config), encoding="utf-8")
+
+    def pre(self, cwd: Path, target: Path) -> subprocess.CompletedProcess:
+        event = {"cwd": str(cwd), "tool_name": "Edit", "tool_input": {"file_path": str(target)}}
+        return subprocess.run([sys.executable, str(GUARD), "pre"], input=json.dumps(event), capture_output=True, text=True)
+
+    def test_a_crafted_git_file_pointing_nowhere_does_not_hide_the_repo(self) -> None:
+        (self.other / "data/.git").write_text("gitdir: nowhere", encoding="utf-8")
+        result = self.pre(self.session, self.other / "data/x.csv")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("protected pattern", result.stderr)
+
+    def test_a_crafted_git_file_pointing_at_the_sessions_repo_does_not_hide_the_repo(self) -> None:
+        (self.other / "data/.git").write_text(f"gitdir: {self.session / '.git'}", encoding="utf-8")
+        result = self.pre(self.session, self.other / "data/x.csv")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("protected pattern", result.stderr)
+
+    def test_a_stray_git_dir_with_head_does_not_hide_the_repo(self) -> None:
+        (self.other / "data/.git").mkdir()
+        (self.other / "data/.git/HEAD").write_text("ref: refs/heads/main", encoding="utf-8")
+        result = self.pre(self.session, self.other / "data/x.csv")
+        self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_the_superprojects_rules_apply_inside_a_nested_repo(self) -> None:
+        sup = self.make_repo(self.base / "sup", {"protected": ["mod/**"]})
+        mod = self.make_repo(sup / "mod", None)
+        blocked = self.pre(mod, mod / "x.py")
+        self.assertEqual(blocked.returncode, 2, blocked.stderr)
+        self.assertIn("protected pattern", blocked.stderr)
+
+    def test_the_superprojects_rules_apply_inside_a_submodule_with_a_git_file(self) -> None:
+        sup = self.make_repo(self.base / "sup", {"protected": ["mod/**"]})
+        mod = sup / "mod"
+        mod.mkdir()
+        git(mod, "init", "-q", "-b", "main", "--separate-git-dir", str(self.base / "mod-gitdir"))
+        self.assertTrue((mod / ".git").is_file())
+        self.assertEqual(self.pre(mod, mod / "x.py").returncode, 2)
+
+    def test_an_allowed_file_in_a_nested_repo_stays_allowed(self) -> None:
+        sup = self.make_repo(self.base / "sup", {"protected": ["mod/secret/**"]})
+        mod = self.make_repo(sup / "mod", None)
+        result = self.pre(mod, mod / "x.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_the_nested_repos_own_rules_and_the_superprojects_both_apply(self) -> None:
+        sup = self.make_repo(self.base / "sup", {"protected": ["mod/**"]})
+        mod = self.make_repo(sup / "mod", {"protected": ["y/**"]})
+        (mod / "y").mkdir()
+        self.write_config(sup, {"protected": ["mod/keep/**"]})
+        self.assertEqual(self.pre(mod, mod / "y/a.txt").returncode, 2)
+        self.assertEqual(self.pre(mod, mod / "keep/a.txt").returncode, 2)
+        self.assertEqual(self.pre(mod, mod / "free/a.txt").returncode, 0)
+
+    def test_a_broken_config_in_an_enclosing_repo_is_reported(self) -> None:
+        sup = self.make_repo(self.base / "sup", "{not json")
+        mod = self.make_repo(sup / "mod", None)
+        result = self.pre(mod, mod / "x.py")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn((sup / ".claude/guardrails.json").as_posix(), result.stderr)
+        exempt = self.pre(mod, sup / ".claude/guardrails.json")
+        self.assertEqual(exempt.returncode, 0, exempt.stderr)
+
+    def test_a_repo_under_a_folder_that_is_not_a_repo_is_not_over_blocked(self) -> None:
+        plain = self.base / "plain-data"
+        plain.mkdir()
+        inner = self.make_repo(plain / "inner", {"protected": ["secret/**"]})
+        self.assertEqual(self.pre(inner, inner / "src/a.py").returncode, 0)
+        self.assertEqual(self.pre(self.session, inner / "src/a.py").returncode, 0)
+        self.assertEqual(self.pre(self.session, inner / "secret/a.py").returncode, 2)
+
+
 class NeverCrashesTest(unittest.TestCase):
     """Random hostile input drives every mode in-process: the exit code is 0 or 2, never an exception.
 
@@ -755,6 +850,9 @@ class NeverCrashesTest(unittest.TestCase):
             git(project, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base")
             plain = Path(tmp) / "plain"
             plain.mkdir()
+            (project / "nested/deep").mkdir(parents=True)  # a nested repo: a crafted .git file, and a stray .git dir
+            (project / "nested/.git").write_text("gitdir: nowhere", encoding="utf-8")
+            (project / "nested/deep/.git").mkdir()
             configs = [
                 json.dumps({"protected": ["data/**", ".env"], "lint": {"*.py": "ruff {file}"}}).encode(),
                 b"\xef\xbb\xbf" + json.dumps({"protected": ["data/**"]}).encode(),
@@ -762,11 +860,11 @@ class NeverCrashesTest(unittest.TestCase):
                 json.dumps({"review_gate": {"base": "main"}}).encode(), json.dumps({"review_gate": 3}).encode(),
                 b"", b"\xff\xfe", json.dumps({"_note": 1, "extra": 2}).encode(),
             ]
-            cwds = [str(project), str(project / "src"), str(project / "gone"), str(project / "f.txt"),
+            cwds = [str(project), str(project / "src"), str(project / "nested"), str(project / "gone"), str(project / "f.txt"),
                     "::|?*", "", 5, None, str(plain), "\\\\?\\" + str(project),
                     "CON", "\\\\.\\PhysicalDrive0", "\\\\.\\pipe\\x"]
             targets = [
-                "src/a.py", "data/x.csv", str(project / "data/x.csv"), str(project / ".claude/guardrails.json"),
+                "src/a.py", "data/x.csv", str(project / "data/x.csv"), str(project / "nested/deep/x.py"), str(project / "nested/y.py"), str(project / ".claude/guardrails.json"),
                 "//?/" + str(project), "\\\\?\\" + str(project / "src/a.py"), "x" * 5000, "dữ liệu/ñ.py",
                 "Q:\\nope\\a.py", "CON", "NUL", "src/aux.txt", "\\\\.\\PhysicalDrive0", "\\\\.\\pipe\\x", "/nope/\u2603.py", "..", ".", "a/../../b", str(plain / ".env"), 7, ["a"], None, "",
             ]
