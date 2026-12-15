@@ -1,0 +1,2174 @@
+{
+ "pyyaml_version": "6.0.3",
+ "regenerate": "python scripts/gen_frontmatter_fixture.py",
+ "cases": {
+  "ok_basic": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read, Grep\nskills:\n  - kit:alpha\n  - kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read, Grep",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read, Grep",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   }
+  },
+  "ok_no_skills_key": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_skills_null": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null,
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null,
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_skills_last_key": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\nskills:\n  - kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   }
+  },
+  "ok_skills_last_key_null": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\nskills:\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read",
+     "skills": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read",
+     "skills": null
+    }
+   }
+  },
+  "ok_skills_zero_indent": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n- kit:alpha\n- kit:beta\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ],
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ],
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_skills_four_space_indent": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n    - kit:alpha\n    - kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   }
+  },
+  "ok_skills_comment_after_key": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: # note\n  - kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   }
+  },
+  "ok_skills_comment_after_key_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\t# note\n  - kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "ok_skills_comment_lines_and_blanks": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  # first\n  - kit:alpha\n\n  # second\n  - kit:beta\n\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ],
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ],
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_skills_quoted_items": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - \"kit:alpha\"\n  - 'kit:beta'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   }
+  },
+  "ok_skills_quoted_item_with_hash": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - \"kit:alpha # not a comment\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha # not a comment"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha # not a comment"
+     ]
+    }
+   }
+  },
+  "ok_skills_repeated_key": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - kit:alpha\ntools: Read\nskills:\n  - kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:beta"
+     ],
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:beta"
+     ],
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_skills_repeated_key_second_null": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - kit:alpha\nskills:\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null
+    }
+   }
+  },
+  "ok_skills_empty_item_list_then_key": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null,
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null,
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_tools_block_list": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools:\n  - Read\n  - Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "Grep"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "Grep"
+     ]
+    }
+   }
+  },
+  "ok_tools_block_list_zero_indent": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools:\n- Read\n- Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "Grep"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "Grep"
+     ]
+    }
+   }
+  },
+  "ok_crlf": {
+   "text": "---\r\nname: probe\r\ndescription: An agent.\r\ntools: Read, Grep\r\nskills:\r\n  - kit:alpha\r\n  - kit:beta\r\n---\r\n\r\nBody.\r\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read, Grep",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read, Grep",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   }
+  },
+  "ok_crlf_comment_after_key": {
+   "text": "---\r\nname: probe\r\ndescription: An agent.\r\nskills: # note\r\n  - kit:alpha\r\n---\r\n\r\nBody.\r\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   }
+  },
+  "ok_quoted_scalars": {
+   "text": "---\nname: probe\ndescription: An agent.\nmodel: \"inherit\"\ncolor: 'blue'\ntools: \"Read, Grep\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "inherit",
+     "color": "blue",
+     "tools": "Read, Grep"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "inherit",
+     "color": "blue",
+     "tools": "Read, Grep"
+    }
+   }
+  },
+  "ok_quoted_scalar_with_hash_and_colon": {
+   "text": "---\nname: probe\ndescription: An agent.\nx-note: \"a: b # c\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "a: b # c"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "a: b # c"
+    }
+   }
+  },
+  "ok_single_quote_escape": {
+   "text": "---\nname: probe\ndescription: An agent.\nx-note: 'it''s'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "it's"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "it's"
+    }
+   }
+  },
+  "ok_comment_line_at_top_and_blank_lines": {
+   "text": "---\nname: probe\ndescription: An agent.\n# a comment\n\ntools: Read\n\n# another\nmodel: sonnet\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read",
+     "model": "sonnet"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read",
+     "model": "sonnet"
+    }
+   }
+  },
+  "ok_repeated_scalar_key": {
+   "text": "---\nname: probe\ndescription: An agent.\nmodel: sonnet\nmodel: opus\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "opus"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "opus"
+    }
+   }
+  },
+  "ok_tab_inside_value": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read,\tGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read,\tGrep"
+    }
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "ok_tab_after_colon": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools:\tRead\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "ok_tab_trailing": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\t\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "ok_tab_in_body_only": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\n---\n\nBody.\n\t- a tab indented line\n\tkey:\tvalue\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_nested_metadata": {
+   "text": "---\nname: probe\ndescription: An agent.\nmetadata:\n  type: reference\n  tags:\n    - a\n    - b\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "metadata": {
+      "__mapping__": {
+       "type": "reference",
+       "tags": [
+        "a",
+        "b"
+       ]
+      }
+     },
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "metadata": {
+      "__mapping__": {
+       "type": "reference",
+       "tags": [
+        "a",
+        "b"
+       ]
+      }
+     },
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_nested_metadata_last": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\nmetadata:\n  type: reference\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read",
+     "metadata": {
+      "__mapping__": {
+       "type": "reference"
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read",
+     "metadata": {
+      "__mapping__": {
+       "type": "reference"
+      }
+     }
+    }
+   }
+  },
+  "ok_description_comment": {
+   "text": "---\nname: probe\ndescription: # x\nmodel: sonnet\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": null,
+     "model": "sonnet"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": null,
+     "model": "sonnet"
+    }
+   }
+  },
+  "beyond_description_trailing_comment": {
+   "text": "---\nname: probe\ndescription: An agent. # trailing\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_hash_inside_scalar": {
+   "text": "---\nname: probe\ndescription: An agent.\nx-note: a#b\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "a#b"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "a#b"
+    }
+   }
+  },
+  "ok_colon_inside_scalar": {
+   "text": "---\nname: probe\ndescription: An agent.\nx-note: a:b\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "a:b"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "a:b"
+    }
+   }
+  },
+  "ok_key_with_dash_and_digit": {
+   "text": "---\nname: probe\ndescription: An agent.\nx-note-2: v\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note-2": "v"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note-2": "v"
+    }
+   }
+  },
+  "ok_boolean_and_number_scalars": {
+   "text": "---\nname: probe\ndescription: An agent.\nbackground: true\nmaxTurns: 5\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "background": true,
+     "maxTurns": 5
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "background": true,
+     "maxTurns": 5
+    }
+   }
+  },
+  "ok_opener_trailing_space": {
+   "text": "--- \nname: probe\ndescription: An agent.\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_closer_trailing_space": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\n--- \n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_skills_item_with_trailing_comment_free_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - kit:alpha  \n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   }
+  },
+  "ok_no_closing_rule": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "ok_empty_file": {
+   "text": "",
+   "libyaml": {
+    "status": "none"
+   },
+   "pure": {
+    "status": "none"
+   }
+  },
+  "ok_body_only": {
+   "text": "Body.\n",
+   "libyaml": {
+    "status": "none"
+   },
+   "pure": {
+    "status": "none"
+   }
+  },
+  "ok_hr_later_without_frontmatter": {
+   "text": "# Title\n\nSome text.\n\n---\n\nMore text.\n",
+   "libyaml": {
+    "status": "none"
+   },
+   "pure": {
+    "status": "none"
+   }
+  },
+  "ok_hr_later_with_key_lines": {
+   "text": "# Title\n\n---\nname: probe\ndescription: An agent.\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "none"
+   },
+   "pure": {
+    "status": "none"
+   }
+  },
+  "ok_second_rule_is_a_rule": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\n---\n\nBody.\n\n---\n\nMore body.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_unclosed_opener_then_rule_in_body_text": {
+   "text": "---\nname: probe\n\ntext --- not a rule\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_skills_mapping": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  kit:alpha: x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": {
+      "__mapping__": {
+       "kit:alpha": "x"
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": {
+      "__mapping__": {
+       "kit:alpha": "x"
+      }
+     }
+    }
+   }
+  },
+  "bad_skills_mapping_two_keys": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  a: 1\n  b: 2\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": {
+      "__mapping__": {
+       "a": 1,
+       "b": 2
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": {
+      "__mapping__": {
+       "a": 1,
+       "b": 2
+      }
+     }
+    }
+   }
+  },
+  "bad_skills_dash_no_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  -kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "-kit:alpha"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "-kit:alpha"
+    }
+   }
+  },
+  "bad_skills_dash_no_space_plain": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  -item\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "-item"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "-item"
+    }
+   }
+  },
+  "bad_skills_empty_quoted_string": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: ''\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": ""
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": ""
+    }
+   }
+  },
+  "bad_skills_empty_double_quoted_string": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: \"\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": ""
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": ""
+    }
+   }
+  },
+  "bad_skills_scalar": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "kit:alpha"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "kit:alpha"
+    }
+   }
+  },
+  "bad_skills_comma_string": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: kit:alpha, kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "kit:alpha, kit:beta"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "kit:alpha, kit:beta"
+    }
+   }
+  },
+  "bad_skills_mixed_item_indent_deeper": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - kit:alpha\n    - kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha - kit:beta"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha - kit:beta"
+     ]
+    }
+   }
+  },
+  "bad_skills_mixed_item_indent_shallower": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n    - kit:alpha\n  - kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "bad_skills_mixed_item_indent_zero_then_two": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n- kit:alpha\n  - kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha - kit:beta"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha - kit:beta"
+     ]
+    }
+   }
+  },
+  "bad_skills_item_continuation_line": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - kit:alpha\n    continued\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha continued"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha continued"
+     ]
+    }
+   }
+  },
+  "bad_skills_nested_list": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - - kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      [
+       "kit:alpha"
+      ]
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      [
+       "kit:alpha"
+      ]
+     ]
+    }
+   }
+  },
+  "bad_skills_item_is_mapping": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - a: b\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      {
+       "__mapping__": {
+        "a": "b"
+       }
+      }
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      {
+       "__mapping__": {
+        "a": "b"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "bad_skills_scalar_then_item": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: kit:alpha\n  - kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "kit:alpha - kit:beta"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": "kit:alpha - kit:beta"
+    }
+   }
+  },
+  "bad_skills_hash_without_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:#x\n  - kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_key_hash_without_space": {
+   "text": "---\nname: probe\ndescription: An agent.\ndescription:#x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_key_hash_without_space_tools": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools:#x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_tab_indented_tools_items": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools:\n\t- Read\n\t- TodoWrite\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_tab_indented_skills_items": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n\t- kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_tab_indented_key": {
+   "text": "---\nname: probe\ndescription: An agent.\n\ttools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_tab_after_space_indent": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n \t- kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_tab_indented_nested_metadata": {
+   "text": "---\nname: probe\ndescription: An agent.\nmetadata:\n\ttype: reference\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_tab_indented_with_opener_space": {
+   "text": "--- \nname: probe\ndescription: An agent.\ntools:\n\t- TodoWrite\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_opener_four_dashes": {
+   "text": "----\nname: probe\ndescription: An agent.\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_opener_four_dashes_tab_items": {
+   "text": "----\nname: probe\ndescription: An agent.\ntools:\n\t- TodoWrite\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_opener_dashes_word": {
+   "text": "---x\nname: probe\ndescription: An agent.\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_opener_with_content": {
+   "text": "--- tools: Read\nname: probe\ndescription: An agent.\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_closer_four_dashes": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\n----\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_duplicate_colon_value": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read: Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_unclosed_quote": {
+   "text": "---\nname: probe\ndescription: An agent.\nx-note: \"oops\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_unclosed_flow_list": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: [a, b\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "bad_bare_text_line": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\nnot a mapping line\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_item_before_any_key": {
+   "text": "---\n- a\n- b\nname: probe\ndescription: An agent.\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "bad_crlf_tab_indented": {
+   "text": "---\r\nname: probe\r\ndescription: An agent.\r\ntools:\r\n\t- TodoWrite\r\n---\r\n\r\nBody.\r\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "bad_tab_indent_before_dash_and_tab_after": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n\t-\tkit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "beyond_skills_flow_list": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: [kit:alpha, kit:beta]\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   }
+  },
+  "beyond_skills_flow_list_empty": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: []\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": []
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": []
+    }
+   }
+  },
+  "beyond_skills_null_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: null\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null
+    }
+   }
+  },
+  "beyond_skills_null_tilde": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: ~\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": null
+    }
+   }
+  },
+  "beyond_skills_anchor": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: &s\n  - kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   }
+  },
+  "beyond_skills_tag": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills: !!seq\n  - kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   }
+  },
+  "beyond_skills_item_anchor": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - &a kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   }
+  },
+  "beyond_skills_item_tag": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - !!str kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha"
+     ]
+    }
+   }
+  },
+  "beyond_skills_item_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - kit:alpha # note\n  - kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha",
+      "kit:beta"
+     ]
+    }
+   }
+  },
+  "beyond_skills_item_multiline_plain": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - kit:alpha\n    kit:beta\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha kit:beta"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      "kit:alpha kit:beta"
+     ]
+    }
+   }
+  },
+  "beyond_skills_item_empty": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  -\n  - kit:alpha\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      null,
+      "kit:alpha"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      null,
+      "kit:alpha"
+     ]
+    }
+   }
+  },
+  "beyond_skills_item_null": {
+   "text": "---\nname: probe\ndescription: An agent.\nskills:\n  - ~\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      null
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "skills": [
+      null
+     ]
+    }
+   }
+  },
+  "beyond_description_multiline_plain": {
+   "text": "---\nname: probe\ndescription: An agent\n  that goes on.\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent that goes on.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent that goes on.",
+     "tools": "Read"
+    }
+   }
+  },
+  "beyond_description_folded_block": {
+   "text": "---\nname: probe\ndescription: >\n  An agent\n  that goes on.\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent that goes on.\n",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent that goes on.\n",
+     "tools": "Read"
+    }
+   }
+  },
+  "beyond_description_literal_block": {
+   "text": "---\nname: probe\ndescription: |\n  An agent\n  that goes on.\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent\nthat goes on.\n",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent\nthat goes on.\n",
+     "tools": "Read"
+    }
+   }
+  },
+  "beyond_description_quoted_multiline": {
+   "text": "---\nname: probe\ndescription: \"An agent\n  that goes on.\"\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent that goes on.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent that goes on.",
+     "tools": "Read"
+    }
+   }
+  },
+  "beyond_tools_flow_list": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: [Read, Grep]\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "Grep"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "Grep"
+     ]
+    }
+   }
+  },
+  "beyond_tools_item_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools:\n  - Read # note\n  - Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "Grep"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "Grep"
+     ]
+    }
+   }
+  },
+  "beyond_tools_scalar_comment_disabled_tool": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read, TodoWrite # note\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read, TodoWrite"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read, TodoWrite"
+    }
+   }
+  },
+  "beyond_tools_item_comment_disabled_tool": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools:\n  - Read\n  - TodoWrite # note\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "TodoWrite"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": [
+      "Read",
+      "TodoWrite"
+     ]
+    }
+   }
+  },
+  "beyond_isolation_trailing_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nmemory: project\nisolation: worktree # note\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "project",
+     "isolation": "worktree"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "memory": "project",
+     "isolation": "worktree"
+    }
+   }
+  },
+  "beyond_user_only_trailing_comment": {
+   "text": "---\nname: probe\ndescription: A skill.\ndisable-model-invocation: true # note\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "A skill.",
+     "disable-model-invocation": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "A skill.",
+     "disable-model-invocation": true
+    }
+   }
+  },
+  "beyond_description_block_scalar_read_only": {
+   "text": "---\nname: probe\ndescription: >\n  A read-only agent.\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "A read-only agent.\n",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "A read-only agent.\n",
+     "tools": "Read"
+    }
+   }
+  },
+  "beyond_scalar_null": {
+   "text": "---\nname: probe\ndescription: An agent.\nmodel: null\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": null
+    }
+   }
+  },
+  "beyond_scalar_tilde": {
+   "text": "---\nname: probe\ndescription: An agent.\nmodel: ~\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": null
+    }
+   }
+  },
+  "beyond_scalar_anchor_alias": {
+   "text": "---\nname: probe\ndescription: An agent.\nmodel: &m sonnet\nx-alias: *m\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "sonnet",
+     "x-alias": "sonnet"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "sonnet",
+     "x-alias": "sonnet"
+    }
+   }
+  },
+  "beyond_scalar_tag": {
+   "text": "---\nname: probe\ndescription: An agent.\nmodel: !!str sonnet\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "sonnet"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "sonnet"
+    }
+   }
+  },
+  "beyond_scalar_trailing_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nmodel: sonnet # note\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "sonnet"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "model": "sonnet"
+    }
+   }
+  },
+  "beyond_scalar_double_quoted_escape": {
+   "text": "---\nname: probe\ndescription: An agent.\nx-note: \"a\\tb\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "a\tb"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": "a\tb"
+    }
+   }
+  },
+  "beyond_quoted_key": {
+   "text": "---\nname: probe\ndescription: An agent.\n\"tools\": Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   }
+  },
+  "beyond_flow_mapping_value": {
+   "text": "---\nname: probe\ndescription: An agent.\nx-note: {a: 1}\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": {
+      "__mapping__": {
+       "a": 1
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "x-note": {
+      "__mapping__": {
+       "a": 1
+      }
+     }
+    }
+   }
+  },
+  "beyond_explicit_document_end": {
+   "text": "---\nname: probe\ndescription: An agent.\ntools: Read\n...\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "tools": "Read"
+    }
+   }
+  }
+ }
+}

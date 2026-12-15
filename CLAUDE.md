@@ -5,6 +5,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 ## Commands
 - Check everything: `python scripts/check_kit.py && python -m unittest discover -s tests && python scripts/check_svg.py` (CI runs the same)
 - Validate manifests: `claude plugin validate plugins/kit --strict` and `claude plugin validate . --strict`
+- Refresh the frontmatter fixture after editing its case list (needs PyYAML, nothing else does): `python scripts/gen_frontmatter_fixture.py`; try another reader with `KIT_CHECK_PATH=<check_kit.py> python -m unittest tests.test_frontmatter_yaml`
 - Upstream drift: `python scripts/sync_upstream.py diff [--source <repo> --ref main] [--show]`
 - Try the plugin without installing: `claude --plugin-dir plugins/kit`
 
@@ -26,6 +27,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | No em dash in kit-written files (forked files exempt) | check_kit |
 | Forked skills listed in `upstream.json` with a pinned sha | check_kit |
 | LF line endings | `.gitattributes` |
+| The hand-written frontmatter reader (`frontmatter_lines`, `parse_frontmatter`, `is_block_list`, `tab_indented`) agrees with PyYAML on every case in `tests/fixtures/frontmatter_yaml.json`: same values for the keys a rule reads, and where YAML rejects or reads differently it fails closed; the known silent gaps are pinned in `OPEN_GAPS` and may only shrink | `tests/test_frontmatter_yaml.py` (stdlib only; the fixture comes from `scripts/gen_frontmatter_fixture.py`, and the test fails when the two case lists drift) |
 | Hook template resolves the project root and config the same way in every mode, reports an invalid config (exit 2), blocks protected paths, reports lint failures, never runs a shell, and, when `review_gate` is on, blocks Stop while HEAD has commits not on the base and no `<git common dir>/kit-reviews/<sha>.md` | `tests/test_guard_hook.py` |
 | In `docs/**/*.svg`, no text overflows its container rect or the canvas, no text is crossed by a stroked line/path/rect border, no two texts overlap, measured with the bundled Liberation Sans (Arial metrics) | `check_svg.py` |
 | Third-party text keeps its licence notice | NOTICE + LICENSES/ (prose: check nested credits, e.g. `pr/CREDITS.md`, when vendoring) |
