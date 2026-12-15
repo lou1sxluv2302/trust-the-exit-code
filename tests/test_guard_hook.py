@@ -294,6 +294,21 @@ VI_PLUS_ENGLISH_QUOTE = (
     "nào, đừng ngần ngại liên hệ với chúng tôi.\n\n"
     "\"This is the best note app for the team and it is the one we use for all of our work.\"")
 
+EN_SLOP_BULLETS = (
+    "I changed the parser so it reads the config once and caches it for the session.\n\nHighlights:\n\n"
+    "- Seamlessly leverage robust, cutting-edge caching.\n- Delve deeper: a game-changer, truly transformative.\n"
+    "- Unlock powerful synergies across every layer.\n- Navigate complex landscapes, unparalleled clarity.\n"
+    "- Foster vibrant, holistic collaboration moving forward.\n- Elevate quality: streamlined, comprehensive, pivotal.\n"
+    "- Embark toward meticulous excellence.\n- Harness groundbreaking insights; empower teams.")
+EN_SLOP_VI_NAMES = (
+    "I fixed the import order in the loader and ran the suite again on the branch.\n\n"
+    "Thanks to Nguyễn Văn Đức, Trần Thị Hương, Phạm Quốc Bảo, Lê Đình Khôi: truly a game-changer, a testament to robust "
+    "teamwork, seamless and pivotal. Their tireless dedication was transformative for the project.")
+VI_TELLS_LONG_QUOTE = (
+    "Tóm lại, đây không chỉ là lỗi mà còn là bước tiến: \"the file is in the cache and the path to it is not the one that "
+    "was set by the user at the start of the run, so it is read twice and the second read is the one that wins\". "
+    "Đừng ngần ngại liên hệ nếu cần hỗ trợ thêm.")
+
 STUB_SG = '''import sys, time
 args = sys.argv[1:]
 open(sys.argv[0] + ".log", "a", encoding="utf-8").write(" ".join(args) + "\\n")
@@ -594,11 +609,29 @@ class ProseLintTest(unittest.TestCase):
         result = self.stop(raw, path=os.environ.get("PATH", ""))
         self.assertEqual(result.returncode, 2, "real slop-guard scores this raw text 3/100")
 
-    def test_b_vietnamese_paragraph_quoting_english_does_not_reach_slop_guard(self) -> None:
+    def test_b_known_false_block_vietnamese_quoting_english_still_reaches_slop_guard(self) -> None:
+        # Accepted by the owner (2026-12-15): real slop-guard scores this 15/100 from one colon, a false block the agent
+        # answers by naming the kept hit. Keeping it out of slop-guard needs a language guess that let slop through.
         result = self.stop(VI_QUOTING_ERROR)
         self.assertEqual(result.returncode, 0, self.err(result))
-        self.assertFalse((self.stubs / "stub_sg.py.log").exists(),
-                         "a Vietnamese paragraph went to slop-guard, which scores its colon as a tell")
+        self.assertTrue((self.stubs / "stub_sg.py.log").exists(), "the English in a Vietnamese reply must reach slop-guard")
+
+    # Review of f72c25f: routing each paragraph to one tool passed these; 66978f0 and raw tools block them.
+
+    @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
+    def test_english_bullets_without_function_words_are_linted(self) -> None:
+        result = self.stop(EN_SLOP_BULLETS, path=os.environ.get("PATH", ""))
+        self.assertEqual(result.returncode, 2, "raw slop-guard scores these bullets 0/100")
+
+    @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
+    def test_english_slop_naming_vietnamese_people_reaches_slop_guard(self) -> None:
+        result = self.stop(EN_SLOP_VI_NAMES, path=os.environ.get("PATH", ""))
+        self.assertEqual(result.returncode, 2, "raw slop-guard scores this 0/100 and scan.py passes it")
+
+    def test_vietnamese_tells_around_a_long_english_quote_reach_scan(self) -> None:
+        result = self.stop(VI_TELLS_LONG_QUOTE)
+        self.assertEqual(result.returncode, 2, "raw scan.py scores this 44/100")
+        self.assertIn("đừng ngần ngại", self.err(result).lower())
 
     def test_c_vietnamese_part_is_scored_alone(self) -> None:
         result = self.stop(VI_PLUS_ENGLISH_QUOTE)

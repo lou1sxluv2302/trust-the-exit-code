@@ -58,13 +58,13 @@ is not a commit is reported, never silently ignored.
 
 Prose gate: with "prose_lint" on, Stop lints the main agent's last reply (event field
 last_assistant_message) with the tool for its language, as kit:prose-lint says: Vietnamese with the
-viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). Each paragraph (and
-each list item) gets one language: Vietnamese when its words with a Vietnamese-only letter are at least as
-many as its English function words, so a quoted English error stays in a Vietnamese paragraph and a Vietnamese
-name in an English one. Each language is linted on its own paragraphs, and the reply is blocked if either fails.
+viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). Each tool lints
+the whole reply when its language is in it (an English reply with a Vietnamese name or quote goes to both), and
+scan.py also lints the Vietnamese paragraphs alone, so an English quote cannot dilute their score; the reply is
+blocked if any run fails. A Vietnamese paragraph quoting English can be blocked by slop-guard (a known false block).
 Fenced code, tables, headings, quotes, inline code, URLs, HTML tags and list markers are stripped first; leading
 labels and indented text stay (a label is often the tell itself; indented text is mostly list continuation). A
-reply left with fewer than min_words (40) words is not linted, nor a paragraph in a language without a lint. A failing lint exits 2 with the tool's hit
+reply left with fewer than min_words (40) words, or in a language without a lint, is not linted. A failing lint exits 2 with the tool's hit
 list; the second Stop in a row (stop_hook_active) is let through, so one rewrite, or a kept hit named with its
 reason, ends the turn. That also means the reply sent after the review gate blocked is not linted: the gate
 blocks first, the next Stop is the second one and passes both gates. Subagent events (SubagentStop, or an event with agent_id) are never linted. A
@@ -603,10 +603,23 @@ def free_prose(text: str) -> str:
     return join_paragraphs(split_paragraphs(text))
 
 
+def languages_of(prose: str) -> list[str]:
+    """Every language in `prose` that has a lint: "vi" and/or "en". Each tool then lints the whole text."""
+    letters = [ch for ch in prose if ch.isalpha()]
+    found = []
+    if letters and sum(ch in VIETNAMESE_ONLY for ch in letters) * 100 >= len(letters) * 3:
+        found.append("vi")
+    words = re.findall(r"[a-z]+", prose.lower())
+    if len({w for w in words if w in ENGLISH_WORDS}) >= 3 and sum(w in ENGLISH_WORDS for w in words) >= 6:
+        found.append("en")
+    return found
+
+
 def language_of(paragraph: str) -> str:
-    """"vi", "en" or "other" (not linted). Vietnamese when words with a Vietnamese-only letter are at least as many as
-    English function words, so a Vietnamese paragraph quoting an English error stays Vietnamese and an English one
-    naming a Vietnamese person or folder stays English."""
+    """"vi", "en" or "other": a guess, used only to add a run of scan.py on the Vietnamese paragraphs alone, never to
+    take text away from a tool. No word count separates an English paragraph naming four Vietnamese people (35% of
+    its words have a Vietnamese-only letter) from a Vietnamese one quoting an English error (36%), so routing each
+    paragraph to one tool let slop through both ways (review of f72c25f)."""
     words = re.findall(r"\w+", paragraph)
     vietnamese = sum(any(ch in VIETNAMESE_ONLY for ch in word) for word in words)
     english = sum(word.lower() in ENGLISH_WORDS for word in words)
@@ -685,16 +698,22 @@ def prose_gate(ctx: Context, event: dict) -> int:
     paragraphs = split_paragraphs(message)
     if sum(len(re.findall(r"\w+", p)) for p, _ in paragraphs) < settings["min_words"]:
         return 0
-    # each language is linted on its own paragraphs: a quote in the other language neither dilutes nor adds tells
-    groups: dict[str, list[tuple[str, bool]]] = {}
+    # Each tool lints the whole reply when its language is in it, so no guess takes text away from a tool. The
+    # Vietnamese paragraphs are also scanned alone, so an English quote cannot dilute their score; runs only add blocks.
+    prose = join_paragraphs(paragraphs)
+    runs = [(language, prose) for language in languages_of(prose)]
     previous = None
+    vietnamese = []
     for paragraph, broken in paragraphs:
-        language = language_of(paragraph)
-        groups.setdefault(language, []).append((paragraph, broken or language != previous))
-        previous = language
+        is_vi = language_of(paragraph) == "vi"
+        if is_vi:
+            vietnamese.append((paragraph, broken or not previous))
+        previous = is_vi
+    if vietnamese and len(vietnamese) < len(paragraphs):
+        runs.insert(1 if runs and runs[0][0] == "vi" else 0, ("vi", join_paragraphs(vietnamese)))
     deadline = time.monotonic() + settings["timeout_s"]
     failures = []
-    for language in [lang for lang in ("vi", "en") if lang in groups]:
+    for language, text in runs:
         if language == "vi":
             scan = ctx.config["prose_lint"].get("scan")
             where = Path(scan) if scan else None
@@ -712,7 +731,7 @@ def prose_gate(ctx: Context, event: dict) -> int:
                 return prose_failure("uvx is not on PATH, and the English lint (slop-guard) runs through it",
                                      f"Install uv (https://docs.astral.sh/uv/), or remove prose_lint from {ctx.shown} to turn the gate off")
             args = [uvx, "--from", SLOP_GUARD, "sg", "-v", "-t", str(settings["en_min"])]
-        outcome = run_prose_tool(args, join_paragraphs(groups[language]), deadline, settings["timeout_s"], ctx)
+        outcome = run_prose_tool(args, text, deadline, settings["timeout_s"], ctx)
         if isinstance(outcome, int):
             return outcome
         code, output = outcome
