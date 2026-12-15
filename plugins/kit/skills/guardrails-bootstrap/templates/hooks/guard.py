@@ -37,7 +37,9 @@ a nested repo or a .git file that cannot be verified is a distinct repository an
 A config that cannot be read or fails validation (invalid JSON, wrong types, unknown key) is reported
 with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
 allows an edit of that config file itself, so it can be fixed. A hook event with fields of the wrong
-type, or a target path that cannot be resolved, is reported the same way (exit 2), because exit 1
+type, a pre or post event that names no file (no tool_input.file_path or tool_input.notebook_path: another
+tool such as Codex or Grok Build running this hook with its own event format, or a changed Claude Code
+format), or a target path that cannot be resolved, is reported the same way (exit 2), because exit 1
 would not block anything. A target is placed under a root by file
 identity (os.stat on its existing ancestors), never by comparing spellings, so every Windows name of one
 file (drive, subst, extended-length, admin share, UNC loopback, volume GUID) is judged alike.
@@ -506,6 +508,12 @@ def main(argv: list[str]) -> int:
         if cwd and "\x00" in cwd:
             raise EventError("cwd contains a NUL byte")
         file_path = target_of(event, "file_path", "notebook_path") if mode != "stop" else None
+        if mode != "stop" and not file_path:
+            keys = sorted(str(key)[:40] for key in event)[:20]
+            raise EventError(f"it names no file (no tool_input.file_path or tool_input.notebook_path; top-level "
+                             f"keys {keys}). This hook reads Claude Code's event format and is wired only to "
+                             "file-editing tools, so an event without a file comes from another tool or a "
+                             "changed format; it is blocked rather than let through")
     except EventError as error:
         print(f"Guardrails: malformed hook event ({error}); protection did not run.", file=sys.stderr)
         return 2

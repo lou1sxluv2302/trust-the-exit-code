@@ -436,6 +436,35 @@ class ProjectContextTest(unittest.TestCase):
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertIn("event", result.stderr)
 
+    def test_an_event_that_names_no_file_is_blocked_not_let_through(self) -> None:
+        # Other tools may run this hook with their own format; a protected file must not slip through.
+        self.write_config({"protected": ["data/**"]})
+        cwd = str(self.project)
+        target = str(self.project / "data" / "x.txt")
+        patch = "*** Begin Patch\n*** Add File: data/x.txt\n+hi\n*** End Patch"
+        events = {
+            "no tool_input": ("pre", {"cwd": cwd, "tool_name": "Write"}),
+            "empty tool_input": ("pre", {"cwd": cwd, "tool_name": "Write", "tool_input": {}}),
+            "empty file_path": ("pre", {"cwd": cwd, "tool_name": "Write", "tool_input": {"file_path": ""}}),
+            "camelCase toolInput (Grok Build)": ("pre", {"cwd": cwd, "toolName": "Write",
+                                                         "toolInput": {"file_path": target}}),
+            "apply_patch command (Codex)": ("pre", {"cwd": cwd, "tool_name": "apply_patch",
+                                                    "tool_input": {"command": patch}}),
+            "toolCall args (Antigravity)": ("pre", {"cwd": cwd, "toolCall": {"args": {"Path": target}}}),
+            "no file in post": ("post", {"cwd": cwd, "tool_name": "Edit", "tool_input": {}}),
+        }
+        for name, (mode, event) in events.items():
+            with self.subTest(case=name):
+                result = self.run_event(mode, event)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertIn("names no file", result.stderr)
+
+    def test_an_event_that_names_no_file_is_blocked_without_any_config(self) -> None:
+        result = self.run_event("pre", {"cwd": str(self.project), "toolInput": {"file_path": "a.txt"}})
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("names no file", result.stderr)
+
     def test_pre_checks_the_edited_files_own_repo_from_a_worktree(self) -> None:
         tree = Path(self._tmp.name) / "tree"
         git(self.project, "worktree", "add", "-q", "--detach", str(tree))
