@@ -7,7 +7,7 @@ every case to check_kit and compares. Per case, one of four things holds:
   agree        PyYAML loads a mapping and the reader returns the same values for the keys it supports
   rejected     PyYAML raises and the reader fails closed (see `closed`): it never accepts silently
   DIVERGENCES  PyYAML loads it, the reader reads it differently, and it still fails closed
-  OPEN_GAPS    a disagreement that does NOT fail closed: a baseline to shrink, never a decision
+  OPEN_GAPS    a disagreement that does NOT fail closed: a baseline to shrink, never a decision (empty)
 
 Refresh after editing the case list: python scripts/gen_frontmatter_fixture.py (needs PyYAML).
 Check another version of the reader: KIT_CHECK_PATH=<path to a check_kit.py> python -m unittest tests.test_frontmatter_yaml
@@ -46,14 +46,15 @@ CASES: dict[str, dict] = FIXTURE_DATA["cases"]
 # --- what each disagreement means ------------------------------------------------------------
 # name -> (reason, observable that fails closed). Observables: "parse" (parse_frontmatter returns
 # None), "tab" (tab_indented), "skills" (is_block_list(text, "skills") is False), "error:<text>"
-# (check() reports an ERROR containing <text> for the case written as an agent).
+# (check() reports an ERROR containing <text> for the case written as an agent; "is not supported" is
+# the message for a frontmatter line the reader does not understand).
 DIVERGENCES: dict[str, tuple[str, str]] = {
-    "ok_closer_trailing_space": (
-        "the reader wants a closing line of exactly `---`; YAML tolerates trailing blanks",
+    "ok_opener_trailing_space": (
+        "the opener must be exactly `---`; YAML tolerates trailing blanks",
         "parse",
     ),
-    "beyond_explicit_document_end": (
-        "a `...` document end is not a closing `---`; the reader finds no frontmatter",
+    "ok_closer_trailing_space": (
+        "the reader wants a closing line of exactly `---`; YAML tolerates trailing blanks",
         "parse",
     ),
     "bad_skills_mixed_item_indent_deeper": (
@@ -69,12 +70,12 @@ DIVERGENCES: dict[str, tuple[str, str]] = {
         "skills",
     ),
     "bad_skills_nested_list": (
-        "an item that is itself a list; the reader keeps '- kit:alpha' as a name that no skill has",
-        "error:neither in the kit",
+        "an item that is itself a list is outside the subset",
+        "error:is not supported",
     ),
     "bad_skills_item_is_mapping": (
-        "an item that is a mapping; the reader keeps 'a: b' as a name that no skill has",
-        "error:neither in the kit",
+        "an item that is a mapping is outside the subset",
+        "error:is not supported",
     ),
     "beyond_skills_flow_list": (
         "flow list `[a, b]` rejected by owner decision Q7: block list only",
@@ -101,16 +102,12 @@ DIVERGENCES: dict[str, tuple[str, str]] = {
         "skills",
     ),
     "beyond_skills_item_anchor": (
-        "an anchor on an item stays in the name, so it matches no skill",
-        "error:neither in the kit",
+        "an anchor on an item is outside the subset",
+        "error:is not supported",
     ),
     "beyond_skills_item_tag": (
-        "a tag on an item stays in the name, so it matches no skill",
-        "error:neither in the kit",
-    ),
-    "beyond_skills_item_comment": (
-        "a comment after an item stays in the name, so it matches no skill",
-        "error:neither in the kit",
+        "a tag on an item is outside the subset",
+        "error:is not supported",
     ),
     "beyond_skills_item_multiline_plain": (
         "a multi-line plain scalar item; the reader allows one line per item",
@@ -124,57 +121,36 @@ DIVERGENCES: dict[str, tuple[str, str]] = {
         "`- ~` is YAML null; the reader keeps '~' as a name that no skill has",
         "error:neither in the kit",
     ),
+    "beyond_tools_flow_list": (
+        "a flow list in tools is not supported; write a block list",
+        "error:is not supported",
+    ),
+    "beyond_scalar_anchor_alias": (
+        "anchors and aliases are outside the subset",
+        "error:is not supported",
+    ),
+    "beyond_scalar_tag": (
+        "tags are outside the subset",
+        "error:is not supported",
+    ),
+    "beyond_quoted_key": (
+        "a quoted key is outside the subset; a field under one would vanish",
+        "error:is not supported",
+    ),
+    "beyond_flow_mapping_value": (
+        "a flow mapping is outside the subset",
+        "error:is not supported",
+    ),
+    "beyond_explicit_document_end": (
+        "a `...` document end is not a closing `---`; the reader finds no frontmatter",
+        "parse",
+    ),
 }
 
-# name -> reason. Real disagreements where the reader accepts the file silently. Each is a bug or a
-# decision for the owner; the test pins that it is still open, so fixing one fails the test until the
-# entry is deleted (a ratchet: the list only shrinks).
-OPEN_GAPS: dict[str, str] = {
-    "beyond_description_trailing_comment":
-        "trailing comment: the reader keeps '# trailing' in the value (rules read description)",
-    "beyond_tools_item_comment":
-        "trailing comment on a tools item stays in the tool name",
-    "beyond_tools_scalar_comment_disabled_tool":
-        "trailing comment on `tools:` hides TodoWrite from DISABLED_TOOLS (name 'TodoWrite # note')",
-    "beyond_tools_item_comment_disabled_tool":
-        "trailing comment on a tools item hides TodoWrite from DISABLED_TOOLS",
-    "beyond_isolation_trailing_comment":
-        "trailing comment makes 'worktree # note' != 'worktree': the memory + worktree rule is skipped",
-    "beyond_user_only_trailing_comment":
-        "trailing comment makes 'true # note' != 'true': a user-only skill is not seen as user-only",
-    "beyond_description_multiline_plain":
-        "continuation line of a plain scalar is dropped: description is cut short",
-    "beyond_description_folded_block":
-        "block scalar `>`: the reader's description is the single character '>'",
-    "beyond_description_literal_block":
-        "block scalar `|`: the reader's description is the single character '|'",
-    "beyond_description_block_scalar_read_only":
-        "a read-only claim inside a `>` block is invisible to READ_ONLY_RE",
-    "beyond_description_quoted_multiline":
-        "a quoted scalar over two lines: the reader sees only the first line with its open quote",
-    "beyond_tools_flow_list":
-        "flow list for tools stays a string '[Read, Grep]': names become '[Read' and 'Grep]'",
-    "beyond_quoted_key":
-        "a quoted key such as tools in double quotes is not a key to the reader: the whole field is ignored",
-    "bad_key_hash_without_space":
-        "`description:#x` is invalid YAML; the reader takes '#x' as the value",
-    "bad_key_hash_without_space_tools":
-        "`tools:#x` is invalid YAML; the reader takes '#x' as the value",
-    "bad_duplicate_colon_value":
-        "`tools: Read: Grep` is invalid YAML; the reader takes the whole text as the value",
-    "bad_unclosed_quote":
-        "an unclosed quote is invalid YAML; the reader keeps the quote as text",
-    "bad_bare_text_line":
-        "a line that is neither `key:` nor `- item` is dropped silently",
-    "bad_item_before_any_key":
-        "a `- item` line before any key is dropped silently",
-    "bad_opener_four_dashes":
-        "`----` as opener is no document marker; the reader accepts any line starting with `---`",
-    "bad_opener_dashes_word":
-        "`---x` as opener; same",
-    "bad_opener_with_content":
-        "`--- tools: Read` as opener; same",
-}
+# name -> reason. Real disagreements where the reader accepts the file silently. Empty: every one found
+# so far is closed. An entry is a bug or a decision for the owner, never a deliberate choice; the test
+# pins that it is still open, so fixing it fails the test until the entry is deleted.
+OPEN_GAPS: dict[str, str] = {}
 
 
 def _scalar(value: object) -> str | None:
@@ -193,6 +169,14 @@ CONSUMED = {
     "name", "description", "tools", "disallowedTools", "skills", "memory", "isolation",
     "disable-model-invocation", "hooks", "mcpServers", "permissionMode", "initialPrompt",
 }
+
+
+def _squash(value: object) -> object:
+    """Whitespace-normalised text. Folding a multi-line scalar (`>`, `|`, a continued plain or quoted
+    value) differs from PyYAML only in where line breaks land; every rule reads these values with a
+    regex search, a membership test, an equality on a one-word value or a split on commas, none of which
+    sees the difference. Single-line values are compared the same way: trailing blanks do not matter."""
+    return " ".join(value.split()) if isinstance(value, str) else value
 
 
 def disagreements(text: str, ref: dict) -> list[str]:
@@ -217,7 +201,7 @@ def disagreements(text: str, ref: dict) -> list[str]:
             items = [_scalar(v) for v in want]
             if got != items:
                 out.append(f"{key}: list {want!r} read as {got!r}")
-        elif got != _scalar(want):
+        elif _squash(got) != _squash(_scalar(want)):
             out.append(f"{key}: {want!r} read as {got!r}")
     if "skills" in value:
         skills, got = value["skills"], fm.get("skills")
@@ -235,6 +219,7 @@ def observables(text: str) -> dict[str, bool]:
     errors = _check_errors(text)
     return {
         "parse": ck.parse_frontmatter(text) is None,
+        "problems": bool(problems(text)),
         "tab": getattr(ck, "tab_indented", lambda _t: False)(text),
         "skills": not getattr(ck, "is_block_list", lambda _t, _k: True)(text, "skills"),
         "error": bool(errors),
@@ -242,9 +227,13 @@ def observables(text: str) -> dict[str, bool]:
     }
 
 
+def problems(text: str) -> list[str]:
+    return getattr(ck, "frontmatter_problems", lambda _t: [])(text)
+
+
 def closed(text: str) -> bool:
     obs = observables(text)
-    return obs["parse"] or obs["tab"] or obs["skills"] or obs["error"]
+    return obs["parse"] or obs["problems"] or obs["tab"] or obs["skills"] or obs["error"]
 
 
 def _check_errors(text: str) -> list[str]:
@@ -280,8 +269,9 @@ def classify(name: str) -> tuple[str, list[str]]:
     if ref["status"] == "error":
         return ("rejected" if closed(text) else "open"), ([] if closed(text) else ["accepted silently"])
     diffs = disagreements(text, ref)
-    if not diffs:
+    if not diffs and not problems(text):
         return "agree", []
+    diffs = diffs or problems(text)
     return ("diverges" if closed(text) else "open"), diffs
 
 

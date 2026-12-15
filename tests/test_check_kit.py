@@ -333,12 +333,144 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha").replace("---\n\n", "metadata:\n\tauthor: x\n---\n\n", 1))
         self.assertFailsWith("alpha/SKILL.md: frontmatter is indented with a tab")
 
-    def test_tab_check_reads_the_same_frontmatter_as_the_parser(self) -> None:
-        for opener in ("--- ", "----"):
+    def test_opener_other_than_exactly_three_dashes_fails(self) -> None:
+        for opener in ("--- ", "----", "---x", "--- tools: Read"):
             with self.subTest(opener=opener):
-                agent = GOOD_AGENT.format(name="probe").replace("---\n", opener + "\n", 1)
-                self.repo.write("plugins/kit/agents/probe.md", agent.replace("tools: Read, Grep", "tools:\n\t- TodoWrite"))
-                self.assertFailsWith("probe.md: frontmatter is indented with a tab")
+                self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("---\n", opener + "\n", 1))
+                self.assertFailsWith(f"frontmatter line 1: {opener!r} is not supported (the opener must be exactly ---)")
+                self.assertFailsWith("probe.md: missing YAML frontmatter")
+
+    # --- frontmatter the reader does not understand is an ERROR, never a silent drop ----------
+    def _agent_with(self, old: str, new: str) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace(old, new, 1))
+
+    def assertUnsupported(self, old: str, new: str, reason: str) -> None:
+        self._agent_with(old, new)
+        self.assertFailsWith(f"is not supported ({reason})")
+
+    def test_flow_collection_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools: [Read, Grep]", "a flow collection; write a block list")
+
+    def test_anchor_tag_or_alias_fails(self) -> None:
+        for value in ("&i worktree", "!!str worktree", "*i"):
+            with self.subTest(value=value):
+                self.assertUnsupported("tools: Read, Grep", f"isolation: {value}", "anchors, tags and aliases")
+
+    def test_colon_space_inside_a_plain_value_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools: Read: Grep", "a colon followed by a space, or a dash, inside a plain value; quote the value")
+
+    def test_text_after_the_closing_quote_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", 'tools: "Read" Grep', "text after the closing quote")
+
+    def test_unclosed_quote_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", 'tools: "Read', "an unclosed quote")
+
+    def test_text_after_a_quoted_value_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", 'tools: "Read"\n  more', "text after a quoted value")
+
+    def test_unsupported_double_quote_escape_fails(self) -> None:
+        self.assertUnsupported("description: An agent.", 'description: "a\\qb"', "this escape in a double-quoted value; use single quotes")
+
+    def test_bare_text_line_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools: Read, Grep\nnot a mapping line", "a key is bare letters, digits, - or _ followed by a colon")
+
+    def test_quoted_key_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", '"tools": Read, Grep', "a key is bare letters, digits, - or _ followed by a colon")
+
+    def test_item_before_any_key_fails(self) -> None:
+        self.assertUnsupported("description: An agent.", "- stray\ndescription: An agent.", "an item with no key before it")
+
+    def test_no_space_after_the_colon_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools:#x", "write a space after the colon")
+
+    def test_list_item_continued_on_the_next_line_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools:\n  - Read\n    more", "a list item that continues on the next line; keep one line per item")
+
+    def test_empty_list_item_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools:\n  -\n  - Read", "an empty list item")
+
+    def test_list_items_at_different_indents_fail(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools:\n  - Read\n- Grep", "list items at different indents")
+
+    def test_list_item_that_is_a_mapping_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools:\n  - a: b", "a mapping inside a list item; quote the item if the colon is text")
+
+    def test_list_item_that_is_a_flow_list_or_nested_list_fails(self) -> None:
+        for item in ("[a]", "- a", "&x a"):
+            with self.subTest(item=item):
+                self.assertUnsupported("tools: Read, Grep", f"tools:\n  - {item}", "flow collections, anchors, tags, aliases and nested lists")
+
+    def test_list_item_with_an_unclosed_quote_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", 'tools:\n  - "Read', "an item is one scalar on one line; quotes must close and only a comment may follow")
+
+    def test_text_after_a_comment_ends_the_value_fails(self) -> None:
+        self.assertUnsupported("description: An agent.", "description: An agent.\n  # note\n  more", "text after a comment ends the value")
+
+    def test_text_after_an_inline_comment_ends_the_value_fails(self) -> None:
+        self.assertUnsupported("description: An agent.", "description: An agent. # note\n  more", "text after a comment ends the value")
+
+    def test_literal_and_folded_block_scalars_keep_their_line_breaks(self) -> None:
+        body = "name: a\ndescription: {h}\n  one\n  two\n\n  three\n"
+        read = lambda h: check_kit.parse_frontmatter("---\n" + body.format(h=h) + "---\n")["description"]
+        self.assertEqual(read("|"), "one\ntwo\n\nthree\n")
+        self.assertEqual(read(">"), "one two\nthree\n")
+        self.assertEqual(read("|-"), "one\ntwo\n\nthree")
+        self.assertEqual(read(">+"), "one two\nthree\n")
+
+    def test_text_after_a_continuation_line_comment_ends_the_value_fails(self) -> None:
+        self.assertUnsupported("description: An agent.", "description: An agent.\n  more # note\n  last", "text after a comment ends the value")
+
+    def test_plain_scalar_folds_line_breaks_to_a_space_and_blank_lines_to_a_newline(self) -> None:
+        fm = check_kit.parse_frontmatter("---\nname: a\ndescription: one\n  two\n\n  three\n---\n")
+        self.assertEqual(fm["description"], "one two\nthree")
+
+    def test_mapping_under_a_plain_value_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools: Read\n  a: b", "a mapping under a value")
+
+    def test_block_scalar_line_indented_less_than_the_first_fails(self) -> None:
+        self.assertUnsupported("description: An agent.", "description: >\n    a\n  b", "a block scalar line is indented less than its first line")
+
+    def test_skill_frontmatter_problems_are_reported_too(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha").replace("---\n\n", "tools: [a]\n---\n\n", 1))
+        self.assertFailsWith("alpha/SKILL.md: frontmatter line 4: 'tools: [a]' is not supported")
+
+    def test_the_message_names_the_file_line_and_the_supported_forms(self) -> None:
+        self._agent_with("tools: Read, Grep", "tools: [Read]")
+        self.assertFailsWith("frontmatter line 4: 'tools: [Read]' is not supported")
+        self.assertFailsWith("the reader takes bare keys, plain, quoted and block (| >) scalars, # comments and block lists")
+
+    # --- forms YAML allows that must now be read, not mangled ---------------------------------
+    def test_trailing_comment_does_not_hide_a_disabled_tool(self) -> None:
+        for form in ("tools: Read, TodoWrite # note", "tools:\n  - Read\n  - TodoWrite # note"):
+            with self.subTest(form=form):
+                self._agent_with("tools: Read, Grep", form)
+                self.assertFailsWith("tools: 'TodoWrite' is disabled by default")
+
+    def test_trailing_comment_does_not_hide_isolation_or_user_only(self) -> None:
+        self._agent_with("tools: Read, Grep", "memory: project\nisolation: worktree # note")
+        self.assertFailsWith("memory with isolation: worktree")
+        self.repo.write("plugins/kit/skills/beta/SKILL.md", GOOD_SKILL.format(name="beta").replace("---\n\n", "disable-model-invocation: true # note\n---\n\n", 1))
+        self._agent_with("  - kit:alpha", "  - kit:alpha # note\n  - kit:beta")
+        self.assertFailsWith("preloads 'kit:beta'")
+
+    def test_block_scalar_description_still_says_read_only(self) -> None:
+        for header in (">", "|", ">-", "|+", ">2"):
+            with self.subTest(header=header):
+                self._agent_with("description: An agent.", f"description: {header}\n  A read-only\n  reviewer.")
+                self.assertFailsWith("description says read-only but disallowedTools does not deny")
+
+    def test_multi_line_plain_and_quoted_description_still_says_read_only(self) -> None:
+        for value in ("A plain\n  read-only reviewer.", '"A quoted\n  read-only reviewer."', "'A quoted\n  read-only reviewer.'"):
+            with self.subTest(value=value):
+                self._agent_with("description: An agent.", f"description: {value}")
+                self.assertFailsWith("description says read-only but disallowedTools does not deny")
+
+    def test_reads_what_yaml_reads_for_comments_quotes_and_folding(self) -> None:
+        text = ("---\nname: a # c\ndescription: >-\n  one\n  two\n\n  three\ntools: 'it''s' # c\n"
+                'x: "a # b"\nskills: # c\n- s1 # c\n- "s2"\n---\n')
+        self.assertEqual(check_kit.frontmatter_problems(text), [])
+        self.assertEqual(check_kit.parse_frontmatter(text), {
+            "name": "a", "description": "one two\nthree", "tools": "it's", "x": "a # b", "skills": ["s1", "s2"]})
 
     def test_dash_rule_later_in_a_file_is_not_frontmatter(self) -> None:
         self.repo.write("plugins/kit/agents/probe.md", "# Title\nname: probe\ndescription: An agent.\n---\nBody.\n")
