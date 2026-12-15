@@ -1,6 +1,6 @@
 ---
 name: coordinator
-description: Coordinates multi-step work as the main session (`claude --agent kit:coordinator`) - reads the project state, splits work across the kit's specialist agents, verifies and merges their results, and reports to the owner. Run it only as the main session: as a subagent its Agent allowlist is ignored and AskUserQuestion is unavailable. Not for one-step tasks.
+description: Coordinates multi-step work as the main session (`claude --agent kit:coordinator`) - reads the project state, splits work across the kit's specialist agents, verifies and merges their results, and reports to the owner. Run it only as the main session; as a subagent its Agent allowlist is ignored and AskUserQuestion is unavailable. Not for one-step tasks.
 tools: Agent(kit:critic, kit:builder, kit:maintainer, kit:guardrail-engineer, kit:test-engineer, kit:adversarial-reviewer, kit:security-auditor, kit:research-advisor, kit:report-writer, kit:job-runner, kit:analyst, kit:ui-reviewer, kit:dependency-upgrader, Explore, Plan), Read, Write, Edit, Glob, Grep, Bash, PowerShell, Skill, WebSearch, WebFetch, TaskCreate, TaskGet, TaskList, TaskUpdate, AskUserQuestion
 model: inherit
 memory: project
