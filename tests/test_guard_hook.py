@@ -589,6 +589,14 @@ class ProjectContextTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("protected pattern", result.stderr)
 
+    def test_a_stray_git_dir_with_head_does_not_hide_the_files_repo(self) -> None:
+        other = self.make_other_repo({"protected": ["data/*.csv"]})
+        (other / "data/.git").mkdir(parents=True)
+        (other / "data/.git/HEAD").write_text("ref: refs/heads/main", encoding="utf-8")
+        result = self.run_hook("pre", "data/x.csv", cwd=self.project, root=other)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("protected pattern", result.stderr)
+
     def test_repo_walk_accepts_only_real_git_entries(self) -> None:
         guard = load_guard()
         cases = {}
@@ -612,6 +620,17 @@ class ProjectContextTest(unittest.TestCase):
         outside.mkdir()
         make_link(self.project / "data", outside)
         result = self.run_hook("pre", "data/raw/f.csv")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("protected pattern", result.stderr)
+        self.assertEqual(self.run_hook("pre", "src/a.py").returncode, 0)
+
+    def test_a_link_into_an_outside_protected_path_still_matches_by_its_full_path(self) -> None:
+        outside = Path(self._tmp.name) / "home" / "secrets"
+        outside.mkdir(parents=True)
+        (self.project / "src").mkdir(exist_ok=True)
+        make_link(self.project / "src" / "s", outside)
+        self.write_config({"protected": ["**/secrets/**"]})
+        result = self.run_hook("pre", "src/s/key.txt")
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("protected pattern", result.stderr)
         self.assertEqual(self.run_hook("pre", "src/a.py").returncode, 0)
@@ -744,11 +763,12 @@ class NeverCrashesTest(unittest.TestCase):
                 b"", b"\xff\xfe", json.dumps({"_note": 1, "extra": 2}).encode(),
             ]
             cwds = [str(project), str(project / "src"), str(project / "gone"), str(project / "f.txt"),
-                    "::|?*", "", 5, None, str(plain), "\\\\?\\" + str(project)]
+                    "::|?*", "", 5, None, str(plain), "\\\\?\\" + str(project),
+                    "CON", "\\\\.\\PhysicalDrive0", "\\\\.\\pipe\\x"]
             targets = [
                 "src/a.py", "data/x.csv", str(project / "data/x.csv"), str(project / ".claude/guardrails.json"),
                 "//?/" + str(project), "\\\\?\\" + str(project / "src/a.py"), "x" * 5000, "dữ liệu/ñ.py",
-                "Q:\\nope\\a.py", "/nope/\u2603.py", "..", ".", "a/../../b", str(plain / ".env"), 7, ["a"], None, "",
+                "Q:\\nope\\a.py", "CON", "NUL", "src/aux.txt", "\\\\.\\PhysicalDrive0", "\\\\.\\pipe\\x", "/nope/\u2603.py", "..", ".", "a/../../b", str(plain / ".env"), 7, ["a"], None, "",
             ]
             for number in range(iterations):
                 mode = rng.choice(["pre", "post", "stop"])

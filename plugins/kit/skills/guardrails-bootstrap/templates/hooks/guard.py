@@ -229,9 +229,14 @@ def placements(file_path: str, folder: Path) -> list[list[str]]:
 
 
 def relatives(file_path: str, project: Path) -> list[str]:
-    """The target's name(s) relative to the project, one per way it sits under it; outside it, its full paths."""
-    inside = ["/".join(parts) for parts in placements(file_path, project)]
-    return inside or [resolved(Path(file_path)).as_posix(), as_written(file_path).as_posix()]
+    """The target's names to match patterns against: for each view (resolved, as written), its path relative to
+    the project when that view sits under it, else its full path. A link from inside the project to a folder
+    outside it is judged by both names."""
+    names: list[str] = []
+    for view in (resolved(Path(file_path)), as_written(file_path)):
+        inside = ["/".join(parts) for parts in placements(str(view), project)]
+        names.extend(inside or [view.as_posix()])
+    return list(dict.fromkeys(names))
 
 
 def matches(rel: str, pattern: str) -> bool:
@@ -428,9 +433,9 @@ def main(argv: list[str]) -> int:
     except EventError as error:
         print(f"Guardrails: malformed hook event ({error}); protection did not run.", file=sys.stderr)
         return 2
-    root = find_root(Path(cwd or "."))
-    ctx = Context(root, find_config(root))
     try:
+        root = find_root(Path(cwd or "."))
+        ctx = Context(root, find_config(root))
         try:
             ctx.load()
         except ConfigError as error:
@@ -445,6 +450,9 @@ def main(argv: list[str]) -> int:
         return stop(ctx)
     except EventError as error:
         print(f"Guardrails: malformed hook event ({error}); protection did not run.", file=sys.stderr)
+        return 2
+    except OSError as error:  # a device name, a pipe or a path the OS refuses to inspect: cannot judge, so block
+        print(f"Guardrails: cannot inspect a path in the hook event ({error}); protection did not run.", file=sys.stderr)
         return 2
 
 
