@@ -18,12 +18,14 @@ is $CLAUDE_PROJECT_DIR, then the cwd. If the root is a linked worktree with no c
 config of the main working tree (the first entry of `git worktree list`, when it is a real checkout
 with a .git inside; never a bare repo, never a folder beside or inside a git dir) is used; when both
 exist the worktree's wins. No config anywhere means the hook does nothing. post and stop use only the
-session's root. `pre` also checks the project of the edited file itself, so a file in another checkout or
-repo is judged by that project's config too, and either one may block. That project is the git
-toplevel of the target's nearest existing folder (`git rev-parse --show-toplevel`); where git cannot run
-(a UNC loopback share) or finds nothing, the nearest folder above holding a real .git (a directory with a
-HEAD file, or a file starting `gitdir:`) is used, so a stray empty .git folder hides nothing. Both the
-target as resolved and as written (a link out of the repo does not hide it) are checked.
+session's root. `pre` also checks every project that encloses the edited file, so a file in another
+checkout or repo, or in a submodule or nested repo of the session's project, is judged by the config of each
+one, and any one may block: a nested .git can add rules, never remove one. The enclosing projects are the git
+toplevel of the target's nearest existing folder (`git rev-parse --show-toplevel`) plus every folder above it
+holding a real .git (a directory with a HEAD file, or a file starting `gitdir:`; a stray empty .git folder
+does not count), up to the filesystem root. Both the target as resolved and as written (a link out of the
+repo does not hide it) are walked. A project with no config adds nothing (a home folder that is a repo is
+harmless).
 A config that cannot be read or fails validation (invalid JSON, wrong types, unknown key) is reported
 with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
 allows an edit of that config file itself, so it can be fixed. A hook event with fields of the wrong
@@ -268,23 +270,26 @@ def blocked_by(file_path: str, ctx: Context) -> str | None:
     return None
 
 
-def walk_to_repo(start: Path) -> Path | None:
-    """The nearest folder at or above `start` holding a real .git: a directory with a HEAD file, or a file
-    starting `gitdir:` (a linked worktree or submodule). An empty or stray .git is skipped, as git skips it."""
-    current = start
+def is_repo(folder: Path) -> bool:
+    """True when `folder` holds a real .git: a directory with a HEAD file, or a file starting `gitdir:` (a linked
+    worktree or submodule). An empty or stray .git is skipped, as git skips it."""
+    entry = folder / ".git"
+    try:
+        if entry.is_dir():
+            return (entry / "HEAD").is_file()
+        return entry.is_file() and entry.read_bytes()[:7] == b"gitdir:"
+    except OSError:
+        return False
+
+
+def repos_above(start: Path) -> list[Path]:
+    """Every folder at or above `start` that is a repo, nearest first."""
+    found, current = [], start
     while True:
-        entry = current / ".git"
-        try:
-            if entry.is_dir():
-                real = (entry / "HEAD").is_file()
-            else:
-                real = entry.is_file() and entry.read_bytes()[:7] == b"gitdir:"
-        except OSError:
-            real = False
-        if real:
-            return current
+        if is_repo(current):
+            found.append(current)
         if current.parent == current:
-            return None
+            return found
         current = current.parent
 
 
@@ -295,12 +300,14 @@ def nearest_folder(path: Path) -> Path:
     return current
 
 
-def file_roots(file_path: str) -> list[Path]:
-    """The project(s) the target belongs to, as resolved and as written (see the module docstring)."""
-    start = nearest_folder(resolved(Path(file_path)))
-    top = git(start, "rev-parse", "--show-toplevel")
-    roots = [Path(top) if top else walk_to_repo(start), walk_to_repo(nearest_folder(as_written(file_path)))]
-    return [root for root in roots if root is not None]
+def enclosing_repos(file_path: str) -> list[Path]:
+    """Every repo that encloses the target, as resolved and as written (see the module docstring)."""
+    resolved_start = nearest_folder(resolved(Path(file_path)))
+    top = git(resolved_start, "rev-parse", "--show-toplevel")
+    found = [Path(top)] if top else []
+    for start in (resolved_start, nearest_folder(as_written(file_path))):
+        found.extend(repos_above(start))
+    return found
 
 
 def is_config_file(file_path: str, ctx: Context) -> bool:
@@ -321,7 +328,7 @@ def pre(event: dict, session: Context) -> int:
     if not file_path:
         return 0
     contexts = [session]
-    for root in file_roots(file_path):
+    for root in enclosing_repos(file_path):
         if not any(same_dir(root, known.root) for known in contexts):
             contexts.append(Context(root, find_config(root), absolute=True))
     for ctx in contexts:
