@@ -101,120 +101,158 @@ def _rel(root: Path, path: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def load_upstream(root: Path) -> dict:
-    path = root / "upstream.json"
-    if not path.exists():
-        return {"sources": {}}
-    return json.loads(path.read_text(encoding="utf-8"))
+@dataclass(frozen=True)
+class AgentDef:
+    name: str  # file stem
+    path: Path
+    frontmatter: dict[str, object] | None  # None: no YAML frontmatter
+    tools: tuple[str, ...]  # base names, Agent(...) arguments dropped
+    denied: tuple[str, ...]  # base names from disallowedTools
+    allowlist: tuple[str, ...]  # raw Agent(...) arguments, e.g. "kit:builder"
+    skill_entries: tuple[str, ...]  # raw `skills:` items, e.g. "kit:alpha"
+    skills_is_block_list: bool  # False for any other form: undocumented, may be silently ignored
+
+    @property
+    def skills(self) -> tuple[str, ...]:
+        """Preloaded skills as bare names."""
+        return tuple(_bare(entry) for entry in self.skill_entries)
 
 
-def forked_skill_names(upstream: dict) -> set[str]:
-    names: set[str] = set()
-    for source in upstream.get("sources", {}).values():
-        names.update(source.get("skills", {}).keys())
-    return names
+@dataclass(frozen=True)
+class SkillDef:
+    name: str  # folder name
+    folder: Path
+    frontmatter: dict[str, object] | None  # None: no SKILL.md or no YAML frontmatter
+    has_skill_md: bool
+    user_only: bool  # disable-model-invocation: true
 
 
-def check(root: Path) -> list[Finding]:
+@dataclass(frozen=True)
+class Kit:
+    """The kit as parsed once: every rule reads this, none re-reads frontmatter its own way."""
+    root: Path
+    plugin: Path
+    agents: tuple[AgentDef, ...]
+    skills: tuple[SkillDef, ...]
+    external: frozenset[str]  # external-skills.txt
+    forked: frozenset[str]  # skill names in upstream.json
+    upstream: dict
+
+    @property
+    def skill_names(self) -> set[str]:
+        return {s.name for s in self.skills}
+
+    @property
+    def agent_names(self) -> set[str]:
+        return {a.name for a in self.agents}
+
+    @property
+    def user_only(self) -> set[str]:
+        return {s.name for s in self.skills if s.user_only}
+
+    def agent(self, name: str) -> AgentDef | None:
+        return next((a for a in self.agents if a.name == name), None)
+
+
+def _bare(entry: str) -> str:
+    return entry.split(":", 1)[1] if entry.startswith(PLUGIN_NAME + ":") else entry
+
+
+def load_kit(root: Path) -> Kit:
+    """Read agents, skills, external-skills.txt and upstream.json once."""
     root = root.resolve()
-    findings: list[Finding] = []
     plugin = root / PLUGIN_DIR
-    skills_dir = plugin / "skills"
-    agents_dir = plugin / "agents"
-
-    skill_names = {p.name for p in skills_dir.iterdir() if p.is_dir()} if skills_dir.exists() else set()
-    agent_names = {p.stem for p in agents_dir.glob("*.md")} if agents_dir.exists() else set()
-    external = set()
+    agents_dir, skills_dir = plugin / "agents", plugin / "skills"
+    agents = []
+    for path in sorted(agents_dir.glob("*.md")) if agents_dir.exists() else []:
+        fm = parse_frontmatter(path.read_text(encoding="utf-8"))
+        fields = fm or {}
+        skills = fields.get("skills") or []
+        agents.append(AgentDef(
+            name=path.stem, path=path, frontmatter=fm,
+            tools=tuple(_tool_names(fields.get("tools"))),
+            denied=tuple(_tool_names(fields.get("disallowedTools"))),
+            allowlist=tuple(_agent_allowlist(fields.get("tools"))),
+            skill_entries=tuple(skills) if isinstance(skills, list) else (),
+            skills_is_block_list=isinstance(skills, list),
+        ))
+    skills = []
+    for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir()) if skills_dir.exists() else []:
+        skill_md = folder / "SKILL.md"
+        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8")) if skill_md.exists() else None
+        user_only = str((fm or {}).get("disable-model-invocation", "")).lower() == "true"
+        skills.append(SkillDef(folder.name, folder, fm, skill_md.exists(), user_only))
+    external: set[str] = set()
     ext_file = plugin / "external-skills.txt"
     if ext_file.exists():
         external = {
             line.strip() for line in ext_file.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.startswith("#")
         }
+    upstream_file = root / "upstream.json"
+    upstream = json.loads(upstream_file.read_text(encoding="utf-8")) if upstream_file.exists() else {"sources": {}}
+    forked: set[str] = set()
+    for source in upstream.get("sources", {}).values():
+        forked.update(source.get("skills", {}).keys())
+    return Kit(root, plugin, tuple(agents), tuple(skills), frozenset(external), frozenset(forked), upstream)
 
-    findings += check_json(root)
-    upstream = load_upstream(root)
-    forked = forked_skill_names(upstream)
-    findings += check_upstream(root, upstream, skill_names)
-    findings += check_skills(root, skills_dir)
-    findings += check_agents(root, agents_dir, skill_names, external)
-    findings += check_references(root, plugin, skill_names, agent_names)
-    findings += check_leaks(root)
-    findings += check_em_dash(root, forked)
-    findings += check_user_only(root, plugin, user_only_skills(skills_dir))
-    findings += check_pinned_actions(root)
-    findings += check_roster(root, agents_dir, agent_names)
-    findings += check_prose_lint(root, plugin)
-    return findings
+
+def check(root: Path) -> list[Finding]:
+    kit = load_kit(root)
+    return [finding for rule in RULES for finding in rule(kit)]
 
 
 ROSTER_DOCS = ("README.md", "README.vi.md")
 ROSTER_DIAGRAMS = ("docs/workflow.svg", "docs/workflow.vi.svg")
 
 
-def check_roster(root: Path, agents_dir: Path, agent_names: set[str]) -> list[Finding]:
+def check_roster(kit: Kit) -> list[Finding]:
     """Every agent is reachable from the coordinator and shown in each README and workflow diagram."""
     out = []
-    coordinator = agents_dir / "coordinator.md"
-    if coordinator.exists():
-        fm = parse_frontmatter(coordinator.read_text(encoding="utf-8")) or {}
-        tools = str(fm.get("tools", ""))
-        for name in sorted(agent_names - {"coordinator"}):
-            if f"kit:{name}" not in tools:
-                out.append(Finding("ERROR", _rel(root, coordinator), f"tools Agent(...) allowlist is missing kit:{name}"))
+    coordinator = kit.agent("coordinator")
+    if coordinator:
+        for name in sorted(kit.agent_names - {"coordinator"}):
+            if f"{PLUGIN_NAME}:{name}" not in coordinator.allowlist:
+                out.append(Finding("ERROR", _rel(kit.root, coordinator.path), f"tools Agent(...) allowlist is missing {PLUGIN_NAME}:{name}"))
     for doc in ROSTER_DOCS:
-        path = root / doc
+        path = kit.root / doc
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8")
-        for name in sorted(agent_names):
+        for name in sorted(kit.agent_names):
             if f"`{name}`" not in text:
                 out.append(Finding("ERROR", doc, f"agent '{name}' is not listed (as `{name}`)"))
     for diagram in ROSTER_DIAGRAMS:
-        path = root / diagram
+        path = kit.root / diagram
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8")
-        for name in sorted(agent_names):
-            if name not in text:
+        for name in sorted(kit.agent_names):
+            if not re.search(r"(?<![A-Za-z0-9-])" + re.escape(name) + r"(?![A-Za-z0-9-])", text):
                 out.append(Finding("ERROR", diagram, f"agent '{name}' is missing from the workflow diagram"))
     return out
 
 
-def user_only_skills(skills_dir: Path) -> set[str]:
-    """Skills with disable-model-invocation: true. Claude Code neither preloads them into
-    agents nor lets the model call them (verified 2026-12-10, Claude Code 2.1.278)."""
-    names = set()
-    if not skills_dir.exists():
-        return names
-    for skill_md in skills_dir.glob("*/SKILL.md"):
-        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8")) or {}
-        if str(fm.get("disable-model-invocation", "")).lower() == "true":
-            names.add(skill_md.parent.name)
-    return names
-
-
-def check_user_only(root: Path, plugin: Path, user_only: set[str]) -> list[Finding]:
+def check_user_only(kit: Kit) -> list[Finding]:
+    """User-only skills (disable-model-invocation: true) are neither preloaded into agents nor
+    callable by the model (verified 2026-12-10, Claude Code 2.1.278)."""
     out = []
-    agents_dir = plugin / "agents"
-    for path in sorted(agents_dir.glob("*.md")) if agents_dir.exists() else []:
-        fm = parse_frontmatter(path.read_text(encoding="utf-8")) or {}
-        skills = fm.get("skills") or []
-        for skill in skills if isinstance(skills, list) else []:
-            bare = skill.split(":", 1)[-1]
-            if bare in user_only:
-                out.append(Finding("ERROR", _rel(root, path), f"preloads '{skill}', which has disable-model-invocation: true and is silently skipped; drop it or tell the user to run /{PLUGIN_NAME}:{bare}"))
-    for path in sorted(plugin.rglob("*.md")) if plugin.exists() else []:
+    user_only = kit.user_only
+    for agent in kit.agents:
+        for entry in agent.skill_entries:
+            if _bare(entry) in user_only:
+                out.append(Finding("ERROR", _rel(kit.root, agent.path), f"preloads '{entry}', which has disable-model-invocation: true and is silently skipped; drop it or tell the user to run /{PLUGIN_NAME}:{_bare(entry)}"))
+    for path in sorted(kit.plugin.rglob("*.md")) if kit.plugin.exists() else []:
         text = path.read_text(encoding="utf-8")
         for clause in re.findall(r"Skill tool(?:[^.;:\n]|:(?=\S))*", text):
-            for name in re.findall(PLUGIN_NAME + r":([a-z0-9-]+)", clause):
+            for name in KIT_REF_RE.findall(clause):
                 if name in user_only:
-                    out.append(Finding("ERROR", _rel(root, path), f"tells the model to call '{PLUGIN_NAME}:{name}' with the Skill tool, but it is user-only (disable-model-invocation)"))
+                    out.append(Finding("ERROR", _rel(kit.root, path), f"tells the model to call '{PLUGIN_NAME}:{name}' with the Skill tool, but it is user-only (disable-model-invocation)"))
     return out
 
 
-def check_json(root: Path) -> list[Finding]:
-    out = []
+def check_json(kit: Kit) -> list[Finding]:
+    root, out = kit.root, []
     for path in root.rglob("*.json"):
         if SKIP_DIRS & set(path.relative_to(root).parts):
             continue
@@ -225,84 +263,73 @@ def check_json(root: Path) -> list[Finding]:
     return out
 
 
-def check_upstream(root: Path, upstream: dict, skill_names: set[str]) -> list[Finding]:
+def check_upstream(kit: Kit) -> list[Finding]:
     out = []
-    for repo, source in upstream.get("sources", {}).items():
+    for repo, source in kit.upstream.get("sources", {}).items():
         if not re.fullmatch(r"[0-9a-f]{7,40}", source.get("sha", "")):
             out.append(Finding("ERROR", "upstream.json", f"{repo}: missing or malformed sha"))
         for name in source.get("skills", {}):
-            if name not in skill_names:
+            if name not in kit.skill_names:
                 out.append(Finding("ERROR", "upstream.json", f"forked skill '{name}' not found in {PLUGIN_DIR.as_posix()}/skills"))
     return out
 
 
-def check_skills(root: Path, skills_dir: Path) -> list[Finding]:
+def check_skills(kit: Kit) -> list[Finding]:
     out = []
-    if not skills_dir.exists():
-        return out
-    for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir()):
-        skill_md = folder / "SKILL.md"
-        rel = _rel(root, skill_md)
-        if not skill_md.exists():
-            out.append(Finding("ERROR", _rel(root, folder), "skill folder has no SKILL.md"))
+    for skill in kit.skills:
+        skill_md = skill.folder / "SKILL.md"
+        rel = _rel(kit.root, skill_md)
+        if not skill.has_skill_md:
+            out.append(Finding("ERROR", _rel(kit.root, skill.folder), "skill folder has no SKILL.md"))
             continue
-        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8"))
+        fm = skill.frontmatter
         if fm is None:
             out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
             continue
-        if fm.get("name") != folder.name:
-            out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal folder name '{folder.name}'"))
+        if fm.get("name") != skill.name:
+            out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal folder name '{skill.name}'"))
         if not fm.get("description"):
             out.append(Finding("ERROR", rel, "description is empty"))
     return out
 
 
-def check_agents(root: Path, agents_dir: Path, skill_names: set[str], external: set[str]) -> list[Finding]:
+def check_agents(kit: Kit) -> list[Finding]:
     out = []
-    if not agents_dir.exists():
-        return out
-    for path in sorted(agents_dir.glob("*.md")):
-        rel = _rel(root, path)
-        fm = parse_frontmatter(path.read_text(encoding="utf-8"))
+    for agent in kit.agents:
+        rel = _rel(kit.root, agent.path)
+        fm = agent.frontmatter
         if fm is None:
             out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
             continue
-        if fm.get("name") != path.stem:
-            out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal file name '{path.stem}'"))
+        if fm.get("name") != agent.name:
+            out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal file name '{agent.name}'"))
         if not fm.get("description"):
             out.append(Finding("ERROR", rel, "description is empty"))
         for field in sorted(PLUGIN_AGENT_IGNORED_FIELDS & fm.keys()):
             out.append(Finding("ERROR", rel, f"field '{field}' is ignored for plugin agents; enforce it another way"))
-        tools = _tool_names(fm.get("tools"))
-        denied = _tool_names(fm.get("disallowedTools"))
-        for field, names in (("tools", tools), ("disallowedTools", denied)):
+        for field, names in (("tools", agent.tools), ("disallowedTools", agent.denied)):
             for base in names:
                 if base in DISABLED_TOOLS:
                     out.append(Finding("ERROR", rel, f"{field}: '{base}' is {DISABLED_TOOLS[base]}"))
                 elif base not in KNOWN_TOOLS and not base.startswith("mcp__"):
                     out.append(Finding("WARN", rel, f"{field}: unknown tool '{base}'"))
         if READ_ONLY_RE.search(str(fm.get("description", ""))):
-            for tool in sorted((WRITE_TOOLS | SHELL_TOOLS) & set(tools)):
+            for tool in sorted((WRITE_TOOLS | SHELL_TOOLS) & set(agent.tools)):
                 out.append(Finding("ERROR", rel, f"description says read-only but tools lists '{tool}'"))
-            if not tools:
+            if not agent.tools:
                 out.append(Finding("ERROR", rel, "description says read-only but has no tools list, so it inherits a shell"))
-            missing = sorted(WRITE_TOOLS - set(denied))
+            missing = sorted(WRITE_TOOLS - set(agent.denied))
             if missing:
                 out.append(Finding("ERROR", rel, f"description says read-only but disallowedTools does not deny {', '.join(missing)} (memory and inherited tools re-add them)"))
         if fm.get("memory") and fm.get("isolation") == "worktree":
             out.append(Finding("ERROR", rel, "memory with isolation: worktree writes memory into the temporary worktree, which is discarded; drop one"))
-        skills = fm.get("skills") or []
-        if isinstance(skills, str):
-            skills = [s.strip() for s in skills.split(",") if s.strip()]
-        if len(skills) > MAX_PRELOADED_SKILLS:
-            out.append(Finding("ERROR", rel, f"{len(skills)} preloaded skills; max is {MAX_PRELOADED_SKILLS}"))
-        for skill in skills:
-            bare = skill.split(":", 1)[1] if skill.startswith(PLUGIN_NAME + ":") else skill
-            if bare in skill_names:
-                continue
-            if skill in external:
-                continue
-            out.append(Finding("ERROR", rel, f"skill '{skill}' is neither in the kit nor in external-skills.txt"))
+        if not agent.skills_is_block_list:
+            out.append(Finding("ERROR", rel, "skills must be a YAML block list (one '- name' per line); any other form is undocumented and may be silently ignored"))
+        if len(agent.skill_entries) > MAX_PRELOADED_SKILLS:
+            out.append(Finding("ERROR", rel, f"{len(agent.skill_entries)} preloaded skills; max is {MAX_PRELOADED_SKILLS}"))
+        for entry in agent.skill_entries:
+            if _bare(entry) not in kit.skill_names and entry not in kit.external:
+                out.append(Finding("ERROR", rel, f"skill '{entry}' is neither in the kit nor in external-skills.txt"))
     return out
 
 
@@ -332,6 +359,20 @@ def _split_tools(tools: str) -> list[str]:
     return parts
 
 
+def _agent_allowlist(value: object) -> list[str]:
+    """Arguments of Agent(...) in a `tools`-style field: 'Agent(kit:a, Explore), Read' -> ['kit:a', 'Explore']."""
+    if isinstance(value, list):
+        value = ", ".join(value)
+    if not isinstance(value, str):
+        return []
+    out: list[str] = []
+    for tool in _split_tools(value):
+        match = re.fullmatch(r"Agent\((.*)\)", tool, re.S)
+        if match:
+            out += [arg.strip() for arg in match.group(1).split(",") if arg.strip()]
+    return out
+
+
 def _link_exists(base: Path, file_part: str) -> bool:
     """Exists on every OS: Windows strips trailing dots and spaces from names, so it alone
     would accept "ref.md." or "..../x" that Linux CI rejects."""
@@ -341,11 +382,11 @@ def _link_exists(base: Path, file_part: str) -> bool:
     return (base / file_part).exists()
 
 
-def check_references(root: Path, plugin: Path, skill_names: set[str], agent_names: set[str]) -> list[Finding]:
-    out = []
+def check_references(kit: Kit) -> list[Finding]:
+    root, plugin, out = kit.root, kit.plugin, []
     if not plugin.exists():
         return out
-    known = skill_names | agent_names
+    known = kit.skill_names | kit.agent_names
     for path in sorted(plugin.rglob("*.md")):
         rel = _rel(root, path)
         text = path.read_text(encoding="utf-8")
@@ -372,10 +413,10 @@ def strip_code(text: str) -> str:
 USES_RE = re.compile(r"^[\s#-]*uses:\s*([^\s@]+)@(\S+)", re.M)
 
 
-def check_pinned_actions(root: Path) -> list[Finding]:
+def check_pinned_actions(kit: Kit) -> list[Finding]:
     """Every third-party action, also in commented template lines, is pinned to a full commit SHA:
     a tag can be moved to malicious code after review."""
-    out = []
+    root, out = kit.root, []
     files = list((root / ".github").rglob("*.y*ml")) + list((root / PLUGIN_DIR).rglob("*.y*ml"))
     for path in sorted(files):
         for action, ref in USES_RE.findall(path.read_text(encoding="utf-8")):
@@ -394,7 +435,8 @@ def load_leaked_terms(root: Path) -> list[str]:
     return sorted({line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")})
 
 
-def check_leaks(root: Path) -> list[Finding]:
+def check_leaks(kit: Kit) -> list[Finding]:
+    root = kit.root
     terms = load_leaked_terms(root)
     if not terms:
         return [Finding("WARN", LEAKED_TERMS_FILE, f"leak check skipped: no terms in {LEAKED_TERMS_FILE} or ${LEAKED_TERMS_ENV}")]
@@ -417,9 +459,9 @@ def check_leaks(root: Path) -> list[Finding]:
     return out
 
 
-def check_em_dash(root: Path, forked: set[str]) -> list[Finding]:
-    out = []
-    forked_dirs = {root / PLUGIN_DIR / "skills" / name for name in forked}
+def check_em_dash(kit: Kit) -> list[Finding]:
+    root, out = kit.root, []
+    forked_dirs = {root / PLUGIN_DIR / "skills" / name for name in kit.forked}
     candidates = [p for p in root.rglob("*.md") if not SKIP_DIRS & set(p.relative_to(root).parts)]
     for path in sorted(candidates):
         if any(d in path.parents for d in forked_dirs):
@@ -444,19 +486,35 @@ PROSE_LINT_FILES = (
 )
 
 
-def check_prose_lint(root: Path, plugin: Path) -> list[Finding]:
+def check_prose_lint(kit: Kit) -> list[Finding]:
     out = []
-    required = (plugin / "skills" / "prose-lint").exists()  # minimal fixtures without the skill skip the list
+    required = any(skill.name == "prose-lint" for skill in kit.skills)  # minimal fixtures without the skill skip the list
     for rel in PROSE_LINT_FILES:
-        path = plugin / rel
+        path = kit.plugin / rel
         if not path.exists():
             if required:
-                out.append(Finding("ERROR", _rel(root, path), "listed in PROSE_LINT_FILES but missing; fix the list"))
+                out.append(Finding("ERROR", _rel(kit.root, path), "listed in PROSE_LINT_FILES but missing; fix the list"))
             continue
         if "kit:prose-lint" not in path.read_text(encoding="utf-8"):
-            out.append(Finding("ERROR", _rel(root, path),
+            out.append(Finding("ERROR", _rel(kit.root, path),
                                "delivers prose for people: must reference kit:prose-lint"))
     return out
+
+
+# One ordered list: adding a rule is one function taking the Kit plus one entry here.
+RULES = [
+    check_json,
+    check_upstream,
+    check_skills,
+    check_agents,
+    check_references,
+    check_leaks,
+    check_em_dash,
+    check_user_only,
+    check_pinned_actions,
+    check_roster,
+    check_prose_lint,
+]
 
 
 def main(argv: list[str]) -> int:

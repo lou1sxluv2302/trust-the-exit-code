@@ -1,6 +1,36 @@
 # trust-the-exit-code
 
-The kit moves verification from agent judgment to deterministic checks. These terms describe the guardrails it installs in a target project.
+The kit moves verification from agent judgment to deterministic checks. These terms describe the kit itself and the guardrails it installs in a target project.
+
+## The kit
+
+**Kit**:
+The one plugin this repo ships: its **Agents** and **Skills**, installed into other projects. Everything else in the repo exists to develop it.
+_Avoid_: plugin (when the kit is meant), toolkit
+
+**Agent**:
+A specialist the kit ships, defined by one file whose frontmatter states its name, tools, denied tools and preloaded **Skills**.
+_Avoid_: subagent (for the definition), bot
+
+**Skill**:
+A packaged set of instructions the kit ships, referred to as `kit:<name>`.
+_Avoid_: command, prompt
+
+**User-only skill**:
+A **Skill** only the owner can start. Agents cannot preload it and the model cannot call it, so the kit never asks them to.
+_Avoid_: manual skill
+
+**Forked skill**:
+A **Skill** copied from another repository at a pinned commit. It is changed only by an appended local addition.
+_Avoid_: vendored skill (for one skill), third-party skill
+
+**External skill**:
+A **Skill** outside the kit that an **Agent** may still preload, because the owner listed it as expected to be installed.
+_Avoid_: dependency
+
+**Roster**:
+The full set of **Agents**. Every place that lists agents for people or routes work to them must name each one.
+_Avoid_: agent list, team
 
 ## Guardrails in a target project
 

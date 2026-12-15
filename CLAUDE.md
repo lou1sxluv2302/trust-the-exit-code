@@ -13,14 +13,14 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 |---|---|
 | Skill `name` equals its folder; agent `name` equals its file | check_kit |
 | Every `kit:<name>` reference and relative link resolves | check_kit |
-| Agent `skills:` only lists kit skills or `plugins/kit/external-skills.txt` | check_kit |
+| Agent `skills:` is a YAML block list (other forms are undocumented, may be silently ignored) and only lists kit skills or `plugins/kit/external-skills.txt` | check_kit |
 | No `hooks` / `mcpServers` / `permissionMode` in agents (ignored for plugin agents) | check_kit |
 | Agents never preload, and skills never tell the model to call, a skill with `disable-model-invocation: true` (it is silently skipped / not callable) | check_kit `check_user_only` |
 | An agent whose description says read-only has an explicit `tools` list with no Write, Edit, Bash or PowerShell, and denies Write and Edit in `disallowedTools` | check_kit `READ_ONLY_RE` |
 | GitHub Actions (repo workflows and kit CI templates, commented lines too) are pinned to a commit SHA, version in a comment | check_kit `check_pinned_actions` |
 | No tool Claude Code disables by default (e.g. `TodoWrite`) in `tools` | check_kit `DISABLED_TOOLS` |
 | `orchestrate`, `improve-codebase-architecture`, `pr`, `to-questionnaire` (SKILL.md itself) and `report-writer` reference `kit:prose-lint`, the one source of the prose lint for people-facing text (the forks carry it as a local addition) | check_kit `check_prose_lint` |
-| Every agent is in the coordinator's `Agent(...)` allowlist and listed in README.md, README.vi.md and both `docs/workflow*.svg` | check_kit `check_roster` |
+| Every agent is in the coordinator's `Agent(...)` allowlist (whole entries) and listed in README.md, README.vi.md and both `docs/workflow*.svg` (whole-token match) | check_kit `check_roster` |
 | No agent combines `memory` with `isolation: worktree` (memory lands in the discarded worktree) | check_kit |
 | No terms from the project the kit came from | check_kit `check_leaks`; the terms live only in the gitignored `.leaked-terms` and the `KIT_LEAKED_TERMS` CI secret, never in the repo (without them the check warns and skips) |
 | No em dash in kit-written files (forked files exempt) | check_kit |
