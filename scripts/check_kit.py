@@ -90,6 +90,29 @@ def parse_frontmatter(text: str) -> dict[str, object] | None:
     return data
 
 
+def is_block_list(text: str, key: str) -> bool:
+    """True if `key:` in the frontmatter is empty (YAML null) or followed only by `- item` lines.
+    parse_frontmatter turns an unmatched indented line or an empty quoted value into [], so a
+    mapping, `-item` (no space) or `''` would look like an empty list without this."""
+    lines = text.splitlines()
+    try:
+        end = lines[1:].index("---") + 1
+    except ValueError:
+        return True
+    inside = False
+    for raw in lines[1:end]:
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        pair = re.match(r"^([A-Za-z][\w-]*):\s*(.*)$", raw)
+        if pair:
+            inside = pair.group(1) == key
+            if inside and pair.group(2):
+                return False
+        elif inside and not re.match(r"^\s+-\s+\S", raw):
+            return False
+    return True
+
+
 def _unquote(value: str) -> str:
     value = value.strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
@@ -165,7 +188,8 @@ def load_kit(root: Path) -> Kit:
     agents_dir, skills_dir = plugin / "agents", plugin / "skills"
     agents = []
     for path in sorted(agents_dir.glob("*.md")) if agents_dir.exists() else []:
-        fm = parse_frontmatter(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        fm = parse_frontmatter(text)
         fields = fm or {}
         skills = fields.get("skills") or []
         agents.append(AgentDef(
@@ -174,7 +198,7 @@ def load_kit(root: Path) -> Kit:
             denied=tuple(_tool_names(fields.get("disallowedTools"))),
             allowlist=tuple(_agent_allowlist(fields.get("tools"))),
             skill_entries=tuple(skills) if isinstance(skills, list) else (),
-            skills_is_block_list=isinstance(skills, list),
+            skills_is_block_list=isinstance(skills, list) and is_block_list(text, "skills"),
         ))
     skills = []
     for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir()) if skills_dir.exists() else []:
@@ -333,13 +357,16 @@ def check_agents(kit: Kit) -> list[Finding]:
     return out
 
 
-def _tool_names(value: object) -> list[str]:
-    """Base tool names from a `tools`-style field: 'Agent(x, y), Read' -> ['Agent', 'Read']."""
+def _tool_parts(value: object) -> list[str]:
+    """The comma-separated entries of a `tools`-style field, given as a string or a YAML list."""
     if isinstance(value, list):
         value = ", ".join(value)
-    if not isinstance(value, str) or not value:
-        return []
-    return [tool.split("(", 1)[0].strip() for tool in _split_tools(value)]
+    return _split_tools(value) if isinstance(value, str) else []
+
+
+def _tool_names(value: object) -> list[str]:
+    """Base tool names from a `tools`-style field: 'Agent(x, y), Read' -> ['Agent', 'Read']."""
+    return [tool.split("(", 1)[0].strip() for tool in _tool_parts(value)]
 
 
 def _split_tools(tools: str) -> list[str]:
@@ -361,12 +388,8 @@ def _split_tools(tools: str) -> list[str]:
 
 def _agent_allowlist(value: object) -> list[str]:
     """Arguments of Agent(...) in a `tools`-style field: 'Agent(kit:a, Explore), Read' -> ['kit:a', 'Explore']."""
-    if isinstance(value, list):
-        value = ", ".join(value)
-    if not isinstance(value, str):
-        return []
     out: list[str] = []
-    for tool in _split_tools(value):
+    for tool in _tool_parts(value):
         match = re.fullmatch(r"Agent\((.*)\)", tool, re.S)
         if match:
             out += [arg.strip() for arg in match.group(1).split(",") if arg.strip()]

@@ -282,6 +282,61 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + 'Call the Skill tool with "mykit:beta".\n')
         self.assertEqual(self.repo.errors(), [])
 
+    def _skills_form(self, skills_block: str) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("skills:\n  - kit:alpha", skills_block))
+
+    def test_agent_skills_mapping_fails(self) -> None:
+        self._skills_form("skills:\n  alpha: x")
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_agent_skills_dash_without_space_fails(self) -> None:
+        self._skills_form("skills:\n  -kit:alpha")
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_agent_skills_empty_quoted_string_fails(self) -> None:
+        self._skills_form("skills: ''")
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_agent_bare_skills_key_means_no_skills(self) -> None:
+        self._skills_form("skills:")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_valid_multi_entry_coordinator_passes(self) -> None:
+        self.repo.write("plugins/kit/agents/builder.md", GOOD_AGENT.format(name="builder"))
+        self.repo.write("plugins/kit/agents/coordinator.md", COORDINATOR.format(tools="Agent(kit:probe, kit:builder), Read"))
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_coordinator_tools_as_yaml_list_passes(self) -> None:
+        self.repo.write("plugins/kit/agents/coordinator.md", COORDINATOR.format(tools="\n  - Agent(kit:probe)\n  - Read"))
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_allowlist_inside_another_tool_name_does_not_count(self) -> None:
+        self.repo.write("plugins/kit/agents/coordinator.md", COORDINATOR.format(tools="MyAgent(kit:probe), Read"))
+        self.assertFailsWith("missing kit:probe")
+
+    def test_diagram_name_glued_to_a_preceding_letter_does_not_count(self) -> None:
+        self.repo.write("plugins/kit/agents/critic.md", GOOD_AGENT.format(name="critic"))
+        self.repo.write("docs/workflow.svg", "<svg><text>probe</text><text>xcritic</text></svg>\n")
+        self.assertFailsWith("agent 'critic' is missing from the workflow diagram")
+
+    def test_user_only_flag_is_case_insensitive(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: x\ndisable-model-invocation: True\n---\n")
+        self.assertFailsWith("silently skipped")
+
+    def test_kit_prefixed_external_skill_name_is_unknown(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("kit:alpha", "kit:simplify"))
+        self.assertFailsWith("skill 'kit:simplify' is neither in the kit nor in external-skills.txt")
+
+    def test_skill_folder_without_skill_md_fails_once(self) -> None:
+        (self.repo.root / "plugins/kit/skills/empty").mkdir()
+        self.assertEqual(self.repo.errors(), ["ERROR plugins/kit/skills/empty: skill folder has no SKILL.md"])
+
+    def test_other_plugin_skill_with_user_only_bare_name_is_not_a_preload(self) -> None:
+        self._user_only_beta()
+        self.repo.write("plugins/kit/external-skills.txt", "other:beta\n")
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("kit:alpha", "other:beta"))
+        self.assertEqual(self.repo.errors(), [])
+
     def test_upstream_missing_skill_fails(self) -> None:
         self.repo.write("upstream.json", json.dumps({"sources": {"o/r": {"sha": "1fffdf0c54d9", "skills": {"ghost": "skills/ghost"}}}}))
         self.assertFailsWith("forked skill 'ghost' not found")
