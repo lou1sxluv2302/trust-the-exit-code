@@ -9,7 +9,7 @@ Based on [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren 
 Install once at user scope and every project on the machine sees the kit.
 
 ```bash
-# from GitHub, no clone (update: claude plugin marketplace update claude-agent-kit, then claude plugin update kit@claude-agent-kit)
+# from GitHub, no clone
 claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
 claude plugin install kit@claude-agent-kit
 
@@ -21,12 +21,29 @@ claude plugin install kit@claude-agent-kit
 claude --plugin-dir /path/to/trust-the-exit-code/plugins/kit
 ```
 
+### Update
+
+```bash
+# installed from GitHub
+claude plugin marketplace update claude-agent-kit
+claude plugin update kit@claude-agent-kit
+
+# installed from a clone: the kit is read in place
+git pull
+
+# see which version you have
+claude plugin list
+```
+
+Start a new session after updating. A session that is already open keeps the version it started with.
+
 The marketplace keeps the repo's earlier name, `claude-agent-kit`, so installs made before the rename keep working.
 
 For a team, declare the marketplace and plugin in the project's `.claude/settings.json` (`extraKnownMarketplaces`, `enabledPlugins`): teammates are offered the install when they trust the folder.
 
 Requirements and caveats:
-- Tested on Claude Code 2.1.278; older versions may lack `disallowedTools` or `isolation: worktree` for agents.
+- Start `claude` from the project root. Started in a subfolder, Claude Code loads none of the project's `.claude/settings.json`, so the guardrail hooks and the `permissions.deny` rules are off, and nothing warns you.
+- Tested on Claude Code 2.1.278 to 2.1.347; older versions may lack `disallowedTools` or `isolation: worktree` for agents.
 - Ten agents run on `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` and `ui-reviewer` use the session's model.
 - `maintainer` preloads `simplify`, `report-writer` preloads `dataviz` and `ui-reviewer` preloads `ui-ux-pro-max`, which the kit does not ship ([external-skills.txt](plugins/kit/external-skills.txt)). Without them the agents still work, minus that skill. Prose for people goes through `prose-lint` (used by `report-writer`, `orchestrate`, `pr`): it lints English with [slop-guard](https://github.com/eric-tramel/slop-guard) through `uvx` (needs [uv](https://docs.astral.sh/uv/)); without uv it reports the lint as not run. Vietnamese goes through the forked `viet-nhu-nguoi` skill and its `scan.py` instead (Python only).
 
@@ -107,7 +124,7 @@ Some forked skills are **user-invoked** flows that need you in the loop (`grill-
 
 ## Developing the kit
 
-See [CLAUDE.md](CLAUDE.md). The kit checks itself: `python scripts/check_kit.py && python -m unittest discover -s tests`, and every rule in the checker has a test that must fail.
+See [CLAUDE.md](CLAUDE.md). The kit checks itself: `python scripts/check_kit.py && python -m unittest discover -s tests && python scripts/check_svg.py`, and every rule in the checker has a test that must fail.
 
 ## License
 

@@ -9,7 +9,7 @@ Dựa trên [pstack](https://github.com/cursor/plugins/tree/main/pstack) của L
 Cài một lần ở phạm vi user là mọi project trên máy đều dùng được.
 
 ```bash
-# từ GitHub, không cần clone (cập nhật: claude plugin marketplace update claude-agent-kit, rồi claude plugin update kit@claude-agent-kit)
+# từ GitHub, không cần clone
 claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
 claude plugin install kit@claude-agent-kit
 
@@ -21,12 +21,29 @@ claude plugin install kit@claude-agent-kit
 claude --plugin-dir <đường dẫn>/plugins/kit
 ```
 
+### Cập nhật
+
+```bash
+# nếu cài từ GitHub
+claude plugin marketplace update claude-agent-kit
+claude plugin update kit@claude-agent-kit
+
+# nếu cài từ bản clone: kit được đọc trực tiếp
+git pull
+
+# xem bản đang cài
+claude plugin list
+```
+
+Cập nhật xong thì mở session mới. Session đang mở vẫn dùng bản cũ.
+
 Marketplace vẫn giữ tên cũ của repo, `claude-agent-kit`, nên máy đã cài trước khi đổi tên vẫn chạy bình thường.
 
 Cho team: khai báo marketplace và plugin trong `.claude/settings.json` của project (`extraKnownMarketplaces`, `enabledPlugins`); đồng nghiệp sẽ được gợi ý cài khi tin tưởng thư mục.
 
 Yêu cầu và lưu ý:
-- Đã kiểm trên Claude Code 2.1.278; bản cũ hơn có thể chưa hỗ trợ `disallowedTools` hay `isolation: worktree` cho agent.
+- Mở `claude` ở thư mục gốc của project. Mở ở thư mục con thì Claude Code không đọc `.claude/settings.json` của project, nên hook guardrail và các luật `permissions.deny` đều tắt mà không có cảnh báo nào.
+- Đã kiểm trên Claude Code 2.1.278 đến 2.1.347; bản cũ hơn có thể chưa hỗ trợ `disallowedTools` hay `isolation: worktree` cho agent.
 - 10 agent chạy `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` và `ui-reviewer` dùng model của session.
 - `maintainer` preload `simplify`, `report-writer` preload `dataviz` và `ui-reviewer` preload `ui-ux-pro-max`, các skill không nằm trong kit ([external-skills.txt](plugins/kit/external-skills.txt)). Thiếu chúng thì agent vẫn chạy, chỉ không có skill đó. Văn viết cho người đọc đi qua skill `prose-lint` (`report-writer`, `orchestrate`, `pr` dùng): tiếng Anh lint bằng [slop-guard](https://github.com/eric-tramel/slop-guard) qua `uvx` (cần [uv](https://docs.astral.sh/uv/)); không có uv thì báo là chưa chạy lint. Tiếng Việt thì đi qua skill `viet-nhu-nguoi` (fork) và `scan.py` của nó (chỉ cần Python).
 
