@@ -76,10 +76,13 @@ def _key_value(pair: re.Match[str]) -> str:
 
 def frontmatter_lines(text: str) -> list[str] | None:
     """The lines between the opening `---` and the closing `---` line, or None if there is no
-    frontmatter. The one reader of the bounds: every frontmatter parser here goes through it."""
+    frontmatter. Both lines are exactly `---` (a `----` or `--- ` opener is not accepted: YAML
+    tools disagree on it). The one reader of the bounds: every frontmatter parser here goes through it."""
     if not text.startswith("---"):
         return None
     lines = text.splitlines()
+    if lines[0] != "---":
+        return None
     try:
         end = lines[1:].index("---") + 1
     except ValueError:
@@ -94,30 +97,305 @@ def tab_indented(text: str) -> bool:
 
 
 def parse_frontmatter(text: str) -> dict[str, object] | None:
-    """Parse the YAML subset used by agents and skills: scalars, quoted scalars, block lists."""
+    """Parse the YAML subset used by agents and skills: plain, quoted and block (| >) scalars,
+    comments, block lists. Anything else is left to `frontmatter_problems`, which reports it."""
     lines = frontmatter_lines(text)
-    if lines is None:
-        return None
+    return None if lines is None else _read(lines)[0]
+
+
+def frontmatter_problems(text: str) -> list[str]:
+    """One message per frontmatter line the reader does not understand, so nothing is dropped silently."""
+    if not text.startswith("---"):
+        return []
+    first = text.splitlines()[0]
+    if first != "---":
+        return [f"frontmatter line 1: {first!r} is not supported (the opener must be exactly ---)"]
+    lines = frontmatter_lines(text)
+    return [] if lines is None else _read(lines)[1]
+
+
+# --- the reader behind parse_frontmatter and frontmatter_problems -----------------------------
+TOP_KEY_RE = re.compile(r"^([A-Za-z][\w-]*):(.*)$")
+ITEM_RE = re.compile(r"^( *)-(?:[ \t]+(.*))?$")
+COMMENT_RE = re.compile(r"(?:^|[ \t])#.*$")  # YAML: a comment starts at # after whitespace
+COLON_SPACE_RE = re.compile(r":(?:[ \t]|$)")  # a mapping indicator inside what should be one scalar
+BLOCK_HEADER_RE = re.compile(r"^[|>](?:[1-9][+-]?|[+-][1-9]?)?$")
+MAPPING_LINE_RE = re.compile(r"""^\s+(?:"[^"]*"|'[^']*'|[^\s#'"\-\[{&*!|>%@][^#]*?):(?:[ \t]|$)""")
+DOUBLE_ESCAPES = {"\\": "\\", '"': '"', "/": "/", "n": "\n", "t": "\t"}
+UNSUPPORTED_HINT = "the reader takes bare keys, plain, quoted and block (| >) scalars, # comments and block lists"
+
+
+def _plain(text: str) -> str:
+    return COMMENT_RE.sub("", text).strip()
+
+
+def _quote_end(text: str, quote: str, start: int) -> int:
+    """Index of the closing quote in `text` at or after `start`, or -1."""
+    i = start
+    while i < len(text):
+        c = text[i]
+        if quote == "'" and c == "'":
+            if text[i + 1:i + 2] == "'":
+                i += 2
+                continue
+            return i
+        if quote == '"':
+            if c == "\\":
+                i += 2
+                continue
+            if c == '"':
+                return i
+        i += 1
+    return -1
+
+
+def _unescape(body: str, quote: str) -> str | None:
+    """The value inside quotes; None if a double-quoted escape is not one of the few supported."""
+    if quote == "'":
+        return body.replace("''", "'")
+    out, i = [], 0
+    while i < len(body):
+        if body[i] == "\\":
+            mapped = DOUBLE_ESCAPES.get(body[i + 1:i + 2])
+            if mapped is None:
+                return None
+            out.append(mapped)
+            i += 2
+        else:
+            out.append(body[i])
+            i += 1
+    return "".join(out)
+
+
+def _block_scalar(header: str, body: list[str]) -> tuple[str, bool]:
+    """(value, ok) of a `|` or `>` scalar whose content lines are `body` (blank lines included)."""
+    literal = header[0] == "|"
+    chomp = "-" if "-" in header else "+" if "+" in header else ""
+    digit = next((int(c) for c in header if c.isdigit()), None)
+    first = next((l for l in body if l.strip()), None)
+    indent = digit if digit else (len(first) - len(first.lstrip(" ")) if first is not None else 0)
+    rows = []
+    for line in body:
+        if not line.strip():
+            rows.append("")
+        elif len(line) - len(line.lstrip(" ")) < indent:
+            return "", False
+        else:
+            rows.append(line[indent:])
+    trailing = 0
+    while rows and rows[-1] == "":
+        rows.pop()
+        trailing += 1
+    if literal:
+        text = "\n".join(rows)
+    else:
+        text, prev, blanks = "", None, 0
+        for row in rows:
+            if row == "":
+                blanks += 1
+                continue
+            more = row[0] in " \t"
+            if prev is None:
+                text = "\n" * blanks + row
+            elif more or prev == "more":
+                text += "\n" * (blanks + 1) + row
+            else:
+                text += ("\n" * blanks if blanks else " ") + row
+            prev, blanks = ("more" if more else "text"), 0
+    if not rows:
+        return ("\n" * trailing if chomp == "+" else ""), True
+    return text + ("" if chomp == "-" else "\n" + ("\n" * trailing if chomp == "+" else "")), True
+
+
+def _read(lines: list[str]) -> tuple[dict[str, object], list[str]]:
+    """(data, problems) for the frontmatter lines (the opener is file line 1)."""
     data: dict[str, object] = {}
-    key: str | None = None
-    for raw in lines:
-        if not raw.strip() or raw.lstrip().startswith("#"):
+    problems: list[str] = []
+    n = len(lines)
+
+    def bad(idx: int, why: str) -> None:
+        problems.append(f"frontmatter line {idx + 2}: {lines[idx].strip()!r} is not supported ({why}); {UNSUPPORTED_HINT}")
+
+    def tabbed(line: str) -> bool:  # reported by tab_indented, not twice
+        return "\t" in line[: len(line) - len(line.lstrip())]
+
+    def item_value(idx: int, text: str) -> str | None:
+        text = text.strip()
+        if text and text[0] in "\"'":
+            end = _quote_end(text, text[0], 1)
+            if end < 0 or _plain(text[end + 1:]):
+                bad(idx, "an item is one scalar on one line; quotes must close and only a comment may follow")
+                return None
+            value = _unescape(text[1:end], text[0])
+            if value is None:
+                bad(idx, "this escape in a double-quoted item; use single quotes")
+            return value
+        text = _plain(text)
+        if (text and text[0] in "[{&*!") or text.startswith("- "):
+            bad(idx, "flow collections, anchors, tags, aliases and nested lists")
+            return None
+        if COLON_SPACE_RE.search(text):
+            bad(idx, "a mapping inside a list item; quote the item if the colon is text")
+            return None
+        return text
+
+    i = 0
+    while i < n:
+        raw = lines[i]
+        if not raw.strip() or raw.lstrip().startswith("#") or tabbed(raw):
+            i += 1
             continue
-        item = BLOCK_ITEM_RE.match(raw)
-        if item and key is not None:
-            current = data.get(key)
-            if not isinstance(current, list):
-                current = []
-                data[key] = current
-            current.append(_unquote(item.group(1)))
+        pair = TOP_KEY_RE.match(raw)
+        if not pair:
+            bad(i, "an item with no key before it" if ITEM_RE.match(raw) else "a key is bare letters, digits, - or _ followed by a colon")
+            i += 1
             continue
-        pair = KEY_RE.match(raw)
-        if pair:
-            key = pair.group(1)
-            value = _key_value(pair)
-            data[key] = _unquote(value) if value else []
-        # nested mappings (e.g. metadata:) are kept as raw keys only
-    return data
+        key, rest = pair.group(1), pair.group(2)
+        start = i
+        i += 1
+        if rest and rest[0] not in " \t":
+            bad(start, "write a space after the colon")
+            data[key] = rest.strip()
+            continue
+        head = rest.strip()
+        quoted = head[:1] in ("'", '"')
+        commented = False
+        if not quoted:
+            commented = _plain(head) != head
+            head = _plain(head)
+        j = i  # the lines that belong to this key: blank, indented, and (for an empty value) zero-indent items
+        while j < n:
+            line = lines[j]
+            if not line.strip() or line[0] in " \t" or (not head and ITEM_RE.match(line)):
+                j += 1
+            elif not head and line.startswith("#"):
+                j += 1
+            else:
+                break
+        body = lines[i:j]
+        content = [(k, l) for k, l in enumerate(body, i) if l.strip() and not l.strip().startswith("#") and not tabbed(l)]
+        if BLOCK_HEADER_RE.match(head):
+            k = i
+            while k < n and (not lines[k].strip() or lines[k][0] == " "):
+                k += 1
+            value, ok = _block_scalar(head, lines[i:k])
+            if not ok:
+                bad(start, "a block scalar line is indented less than its first line")
+            data[key] = value
+            i = k
+            continue
+        i = j
+        if quoted:
+            quote, seg, pieces, blanks, k = head[0], head[1:], [], 0, None
+            idx = start
+            while True:
+                end = _quote_end(seg, quote, 0)
+                if end >= 0:
+                    pieces.append(seg[:end])
+                    if _plain(seg[end + 1:]):
+                        bad(start, "text after the closing quote")
+                    break
+                pieces.append(seg.rstrip() if pieces == [] else seg.strip())
+                nxt = next(((m, lines[m]) for m in range(idx + 1, j) if lines[m].strip()), None)
+                if nxt is None:
+                    bad(start, "an unclosed quote")
+                    break
+                idx, seg = nxt[0], nxt[1].strip()
+                k = idx
+            text = " ".join(p for p in pieces if p != "") if len(pieces) > 1 else pieces[0]
+            value = _unescape(text, quote)
+            if value is None:
+                bad(start, "this escape in a double-quoted value; use single quotes")
+            data[key] = value if value is not None else text
+            for m in range(k + 1 if k is not None else i - len(body), j):
+                if lines[m].strip() and not lines[m].strip().startswith("#") and not tabbed(lines[m]):
+                    bad(m, "text after a quoted value")
+            continue
+        if head and head[0] in "[{":
+            bad(start, "a flow collection; write a block list")
+            data[key] = head
+            continue
+        if head and head[0] in "&*!":
+            bad(start, "anchors, tags and aliases")
+            data[key] = head
+            continue
+        if head.startswith("- ") or (head and COLON_SPACE_RE.search(head)):
+            bad(start, "a colon followed by a space, or a dash, inside a plain value; quote the value")
+            data[key] = head
+            continue
+        if head:
+            parts, ended, blanks = [head], commented, 0
+            for m, line in enumerate(body, i - len(body)):
+                if tabbed(line):
+                    continue
+                stripped = line.strip()
+                if not stripped:
+                    blanks += 1
+                elif stripped.startswith("#"):
+                    ended = True
+                elif ended:
+                    bad(m, "text after a comment ends the value")
+                elif MAPPING_LINE_RE.match(line) or COLON_SPACE_RE.search(_plain(stripped)):
+                    bad(m, "a mapping under a value")
+                else:
+                    parts.append("\n" * blanks if blanks else "")
+                    parts.append(_plain(stripped))
+                    blanks = 0
+                    ended = _plain(stripped) != stripped
+            data[key] = _fold(parts)
+            continue
+        if not content:
+            data[key] = []
+            continue
+        first = content[0][1]
+        if ITEM_RE.match(first):
+            indent = len(ITEM_RE.match(first).group(1))
+            items: list[str] = []
+            for m, line in content:
+                item = ITEM_RE.match(line)
+                if item is None:
+                    bad(m, "a list item that continues on the next line; keep one line per item")
+                elif len(item.group(1)) != indent:
+                    bad(m, "list items at different indents")
+                elif item.group(2) is None:
+                    bad(m, "an empty list item")
+                elif (value := item_value(m, item.group(2))) is not None:
+                    items.append(value)
+            data[key] = items
+        elif MAPPING_LINE_RE.match(first):
+            data[key] = []  # a nested mapping (e.g. metadata:): kept as a raw key only
+        else:
+            parts, ended, blanks = [], False, 0
+            for m, line in enumerate(body, i - len(body)):
+                if tabbed(line):
+                    continue
+                stripped = line.strip()
+                if not stripped:
+                    blanks += 1
+                elif stripped.startswith("#"):
+                    ended = True
+                elif ended:
+                    bad(m, "text after a comment ends the value")
+                elif COLON_SPACE_RE.search(_plain(stripped)):
+                    bad(m, "a colon followed by a space inside a plain value; quote the value")
+                else:
+                    parts.append("\n" * blanks if blanks else "")
+                    parts.append(_plain(stripped))
+                    blanks = 0
+                    ended = _plain(stripped) != stripped
+            data[key] = _fold(parts)
+    return data, problems
+
+
+def _fold(parts: list[str]) -> str:
+    """Join plain-scalar lines the YAML way: a line break becomes one space, a blank line one newline."""
+    out = ""
+    for part in parts:
+        if part.startswith("\n") or part == "":
+            out += part
+        else:
+            out += (" " if out and not out.endswith("\n") else "") + part
+    return out
 
 
 def is_block_list(text: str, key: str) -> bool:
@@ -171,6 +449,7 @@ class AgentDef:
     skill_entries: tuple[str, ...]  # raw `skills:` items, e.g. "kit:alpha"
     skills_is_block_list: bool  # False for any other form: undocumented, may be silently ignored
     tab_indented: bool = False  # a frontmatter line indented with a tab: invalid YAML
+    problems: tuple[str, ...] = ()  # frontmatter lines the reader does not understand
 
     @property
     def skills(self) -> tuple[str, ...]:
@@ -186,6 +465,7 @@ class SkillDef:
     has_skill_md: bool
     user_only: bool  # disable-model-invocation: true
     tab_indented: bool = False  # a frontmatter line indented with a tab: invalid YAML
+    problems: tuple[str, ...] = ()  # frontmatter lines the reader does not understand
 
 
 @dataclass(frozen=True)
@@ -238,6 +518,7 @@ def load_kit(root: Path) -> Kit:
             skill_entries=tuple(skills) if isinstance(skills, list) else (),
             skills_is_block_list=isinstance(skills, list) and is_block_list(text, "skills"),
             tab_indented=tab_indented(text),
+            problems=tuple(frontmatter_problems(text)),
         ))
     skills = []
     for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir()) if skills_dir.exists() else []:
@@ -245,7 +526,7 @@ def load_kit(root: Path) -> Kit:
         text = skill_md.read_text(encoding="utf-8") if skill_md.exists() else ""
         fm = parse_frontmatter(text) if skill_md.exists() else None
         user_only = str((fm or {}).get("disable-model-invocation", "")).lower() == "true"
-        skills.append(SkillDef(folder.name, folder, fm, skill_md.exists(), user_only, tab_indented(text)))
+        skills.append(SkillDef(folder.name, folder, fm, skill_md.exists(), user_only, tab_indented(text), tuple(frontmatter_problems(text))))
     external: set[str] = set()
     ext_file = plugin / "external-skills.txt"
     if ext_file.exists():
@@ -347,6 +628,7 @@ def check_skills(kit: Kit) -> list[Finding]:
             out.append(Finding("ERROR", _rel(kit.root, skill.folder), "skill folder has no SKILL.md"))
             continue
         fm = skill.frontmatter
+        out.extend(Finding("ERROR", rel, problem) for problem in skill.problems)
         if fm is None:
             out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
             continue
@@ -364,6 +646,7 @@ def check_agents(kit: Kit) -> list[Finding]:
     for agent in kit.agents:
         rel = _rel(kit.root, agent.path)
         fm = agent.frontmatter
+        out.extend(Finding("ERROR", rel, problem) for problem in agent.problems)
         if fm is None:
             out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
             continue

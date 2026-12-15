@@ -1413,6 +1413,66 @@
     "error": "ScannerError"
    }
   },
+  "bad_text_after_inline_comment": {
+   "text": "---\nname: probe\ndescription: An agent. # note\n  more\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "bad_text_after_comment_line": {
+   "text": "---\nname: probe\ndescription: An agent.\n  # note\n  more\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "ok_block_scalar_literal_keeps_lines": {
+   "text": "---\nname: probe\ndescription: |\n  one\n  two\n\n  three\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "one\ntwo\n\nthree\n",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "one\ntwo\n\nthree\n",
+     "tools": "Read"
+    }
+   }
+  },
+  "ok_block_scalar_folded_blank_line": {
+   "text": "---\nname: probe\ndescription: >-\n  one\n  two\n\n  three\ntools: Read\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "one two\nthree",
+     "tools": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "one two\nthree",
+     "tools": "Read"
+    }
+   }
+  },
   "bad_duplicate_colon_value": {
    "text": "---\nname: probe\ndescription: An agent.\ntools: Read: Grep\n---\n\nBody.\n",
    "libyaml": {
