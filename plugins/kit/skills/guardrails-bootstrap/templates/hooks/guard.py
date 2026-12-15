@@ -167,6 +167,8 @@ def target_of(event: dict, *keys: str) -> str | None:
         value = tool_input.get(key)
         if value is not None and not isinstance(value, str):
             raise EventError(f"tool_input.{key} must be a string, got {value!r}")
+        if value and "\x00" in value:
+            raise EventError(f"tool_input.{key} contains a NUL byte")
     return next((tool_input[key] for key in keys if tool_input.get(key)), None)
 
 
@@ -306,6 +308,8 @@ def main(argv: list[str]) -> int:
         cwd = event.get("cwd")
         if cwd is not None and not isinstance(cwd, str):
             raise EventError(f"cwd must be a string, got {cwd!r}")
+        if cwd and "\x00" in cwd:
+            raise EventError("cwd contains a NUL byte")
         file_path = target_of(event, "file_path", "notebook_path") if mode != "stop" else None
     except EventError as error:
         print(f"Guardrails: malformed hook event ({error}); protection did not run.", file=sys.stderr)
