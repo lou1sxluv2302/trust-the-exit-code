@@ -130,7 +130,7 @@ class Context:
 
 def git(cwd: Path, *args: str) -> str | None:
     try:
-        result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+        result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8", errors="replace")
     except OSError:
         return None
     return result.stdout.strip() if result.returncode == 0 else None
@@ -479,7 +479,7 @@ def post(event: dict, ctx: Context) -> int:
         # No shell: a file name can never inject a command. which() finds npx.cmd etc. on Windows.
         args[0] = shutil.which(args[0]) or args[0]
         try:
-            result = subprocess.run(args, cwd=project, capture_output=True, text=True)
+            result = subprocess.run(args, cwd=project, capture_output=True, encoding="utf-8", errors="replace")
         except FileNotFoundError:
             print(f"Lint command not found for {rel}: {command}", file=sys.stderr)
             return 2

@@ -634,6 +634,20 @@ class ProjectContextTest(unittest.TestCase):
     def run_event(self, mode: str, event: dict) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(GUARD), mode], input=json.dumps(event), capture_output=True, text=True)
 
+    def test_post_keeps_a_linters_non_ascii_message_whatever_the_locale(self) -> None:
+        # The linter's UTF-8 output was decoded with the locale: a traceback and "None" instead of the message.
+        probe = (f'"{sys.executable}" -c "import sys; sys.stdout.buffer.write(\'lỗi: Á sai\'.encode()); '
+                 'sys.exit(1)" {file}')
+        self.write_config({"lint": {"*.txt": probe}})
+        event = {"cwd": str(self.project), "tool_name": "Write", "tool_input": {"file_path": str(self.project / "a.txt")}}
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252:replace", "PYTHONUTF8": "0"}
+        result = subprocess.run([sys.executable, str(GUARD), "post"], env=env, capture_output=True,
+                                input=json.dumps(event).encode("utf-8"))
+        stderr = result.stderr.decode("utf-8")
+        self.assertEqual(result.returncode, 2, stderr)
+        self.assertIn("lỗi: Á sai", stderr)
+        self.assertNotIn("Traceback", stderr)
+
     def test_post_passes_the_root_relative_file_to_the_linter(self) -> None:
         probe = f'"{sys.executable}" -c "import sys; print(sys.argv[1]); sys.exit(1)" {{file}}'
         self.write_config({"lint": {"*.txt": probe}})
