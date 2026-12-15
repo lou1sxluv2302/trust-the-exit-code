@@ -67,9 +67,21 @@ KEY_RE = re.compile(r"^([A-Za-z][\w-]*):[ \t]*(.*)$")
 
 
 def _key_value(pair: re.Match[str]) -> str:
-    """The value after `key:`, with a whole-value YAML comment (`key: # note`) read as empty."""
+    """The value after `key:`, with a whole-value YAML comment (`key: # note`) read as empty.
+    YAML starts a comment only after whitespace, so `key:#x` keeps `#x` as its value."""
     value = pair.group(2).rstrip()
-    return "" if value.startswith("#") else value
+    after_space = pair.start(2) > pair.end(1) + 1
+    return "" if value.startswith("#") and after_space else value
+
+
+def tab_indented(text: str) -> bool:
+    """True if a frontmatter line is indented with a tab. YAML forbids it, and parse_frontmatter
+    would drop the line silently (a tab-indented tools item would escape every tools rule)."""
+    lines = text.splitlines()
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        return False
+    end = lines[1:].index("---") + 1
+    return any("\t" in raw[: len(raw) - len(raw.lstrip())] for raw in lines[1:end])
 
 
 def parse_frontmatter(text: str) -> dict[str, object] | None:
@@ -113,16 +125,24 @@ def is_block_list(text: str, key: str) -> bool:
     except ValueError:
         return True
     inside = False
+    indent: int | None = None  # every item of one list sits at the same indent
     for raw in lines[1:end]:
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
         pair = KEY_RE.match(raw)
         if pair:
             inside = pair.group(1) == key
+            indent = None
             if inside and _key_value(pair):
                 return False
-        elif inside and not BLOCK_ITEM_RE.match(raw):
-            return False
+        elif inside:
+            if not BLOCK_ITEM_RE.match(raw):
+                return False
+            item_indent = len(raw) - len(raw.lstrip(" "))
+            if indent is None:
+                indent = item_indent
+            elif item_indent != indent:
+                return False
     return True
 
 
@@ -147,6 +167,7 @@ class AgentDef:
     allowlist: tuple[str, ...]  # raw Agent(...) arguments, e.g. "kit:builder"
     skill_entries: tuple[str, ...]  # raw `skills:` items, e.g. "kit:alpha"
     skills_is_block_list: bool  # False for any other form: undocumented, may be silently ignored
+    tab_indented: bool = False  # a frontmatter line indented with a tab: invalid YAML
 
     @property
     def skills(self) -> tuple[str, ...]:
@@ -161,6 +182,7 @@ class SkillDef:
     frontmatter: dict[str, object] | None  # None: no SKILL.md or no YAML frontmatter
     has_skill_md: bool
     user_only: bool  # disable-model-invocation: true
+    tab_indented: bool = False  # a frontmatter line indented with a tab: invalid YAML
 
 
 @dataclass(frozen=True)
@@ -212,13 +234,15 @@ def load_kit(root: Path) -> Kit:
             allowlist=tuple(_agent_allowlist(fields.get("tools"))),
             skill_entries=tuple(skills) if isinstance(skills, list) else (),
             skills_is_block_list=isinstance(skills, list) and is_block_list(text, "skills"),
+            tab_indented=tab_indented(text),
         ))
     skills = []
     for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir()) if skills_dir.exists() else []:
         skill_md = folder / "SKILL.md"
-        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8")) if skill_md.exists() else None
+        text = skill_md.read_text(encoding="utf-8") if skill_md.exists() else ""
+        fm = parse_frontmatter(text) if skill_md.exists() else None
         user_only = str((fm or {}).get("disable-model-invocation", "")).lower() == "true"
-        skills.append(SkillDef(folder.name, folder, fm, skill_md.exists(), user_only))
+        skills.append(SkillDef(folder.name, folder, fm, skill_md.exists(), user_only, tab_indented(text)))
     external: set[str] = set()
     ext_file = plugin / "external-skills.txt"
     if ext_file.exists():
@@ -323,6 +347,8 @@ def check_skills(kit: Kit) -> list[Finding]:
         if fm is None:
             out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
             continue
+        if skill.tab_indented:
+            out.append(Finding("ERROR", rel, "frontmatter is indented with a tab; YAML allows spaces only, and the line would be ignored"))
         if fm.get("name") != skill.name:
             out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal folder name '{skill.name}'"))
         if not fm.get("description"):
@@ -338,6 +364,8 @@ def check_agents(kit: Kit) -> list[Finding]:
         if fm is None:
             out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
             continue
+        if agent.tab_indented:
+            out.append(Finding("ERROR", rel, "frontmatter is indented with a tab; YAML allows spaces only, and the line would be ignored"))
         if fm.get("name") != agent.name:
             out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal file name '{agent.name}'"))
         if not fm.get("description"):
