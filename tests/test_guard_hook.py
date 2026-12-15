@@ -780,6 +780,36 @@ class NeverCrashesTest(unittest.TestCase):
                 self.assertIn(code, (0, 2), f"seed={seed} iteration={number} mode={mode} event={event!r} -> {code}\n{message}")
 
 
+class EntryPointTest(unittest.TestCase):
+    """An exception nobody foresaw still blocks: exit 1 would let the tool call through."""
+
+    def test_unforeseen_exception_fails_closed(self) -> None:
+        guard = load_guard()
+
+        def boom(argv: list[str]) -> int:
+            raise KeyError("unforeseen")
+
+        original, guard.main = guard.main, boom
+        stderr, sys.stderr = sys.stderr, io.StringIO()
+        try:
+            code = guard.run(["guard.py", "pre"])
+            message = sys.stderr.getvalue()
+        finally:
+            guard.main, sys.stderr = original, stderr
+        self.assertEqual(code, 2)
+        self.assertIn("internal error", message)
+        self.assertIn("unforeseen", message)
+
+    def test_usage_error_keeps_its_exit_code(self) -> None:
+        guard = load_guard()
+        stderr, sys.stderr = sys.stderr, io.StringIO()
+        try:
+            code = guard.run(["guard.py", "nope"])
+        finally:
+            sys.stderr = stderr
+        self.assertEqual(code, 1)
+
+
 class WorktreeLayoutTest(unittest.TestCase):
     """The main checkout is found from git's own worktree list, never guessed from the git dir's location."""
 

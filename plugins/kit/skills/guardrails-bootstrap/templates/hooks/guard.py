@@ -448,5 +448,16 @@ def main(argv: list[str]) -> int:
         return 2
 
 
+def run(argv: list[str]) -> int:
+    """Entry point: an exception main() did not foresee blocks (exit 2), because exit 1 lets the tool call through.
+    Tests call main() directly so such an exception still shows up as a failure there."""
+    try:
+        return main(argv)
+    except Exception as error:  # noqa: BLE001 - fail closed on anything unforeseen
+        print(f"Guardrails: internal error ({type(error).__name__}: {error}); protection did not run, so this "
+              "call is blocked. Report it to the owner.", file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(run(sys.argv))
