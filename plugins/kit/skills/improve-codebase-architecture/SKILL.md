@@ -71,4 +71,4 @@ Side effects happen inline as decisions crystallize:
 - **Want to explore alternative interfaces for the deepened module?** Call the Skill tool with "kit:codebase-design" and use its design-it-twice parallel sub-agent pattern.
 
 <!-- kit: local addition -->
-Before step 2 opens the HTML report, the text of the report (card prose, recommendation, top recommendation; not markup, CSS or Mermaid source) must pass the lint for its language, chosen and run as the "Prose for people" rule of `kit:report-writer` says: slop-guard for English, `kit:viet-nhu-nguoi` scan.py with threshold 30 for Vietnamese. Extract the text to a temporary file to lint it. Fix what it flags without changing a fact, file name or the strength of a recommendation.
+Before step 2 opens the HTML report, lint its free prose (card text and the top recommendation; not markup, CSS, Mermaid, labels or glossary terms such as `leverage`) by calling the Skill tool with "kit:prose-lint". Name any hit kept for a required term or label in the message that gives the user the path.

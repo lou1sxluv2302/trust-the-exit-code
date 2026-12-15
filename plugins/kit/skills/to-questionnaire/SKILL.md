@@ -52,3 +52,6 @@ _Why this matters: it decides whether we provision for burst traffic now or defe
 A closing catch-all: anything we didn't ask that we should know?
 
 </questionnaire-template>
+
+<!-- kit: local addition -->
+Before the questionnaire is handed over, lint its free prose (not the template's headings and labels) by calling the Skill tool with "kit:prose-lint"; name any kept hit when you report the path.

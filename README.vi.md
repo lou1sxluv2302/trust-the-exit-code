@@ -28,7 +28,7 @@ Cho team: khai báo marketplace và plugin trong `.claude/settings.json` của p
 Yêu cầu và lưu ý:
 - Đã kiểm trên Claude Code 2.1.278; bản cũ hơn có thể chưa hỗ trợ `disallowedTools` hay `isolation: worktree` cho agent.
 - 10 agent chạy `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` và `ui-reviewer` dùng model của session.
-- `maintainer` preload `simplify`, `report-writer` preload `dataviz` và `ui-reviewer` preload `ui-ux-pro-max`, các skill không nằm trong kit ([external-skills.txt](plugins/kit/external-skills.txt)). Thiếu chúng thì agent vẫn chạy, chỉ không có skill đó. `report-writer` lint văn tiếng Anh bằng [slop-guard](https://github.com/eric-tramel/slop-guard) qua `uvx` (cần [uv](https://docs.astral.sh/uv/)); không có uv thì nó báo là chưa chạy lint. Văn tiếng Việt thì đi qua skill `viet-nhu-nguoi` (fork) và `scan.py` của nó (chỉ cần Python).
+- `maintainer` preload `simplify`, `report-writer` preload `dataviz` và `ui-reviewer` preload `ui-ux-pro-max`, các skill không nằm trong kit ([external-skills.txt](plugins/kit/external-skills.txt)). Thiếu chúng thì agent vẫn chạy, chỉ không có skill đó. Văn viết cho người đọc đi qua skill `prose-lint` (`report-writer`, `orchestrate`, `pr` dùng): tiếng Anh lint bằng [slop-guard](https://github.com/eric-tramel/slop-guard) qua `uvx` (cần [uv](https://docs.astral.sh/uv/)); không có uv thì báo là chưa chạy lint. Tiếng Việt thì đi qua skill `viet-nhu-nguoi` (fork) và `scan.py` của nó (chỉ cần Python).
 
 Mỗi project nên có CLAUDE.md ghi check command và file trạng thái, rồi làm theo mục "Bắt đầu trên một repo" bên dưới.
 

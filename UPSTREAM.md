@@ -14,8 +14,9 @@ Local additions (appended blocks marked `<!-- kit: local addition -->`):
 | code-review | pointer to `kit:interrogate` for run-proven findings |
 | implement-spec | what to do when an implementer returns readings instead of a change |
 | ask-matt | "Kit skills" section: namespacing note and the verification track |
-| improve-codebase-architecture | the HTML report's text passes the language's prose lint (`kit:report-writer`) before it is opened |
-| pr | the PR body's prose passes the language's prose lint (`kit:report-writer`) before delivery |
+| improve-codebase-architecture | the HTML report's free prose goes through `kit:prose-lint` before it is opened |
+| pr | the PR body's free prose goes through `kit:prose-lint` before delivery |
+| to-questionnaire | the questionnaire's free prose goes through `kit:prose-lint` before handover |
 
 Nested attribution: `pr` contains text from Dex Horthy's `show-me` skill (humanlayer/skills, MIT); see `plugins/kit/skills/pr/CREDITS.md` and NOTICE.
 
