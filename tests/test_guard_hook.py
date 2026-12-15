@@ -257,7 +257,9 @@ EN_BAD = (
     "real files that the users sent to us in the last month, so that it is safe to ship."
 )
 EN_GOOD = EN_BAD.replace("groundbreaking ", "")
-# Ordinary replies: list markers and leading labels count as tells for slop-guard, but are layout, not prose.
+# Ordinary replies: list markers count as tells for slop-guard but are layout, so they are stripped. Leading labels
+# stay (finding A): slop-guard counts a plain "Next step:" line as an elaboration colon and four bold labels in a
+# row as a listicle, while two bold labels in a list pass.
 EN_NUMBERED = (
     "Here is what changed.\n\n"
     "1. The stop hook reads the event as UTF-8, so a Vietnamese reply reaches the linter intact.\n"
@@ -271,8 +273,8 @@ EN_LABELLED = (
     "- guard.py reads the Stop event as UTF-8, so a Vietnamese reply reaches the linter intact.\n"
     "- **Tests:** two new ones cover the decode path and a linter that prints UTF-8 under cp1252.\n"
     "- **Check:** the command passed with 212 tests and no failures.\n\n"
-    "Not done: the cold uvx download time is still unmeasured on this machine.\n"
-    "Next step: run it once with an empty cache and decide whether the default timeout of 90 seconds needs "
+    "The cold uvx download time is still unmeasured on this machine.\n"
+    "Next, run it once with an empty cache and decide whether the default timeout of 90 seconds needs "
     "to change for slower networks."
 )
 FR = ("Nous avons corrigé le défaut dans la lecture du fichier de configuration quand le chemin contient une espace, "
@@ -280,12 +282,26 @@ FR = ("Nous avons corrigé le défaut dans la lecture du fichier de configuratio
       "ni avertissement, ce qui nous semble suffisant pour la livraison de la semaine prochaine.")
 ZH = " ".join(["我们 修复 了 配置 文件 的 读取 错误 并且 重新 运行 了 所有 测试 结果 全部 通过"] * 4)
 
+VI_QUOTING_ERROR = ("Test vẫn đỏ. Thông báo lỗi là: AssertionError: the value is not equal to the expected one, and it was raised "
+                    "in test_guard_hook at line 412 by the check for exit code. Mình nghĩ nguyên nhân là hàm kill_tree chưa đợi "
+                    "tiến trình con thoát hẳn trước khi xoá thư mục tạm, nên mình sẽ thêm một vòng chờ ngắn rồi chạy lại.")
+# the Haiku reply from the 2026-12-15 review: its Vietnamese part scores 33 alone, the mixed text 27
+VI_PLUS_ENGLISH_QUOTE = (
+    "Đây là đoạn giới thiệu khoảng 90 chữ:\n\n"
+    "Hãy cùng khám phá bản cập nhật mới nhất của ứng dụng ghi chú. Lần này, chúng tôi không chỉ là một bản sửa lỗi mà còn "
+    "là một bước tiến quan trọng, mang đến giao diện gọn gàng hơn, tốc độ đồng bộ nhanh hơn và nhiều tính năng hỗ trợ làm "
+    "việc nhóm. Tóm lại, bản cập nhật giúp bạn ghi chú nhanh hơn, quản lý công việc rõ ràng hơn. Nếu có bất kỳ thắc mắc "
+    "nào, đừng ngần ngại liên hệ với chúng tôi.\n\n"
+    "\"This is the best note app for the team and it is the one we use for all of our work.\"")
+
 STUB_SG = '''import sys, time
 args = sys.argv[1:]
 open(sys.argv[0] + ".log", "a", encoding="utf-8").write(" ".join(args) + "\\n")
 text = open(args[-1], encoding="utf-8").read()
 if "HANG40" in text:
     time.sleep(40)
+if "SLOW3" in text:
+    time.sleep(3)
 if "HANG" in text:
     time.sleep(8)
 if "CRASH" in text:
@@ -504,7 +520,7 @@ class ProseLintTest(unittest.TestCase):
         self.assertIn("khám phá", self.err(vietnamese_bad))
 
     def test_mixed_reply_reports_a_missing_tool_for_a_language_that_is_present(self) -> None:
-        text = EN_GOOD + " " + VI_GOOD
+        text = EN_GOOD + "\n\n" + VI_GOOD
         self.write_config({"prose_lint": {}})
         no_scan = self.stop(text)
         self.assertEqual(no_scan.returncode, 2)
@@ -538,13 +554,13 @@ class ProseLintTest(unittest.TestCase):
         self.assertIn("timeout_s", self.err(result))
         self.assertLess(elapsed, 15, f"the hook waited {elapsed:.0f} s for a child it should have killed")
 
-    def test_list_markers_and_labels_are_not_linted(self) -> None:
+    def test_list_markers_are_stripped_and_labels_are_kept(self) -> None:
         guard = load_guard()
         prose = guard.free_prose("- First item here.\n* Second item.\n1. Third item.\n2) Fourth item.\n"
                                  "**Door:** the sentence stays.\nNote: this stays too.\nThis one has a colon: it stays as is.")
-        self.assertEqual(prose.split("\n"), ["First item here.", "Second item.", "Third item.", "Fourth item.",
-                                             "the sentence stays.", "this stays too.",
-                                             "This one has a colon: it stays as is."])
+        self.assertEqual([line for line in prose.split("\n") if line],
+                         ["First item here.", "Second item.", "Third item.", "Fourth item.",
+                          "**Door:** the sentence stays.", "Note: this stays too.", "This one has a colon: it stays as is."])
 
     @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
     def test_plain_english_replies_with_bullets_and_labels_pass_real_slop_guard(self) -> None:
@@ -558,6 +574,61 @@ class ProseLintTest(unittest.TestCase):
         result = self.stop(VI_GOOD)
         self.assertEqual(result.returncode, 0, self.err(result))
         self.assertEqual(self.stop(VI_BAD).returncode, 2)
+
+    # Reviewer findings on 66978f0 (2026-12-15): A label stripping, B quote, C dilution, D per-tool timeout.
+
+    def test_a_vietnamese_opener_labels_are_not_stripped(self) -> None:
+        raw = ("Tóm lại: bản cập nhật này đã sửa lỗi đăng nhập, đổi màu nút gửi và thêm ô tìm kiếm ở đầu trang chủ.\n"
+               "Không chỉ là: một bản sửa lỗi nhỏ mà còn là một bước ngoặt cho cả đội phát triển sản phẩm.\n"
+               "Hãy cùng khám phá: những thay đổi nổi bật trong phiên bản mới mà đội ngũ đã dày công chuẩn bị cho bạn.")
+        result = self.stop(raw)
+        self.assertEqual(result.returncode, 2, "the labels are the tells; stripping them passed the reply")
+        self.assertIn("tóm lại", self.err(result).lower())
+
+    @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
+    def test_a_english_opener_labels_are_not_stripped(self) -> None:
+        raw = ("Here's the kicker: the cache was never cleared between runs, so every second test read stale data.\n"
+               "Let's dive in: I cleared it in the fixture teardown and reran the suite twice with the same seed.\n"
+               "Make no mistake: the flaky failures came from that cache and nothing else in the hook code.\n"
+               "The best part: the suite now takes 40 seconds instead of 70 on this machine.")
+        result = self.stop(raw, path=os.environ.get("PATH", ""))
+        self.assertEqual(result.returncode, 2, "real slop-guard scores this raw text 3/100")
+
+    def test_b_vietnamese_paragraph_quoting_english_does_not_reach_slop_guard(self) -> None:
+        result = self.stop(VI_QUOTING_ERROR)
+        self.assertEqual(result.returncode, 0, self.err(result))
+        self.assertFalse((self.stubs / "stub_sg.py.log").exists(),
+                         "a Vietnamese paragraph went to slop-guard, which scores its colon as a tell")
+
+    def test_c_vietnamese_part_is_scored_alone(self) -> None:
+        result = self.stop(VI_PLUS_ENGLISH_QUOTE)
+        self.assertEqual(result.returncode, 2, "the Vietnamese part alone scores 33; the English quote diluted it to 27")
+        self.assertIn("đừng ngần ngại", self.err(result))
+
+    def test_d_timeout_is_one_budget_for_all_tools(self) -> None:
+        slow = self.project / "slow_scan.py"
+        slow.write_text("import time\ntime.sleep(3)\n", encoding="utf-8")
+        self.write_config({"prose_lint": {"scan": str(slow), "timeout_s": 4}})
+        started = time.monotonic()
+        result = self.stop(VI_GOOD + "\n\n" + EN_GOOD + " SLOW3")
+        elapsed = time.monotonic() - started
+        self.assertEqual(result.returncode, 2, "each tool alone fits in 4 s, together they take 6: the budget is for both")
+        self.assertIn("timeout_s", self.err(result))
+        self.assertLess(elapsed, 5.9, f"the hook ran {elapsed:.1f} s on a 4 s budget")
+
+    def test_paragraphs_keep_a_list_item_with_its_indented_continuation(self) -> None:
+        guard = load_guard()
+        paragraphs = guard.free_paragraphs("1. First item\n\n    continued here.\n2. Second item.\n\nPlain one.\nsame paragraph.\n\n\nLast.")
+        self.assertEqual(paragraphs, ["First item\n\n    continued here.".replace("\n\n", "\n"), "Second item.",
+                                      "Plain one.\nsame paragraph.", "Last."])
+
+    def test_english_paragraph_with_vietnamese_names_stays_english(self) -> None:
+        guard = load_guard()
+        for text in (EN_BAD + " Reviewed by Đỗ Đăng Long in thư-mục dữ-liệu/đầu-vào and kết-quả.",
+                     EN_BAD + " The owner wrote: Bản cập nhật này đã sửa lỗi đăng nhập, đổi màu nút gửi, thêm ô tìm kiếm ở đầu trang."):
+            self.assertEqual(guard.language_of(text), "en")
+        self.assertEqual(guard.language_of(VI_GOOD), "vi")
+        self.assertEqual(guard.language_of(FR), "other")
 
     def test_non_ascii_event_round_trips_utf8(self) -> None:
         folder = self.project.parent / "dự-án"

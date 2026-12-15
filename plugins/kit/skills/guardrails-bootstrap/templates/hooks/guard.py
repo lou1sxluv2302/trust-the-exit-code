@@ -58,18 +58,20 @@ is not a commit is reported, never silently ignored.
 
 Prose gate: with "prose_lint" on, Stop lints the main agent's last reply (event field
 last_assistant_message) with the tool for its language, as kit:prose-lint says: Vietnamese with the
-viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). A reply with both languages
-(an English reply with a Vietnamese name or quote) is linted by both tools and blocked if either fails. Fenced
-code, tables, headings, quotes, inline code, URLs, HTML tags, list markers and a leading "Label:" of up to 4
-words are stripped first (indented text is kept: it is mostly list continuation); a reply left with fewer than
-min_words (40) words, or in a language without a lint, is not linted. A failing lint exits 2 with the tool's hit
+viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). Each paragraph (and
+each list item) gets one language: Vietnamese when its words with a Vietnamese-only letter are at least as
+many as its English function words, so a quoted English error stays in a Vietnamese paragraph and a Vietnamese
+name in an English one. Each language is linted on its own paragraphs, and the reply is blocked if either fails.
+Fenced code, tables, headings, quotes, inline code, URLs, HTML tags and list markers are stripped first; leading
+labels and indented text stay (a label is often the tell itself; indented text is mostly list continuation). A
+reply left with fewer than min_words (40) words is not linted, nor a paragraph in a language without a lint. A failing lint exits 2 with the tool's hit
 list; the second Stop in a row (stop_hook_active) is let through, so one rewrite, or a kept hit named with its
 reason, ends the turn. That also means the reply sent after the review gate blocked is not linted: the gate
 blocks first, the next Stop is the second one and passes both gates. Subagent events (SubagentStop, or an event with agent_id) are never linted. A
 missing or wrong scan path, no uvx, a tool crash or timeout, or an event without last_assistant_message is
 reported (exit 2), never passed. Keys (all optional): scan (the absolute path of scan.py, or relative to the
-project root; the only way the hook finds it), vi_max (30), en_min (80), min_words (40), timeout_s (90, at most 110: the Stop hook times out at 120). A tool that outlives
-timeout_s is killed with its child processes.
+project root; the only way the hook finds it), vi_max (30), en_min (80), min_words (40), timeout_s (90, at most 110: the Stop hook times out at 120). timeout_s is one
+budget for all the tools of a Stop; a tool still running when it runs out is killed with its child processes.
 The review gate message comes first when both fail.
 
 Scope: "protected" stops Claude's file-editing tools only. A shell command (Bash/PowerShell) can
@@ -87,6 +89,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 from pathlib import Path
 
@@ -537,19 +540,21 @@ VIETNAMESE_ONLY = set("ăâđêôơưẠạẢảÃãẤấẦầẨẩẪẫẬ
 ENGLISH_WORDS = set("the and of to is in that it for with was are this be on as at by we".split())
 FENCE = re.compile(r"^\s*(```|~~~)")
 LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
-# "Label:" or "**Label:**" of up to 4 words opening a line or list item; a colon inside a sentence stays
-LABEL = re.compile(r"^\s*(?:\*\*|__)?(?:[^\s:]+\s+){0,3}[^\s:]+:(?:\*\*|__)?(?=\s|$)")
 TAG = re.compile(r"</?[A-Za-z][\w-]*(?:\s[^<>\n]*)?/?>")
 
 
-def free_prose(text: str) -> str:
-    """The reply minus what kit:prose-lint leaves out: fenced code, tables, headings, quotes, inline code, URLs, HTML
-    tags, the markers of list items and a short leading "Label:" (those count as tells and are not prose).
+def split_paragraphs(text: str) -> list[tuple[str, bool]]:
+    """The reply's paragraphs minus what kit:prose-lint leaves out: fenced code, tables, headings, quotes, inline
+    code, URLs, HTML tags and the markers of list items, each with whether a blank line or a left-out block comes
+    before it. Every list item starts a paragraph; a blank line ends one, except before an indented line that
+    continues a list item.
 
-    Indented blocks are kept: a chat reply writes code in fences, and a four-space indent is far more often the
-    continuation of a list item, so dropping it hid real prose from the lint (a missed tell is worse than linting an
-    indented code line, which carries no tells)."""
-    kept: list[str] = []
+    Leading labels ("Tóm lại:", "Here's the kicker:") stay: many are the very tells the lint looks for, and stripping
+    them passed replies that fail on their raw text. Indented blocks stay too: a chat reply writes code in fences,
+    and a four-space indent is far more often the continuation of a list item."""
+    paragraphs: list[tuple[list[str], bool]] = []
+    current: list[str] | None = None
+    in_item = gap = False
     fence: str | None = None
     for line in text.splitlines():
         marker = FENCE.match(line)
@@ -557,29 +562,57 @@ def free_prose(text: str) -> str:
             if marker and marker.group(1) == fence:
                 fence = None
             continue
-        if marker:
-            fence = marker.group(1)
+        if marker or line.lstrip().startswith(("|", "#", ">")):
+            fence = marker.group(1) if marker else None
+            current, gap = None, True
             continue
-        if line.lstrip().startswith(("|", "#", ">")):
+        if not line.strip():
+            gap = True
             continue
-        line = LIST_MARKER.sub("", line)
-        kept.append(LABEL.sub("", line).strip())
-    prose = "\n".join(kept)
-    prose = re.sub(r"`[^`\n]*`", " ", prose)
-    prose = re.sub(r"https?://\S+", " ", prose)
-    return TAG.sub(" ", prose)
+        if LIST_MARKER.match(line):
+            current, in_item = [LIST_MARKER.sub("", line).rstrip()], True
+            paragraphs.append((current, gap))
+        elif current is not None and (not gap or (in_item and line[:1].isspace())):
+            current.append(line.rstrip())
+        else:
+            current, in_item = [line.rstrip()], False
+            paragraphs.append((current, gap))
+        gap = False
+    cleaned = []
+    dropped = False
+    for lines, broken in paragraphs:
+        prose = re.sub(r"`[^`\n]*`", " ", "\n".join(lines))
+        prose = TAG.sub(" ", re.sub(r"https?://\S+", " ", prose))
+        if prose.strip():
+            cleaned.append((unicodedata.normalize("NFC", prose), broken or dropped))
+        dropped = not prose.strip()
+    return cleaned
 
 
-def languages_of(prose: str) -> list[str]:
-    """Every language in `prose` that has a lint: "vi" and/or "en" (a reply may hold both; each is linted)."""
-    letters = [ch for ch in prose if ch.isalpha()]
-    found = []
-    if sum(ch in VIETNAMESE_ONLY for ch in letters) * 100 >= len(letters) * 3 and letters:
-        found.append("vi")
-    words = re.findall(r"[a-z]+", prose.lower())
-    if len({w for w in words if w in ENGLISH_WORDS}) >= 3 and sum(w in ENGLISH_WORDS for w in words) >= 6:
-        found.append("en")
-    return found
+def join_paragraphs(paragraphs: list[tuple[str, bool]]) -> str:
+    """Rebuild text from split_paragraphs: a blank line where the reply had a break, a newline between adjacent list
+    items or lines (slop-guard scores paragraph lengths, and each list item as its own paragraph read as too uniform)."""
+    return "".join(("\n\n" if broken else "\n") * (i > 0) + prose for i, (prose, broken) in enumerate(paragraphs))
+
+
+def free_paragraphs(text: str) -> list[str]:
+    return [prose for prose, _ in split_paragraphs(text)]
+
+
+def free_prose(text: str) -> str:
+    return join_paragraphs(split_paragraphs(text))
+
+
+def language_of(paragraph: str) -> str:
+    """"vi", "en" or "other" (not linted). Vietnamese when words with a Vietnamese-only letter are at least as many as
+    English function words, so a Vietnamese paragraph quoting an English error stays Vietnamese and an English one
+    naming a Vietnamese person or folder stays English."""
+    words = re.findall(r"\w+", paragraph)
+    vietnamese = sum(any(ch in VIETNAMESE_ONLY for ch in word) for word in words)
+    english = sum(word.lower() in ENGLISH_WORDS for word in words)
+    if vietnamese and vietnamese >= english:
+        return "vi"
+    return "en" if english else "other"
 
 
 def prose_failure(what: str, fix: str) -> int:
@@ -602,8 +635,9 @@ def kill_tree(process: subprocess.Popen) -> None:
         pass
 
 
-def run_prose_tool(args: list[str], text: str, timeout: int, ctx: Context) -> tuple[int, str] | int:
-    """Run a lint tool on `text` (a UTF-8 temp file, last argument). (exit code, output), or 2 after reporting.
+def run_prose_tool(args: list[str], text: str, deadline: float, timeout: int, ctx: Context) -> tuple[int, str] | int:
+    """Run a lint tool on `text` (a UTF-8 temp file, last argument) until `deadline` (time.monotonic), which every
+    tool of one Stop shares: timeout_s is the budget for the whole gate. (exit code, output), or 2 after reporting.
 
     The tool gets its own process group and its output goes to a file, not a pipe: on a timeout the whole tree is
     killed and nothing waits on a pipe that a surviving grandchild still holds open."""
@@ -623,10 +657,11 @@ def run_prose_tool(args: list[str], text: str, timeout: int, ctx: Context) -> tu
             except OSError as error:
                 return prose_failure(f"cannot start {args[0]} ({error})", off)
             try:
-                process.wait(timeout=timeout)
+                process.wait(timeout=max(deadline - time.monotonic(), 0.01))
             except subprocess.TimeoutExpired:
                 kill_tree(process)
-                return prose_failure(f"the lint tool did not finish in {timeout} s (a first uvx run downloads it)",
+                return prose_failure(f"the lint tools did not finish in timeout_s ({timeout} s for all of them; a first "
+                                     "uvx run downloads slop-guard)",
                                      f"Raise prose_lint.timeout_s (at most 110), or run the command once by hand. {off}")
         output = log.read_bytes().decode("utf-8", errors="replace").strip()
     finally:
@@ -647,11 +682,19 @@ def prose_gate(ctx: Context, event: dict) -> int:
         return prose_failure(f"the Stop event has no last_assistant_message text (got {type(message).__name__}); the "
                              "prose gate needs a Claude Code version that sends it",
                              f"Update Claude Code, or remove prose_lint from {ctx.shown} to turn the gate off")
-    prose = unicodedata.normalize("NFC", free_prose(message))
-    if len(re.findall(r"\w+", prose)) < settings["min_words"]:
+    paragraphs = split_paragraphs(message)
+    if sum(len(re.findall(r"\w+", p)) for p, _ in paragraphs) < settings["min_words"]:
         return 0
+    # each language is linted on its own paragraphs: a quote in the other language neither dilutes nor adds tells
+    groups: dict[str, list[tuple[str, bool]]] = {}
+    previous = None
+    for paragraph, broken in paragraphs:
+        language = language_of(paragraph)
+        groups.setdefault(language, []).append((paragraph, broken or language != previous))
+        previous = language
+    deadline = time.monotonic() + settings["timeout_s"]
     failures = []
-    for language in languages_of(prose):
+    for language in [lang for lang in ("vi", "en") if lang in groups]:
         if language == "vi":
             scan = ctx.config["prose_lint"].get("scan")
             where = Path(scan) if scan else None
@@ -669,7 +712,7 @@ def prose_gate(ctx: Context, event: dict) -> int:
                 return prose_failure("uvx is not on PATH, and the English lint (slop-guard) runs through it",
                                      f"Install uv (https://docs.astral.sh/uv/), or remove prose_lint from {ctx.shown} to turn the gate off")
             args = [uvx, "--from", SLOP_GUARD, "sg", "-v", "-t", str(settings["en_min"])]
-        outcome = run_prose_tool(args, prose, settings["timeout_s"], ctx)
+        outcome = run_prose_tool(args, join_paragraphs(groups[language]), deadline, settings["timeout_s"], ctx)
         if isinstance(outcome, int):
             return outcome
         code, output = outcome
