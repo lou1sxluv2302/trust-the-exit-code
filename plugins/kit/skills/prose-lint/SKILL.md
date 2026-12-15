@@ -25,7 +25,7 @@ A required template makes the whole document fail by design (a filled `kit:pr` b
 
 - headings, labels and field names a template fixes (`**Door:**`, `Problem:`, table headers)
 - tables, code blocks, diffs, diagrams, tree sketches, HTML and CSS markup
-- terms a template, `GLOSSARY.md` or an ADR requires (`leverage`, `seam`, `deep module`)
+- terms the template you are filling, or an ADR, explicitly requires (for example the "Use exactly" list of improve-codebase-architecture's HTML-REPORT.md: `leverage`, `seam`). A required term that opens a list item goes together with its colon ("leverage: one interface" keeps "one interface"). A word that `GLOSSARY.md` merely defines is not excluded.
 
 Keep sentences and list items you wrote yourself.
 
