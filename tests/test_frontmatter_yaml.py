@@ -51,6 +51,34 @@ CASES: dict[str, dict] = FIXTURE_DATA["cases"]
 # (check() reports an ERROR containing <text> for the case written as an agent; "is not supported" is
 # the message for a frontmatter line the reader does not understand).
 DIVERGENCES: dict[str, tuple[str, str]] = {
+    "bad_skills_dash_no_space": (
+        "a value on the line after the key is not supported",
+        "error:is not supported",
+    ),
+    "bad_skills_dash_no_space_plain": (
+        "a value on the line after the key is not supported",
+        "error:is not supported",
+    ),
+    "bad_skills_scalar_then_item": (
+        "a value that continues on the next line is not supported",
+        "error:is not supported",
+    ),
+    "beyond_description_multiline_plain": (
+        "a plain scalar that continues on the next line is not supported",
+        "error:is not supported",
+    ),
+    "beyond_description_quoted_multiline": (
+        "a quoted scalar that continues on the next line is not supported",
+        "error:is not supported",
+    ),
+    "beyond_quoted_multiline_blank_line": (
+        "a quoted scalar that continues on the next line is not supported",
+        "error:is not supported",
+    ),
+    "beyond_quoted_multiline_two_blank_lines": (
+        "a quoted scalar that continues on the next line is not supported",
+        "error:is not supported",
+    ),
     "bad_skills_mapping": (
         "a mapping under a key a rule reads is not supported",
         "skills",
@@ -169,6 +197,8 @@ DIVERGENCE_PATTERNS: dict[str, tuple[str, str]] = {
     rf"gen_{KEYS}_value_(open_square|open_curly|anchor)": ("a flow collection or an anchor as a value is outside the subset", "error:is not supported"),
     rf"gen_{KEYS}_map_(valid|deeper_is_continuation)": ("a mapping under a key a rule reads is not supported: a name a rule looks for would hide in it", "error:is not supported"),
     r"gen_skills_null_(null|tilde|Null|NULL|null_comment|null_trailing_blank)": ("only an empty `skills:` is null for is_block_list (owner decision Q7: block list only)", "skills"),
+    rf"gen_{KEYS}_boolitem_\d+": ("a boolean word as a list item is not supported; quote it if it is text", "error:is not supported"),
+    rf"gen_{KEYS}_nextline_(plain|single|double|null|tilde|bool|plain_comment)": ("a value on the line after the key is not supported: put it on the key line, or use | or >", "error:is not supported"),
     r"gen_tools_map_disabled_tool": ("a mapping under tools would hide TodoWrite and Bash from every tools rule", "error:is not supported"),
 }
 
@@ -229,6 +259,9 @@ def disagreements(text: str, ref: dict) -> list[str]:
             items = [_scalar(v) for v in want]
             if got != items:
                 out.append(f"{key}: list {want!r} read as {got!r}")
+        elif isinstance(want, bool):
+            if got is not want:
+                out.append(f"{key}: {want!r} read as {got!r}")
         elif _squash(got) != _squash(_scalar(want)):
             out.append(f"{key}: {want!r} read as {got!r}")
     if "skills" in value:
