@@ -18,9 +18,12 @@ is $CLAUDE_PROJECT_DIR, then the cwd. If the root is a linked worktree with no c
 config of the main working tree (the first entry of `git worktree list`, when it is a real checkout
 with a .git inside; never a bare repo, never a folder beside or inside a git dir) is used; when both
 exist the worktree's wins. No config anywhere means the hook does nothing. post and stop use only the
-session's root. `pre` also checks the context of the edited file's own git tree (found from the
-nearest existing folder of the target; skipped outside git or when it is the same root), so a file in
-another checkout or repo is judged by that project's config too, and either one may block.
+session's root. `pre` also checks the project of the edited file itself, so a file in another checkout or
+repo is judged by that project's config too, and either one may block. That project is the git
+toplevel of the target's nearest existing folder (`git rev-parse --show-toplevel`); where git cannot run
+(a UNC loopback share) or finds nothing, the nearest folder above holding a real .git (a directory with a
+HEAD file, or a file starting `gitdir:`) is used, so a stray empty .git folder hides nothing. Both the
+target as resolved and as written (a link out of the repo does not hide it) are checked.
 A config that cannot be read or fails validation (invalid JSON, wrong types, unknown key) is reported
 with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
 allows an edit of that config file itself, so it can be fixed. A hook event with fields of the wrong
@@ -80,7 +83,7 @@ class Context:
             return path.as_posix()
         try:
             return path.resolve().relative_to(self.root.resolve()).as_posix()
-        except ValueError:
+        except (OSError, ValueError, RuntimeError):
             return path.as_posix()
 
     def load(self) -> None:
@@ -88,7 +91,7 @@ class Context:
             return
         try:
             self.config = validate(json.loads(self.path.read_text(encoding="utf-8-sig")))
-        except (ValueError, OSError) as error:
+        except (ValueError, OSError, RecursionError) as error:
             raise ConfigError(str(error)) from error
 
 
@@ -126,7 +129,7 @@ def find_config(root: Path) -> Path | None:
     if own.is_file():
         return own
     main = main_checkout(root)
-    if main and main.resolve() != root.resolve():
+    if main and not same_dir(main, root):
         fallback = main / ".claude" / "guardrails.json"
         if fallback.is_file():
             return fallback
@@ -145,6 +148,12 @@ def validate(config: object) -> dict:
     lint = config.get("lint", {})
     if not isinstance(lint, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in lint.items()):
         raise ConfigError(f"'lint' must be an object of glob -> command strings, got {lint!r}")
+    if "review_gate" in config:
+        gate = config["review_gate"]
+        base = gate.get("base", "main") if isinstance(gate, dict) else None
+        if not isinstance(base, str) or not base.strip():
+            raise ConfigError(f'review_gate must look like {{"base": "main"}}, got {gate!r}. '
+                              "Remove the key to turn the gate off")
     return config
 
 
@@ -156,21 +165,47 @@ def resolved(path: Path) -> Path:
         raise EventError(f"cannot resolve the path {str(path)[:80]!r}... ({error})") from error
 
 
-def same_file(a: os.stat_result, b: os.stat_result) -> bool:
+def same_file(a: os.stat_result, b: os.stat_result, a_path: Path | None = None, b_path: Path | None = None) -> bool:
+    """Same file by identity. An inode of 0 means unknown (FAT, exFAT, some SMB shares), not "equal": then
+    the real paths are compared, if the caller gave them."""
+    if a.st_ino == 0 or b.st_ino == 0:
+        if a_path is None or b_path is None:
+            return False
+        try:
+            return os.path.normcase(os.path.realpath(a_path)) == os.path.normcase(os.path.realpath(b_path))
+        except (OSError, ValueError):
+            return False
     return os.path.samestat(a, b)
 
 
-def locate(file_path: str, folder: Path) -> list[str] | None:
+def same_dir(a: Path, b: Path) -> bool:
+    try:
+        return same_file(os.stat(a), os.stat(b), a, b)
+    except OSError:
+        return False
+
+
+def as_written(file_path: str) -> Path:
+    """The target as the event wrote it, made absolute but with no link followed."""
+    try:
+        return Path(os.path.abspath(file_path))
+    except (OSError, ValueError) as error:
+        raise EventError(f"cannot place the path {file_path[:80]!r}... ({error})") from error
+
+
+def locate(file_path: str, folder: Path, lexical: bool) -> list[str] | None:
     """Where the target sits under `folder`, by file identity, not by spelling: the components below it, or None.
 
     One file has many names on Windows (drive, subst drive, \\\\?\\, \\\\localhost\\C$, \\\\[::1]\\C$, a volume
     GUID ...), so strings are never compared. Walk up from the target through its existing ancestors (the
-    target itself may not exist yet; the missing tail is kept) and ask whether one of them is `folder`."""
+    target itself may not exist yet; the missing tail is kept) and ask whether one of them is `folder`.
+    `lexical` walks the path as written (a link such as data -> elsewhere is not followed), otherwise the
+    resolved path: a file can sit under the folder by either name, and both must be judged."""
     try:
         wanted = os.stat(folder)
     except OSError:
         return None
-    current, tail, existed = resolved(Path(file_path)), [], False
+    current, tail, existed = (as_written(file_path) if lexical else resolved(Path(file_path))), [], False
     while True:
         try:
             here = os.stat(current)
@@ -178,7 +213,7 @@ def locate(file_path: str, folder: Path) -> list[str] | None:
             pass
         else:
             existed = True
-            if same_file(here, wanted):
+            if same_file(here, wanted, current, folder):
                 return tail[::-1]
         if current.parent == current:
             if not existed:
@@ -188,9 +223,15 @@ def locate(file_path: str, folder: Path) -> list[str] | None:
         current = current.parent
 
 
-def relative(file_path: str, project: Path) -> str:
-    inside = locate(file_path, project)
-    return "/".join(inside) if inside is not None else resolved(Path(file_path)).as_posix()
+def placements(file_path: str, folder: Path) -> list[list[str]]:
+    found = (locate(file_path, folder, lexical) for lexical in (False, True))
+    return [inside for inside in found if inside is not None]
+
+
+def relatives(file_path: str, project: Path) -> list[str]:
+    """The target's name(s) relative to the project, one per way it sits under it; outside it, its full paths."""
+    inside = ["/".join(parts) for parts in placements(file_path, project)]
+    return inside or [resolved(Path(file_path)).as_posix(), as_written(file_path).as_posix()]
 
 
 def matches(rel: str, pattern: str) -> bool:
@@ -214,31 +255,54 @@ def target_of(event: dict, *keys: str) -> str | None:
 
 
 def blocked_by(file_path: str, ctx: Context) -> str | None:
-    rel = relative(file_path, ctx.root)
-    for pattern in ctx.config.get("protected", []):
-        if matches(rel, pattern):
-            return (f"Blocked: '{rel}' matches protected pattern '{pattern}' in {ctx.shown}. "
-                    "Ask the user before changing it, or change the config if the rule is wrong.")
+    for rel in relatives(file_path, ctx.root):
+        for pattern in ctx.config.get("protected", []):
+            if matches(rel, pattern):
+                return (f"Blocked: '{rel}' matches protected pattern '{pattern}' in {ctx.shown}. "
+                        "Ask the user before changing it, or change the config if the rule is wrong.")
     return None
 
 
-def file_root(file_path: str) -> Path | None:
-    """The folder holding a .git entry nearest above the target (found by walking up, not by running git
-    there: git cannot run from some spellings, such as a UNC loopback share), or None outside a repo."""
-    current = resolved(Path(file_path)).parent
+def walk_to_repo(start: Path) -> Path | None:
+    """The nearest folder at or above `start` holding a real .git: a directory with a HEAD file, or a file
+    starting `gitdir:` (a linked worktree or submodule). An empty or stray .git is skipped, as git skips it."""
+    current = start
     while True:
-        if (current / ".git").exists():
+        entry = current / ".git"
+        try:
+            if entry.is_dir():
+                real = (entry / "HEAD").is_file()
+            else:
+                real = entry.is_file() and entry.read_bytes()[:7] == b"gitdir:"
+        except OSError:
+            real = False
+        if real:
             return current
         if current.parent == current:
             return None
         current = current.parent
 
 
+def nearest_folder(path: Path) -> Path:
+    current = path.parent
+    while not current.is_dir() and current.parent != current:
+        current = current.parent
+    return current
+
+
+def file_roots(file_path: str) -> list[Path]:
+    """The project(s) the target belongs to, as resolved and as written (see the module docstring)."""
+    start = nearest_folder(resolved(Path(file_path)))
+    top = git(start, "rev-parse", "--show-toplevel")
+    roots = [Path(top) if top else walk_to_repo(start), walk_to_repo(nearest_folder(as_written(file_path)))]
+    return [root for root in roots if root is not None]
+
+
 def is_config_file(file_path: str, ctx: Context) -> bool:
     """True when the target is this context's guardrails config (the root's own path or the one in use)."""
-    if locate(file_path, ctx.root) == [".claude", "guardrails.json"]:
+    if any(inside == [".claude", "guardrails.json"] for inside in placements(file_path, ctx.root)):
         return True
-    return bool(ctx.path) and locate(file_path, ctx.path.parent) == [ctx.path.name]
+    return bool(ctx.path) and any(inside == [ctx.path.name] for inside in placements(file_path, ctx.path.parent))
 
 
 def report(ctx: Context, error: ConfigError) -> int:
@@ -252,9 +316,9 @@ def pre(event: dict, session: Context) -> int:
     if not file_path:
         return 0
     contexts = [session]
-    other = file_root(file_path)
-    if other is not None and not same_file(os.stat(other), os.stat(session.root)):
-        contexts.append(Context(other, find_config(other), absolute=True))
+    for root in file_roots(file_path):
+        if not any(same_dir(root, known.root) for known in contexts):
+            contexts.append(Context(root, find_config(root), absolute=True))
     for ctx in contexts:
         try:
             if ctx is not session:
@@ -275,17 +339,29 @@ def post(event: dict, ctx: Context) -> int:
     if not file_path:
         return 0
     project = ctx.root
-    rel = relative(file_path, project)
+    rel = relatives(file_path, project)[0]
     for pattern, command in ctx.config.get("lint", {}).items():
         if not matches(rel, pattern):
             continue
-        args = [part.replace("{file}", rel) for part in shlex.split(command)]
+        try:
+            parts = shlex.split(command)
+        except ValueError as error:
+            parts, problem = [], str(error)
+        else:
+            problem = "it is empty"
+        if not parts:
+            print(f"Lint command for {pattern!r} cannot be run ({problem}): {command!r}", file=sys.stderr)
+            return 2
+        args = [part.replace("{file}", rel) for part in parts]
         # No shell: a file name can never inject a command. which() finds npx.cmd etc. on Windows.
         args[0] = shutil.which(args[0]) or args[0]
         try:
             result = subprocess.run(args, cwd=project, capture_output=True, text=True)
         except FileNotFoundError:
             print(f"Lint command not found for {rel}: {command}", file=sys.stderr)
+            return 2
+        except OSError as error:
+            print(f"Lint command could not run for {rel} ({error}): {command}", file=sys.stderr)
             return 2
         if result.returncode != 0:
             print(f"Lint failed for {rel} ({command}):\n{result.stdout}{result.stderr}".strip(), file=sys.stderr)
@@ -306,12 +382,7 @@ def stop(ctx: Context) -> int:
     config, root = ctx.config, ctx.root
     if "review_gate" not in config:
         return 0
-    gate = config["review_gate"]
-    base = gate.get("base", "main") if isinstance(gate, dict) else None
-    if not isinstance(base, str) or not base.strip():
-        print(f"Review gate: review_gate in {ctx.shown} must look like {{\"base\": \"main\"}}, got {gate!r}. "
-              "Fix it, or remove the key to turn the gate off.", file=sys.stderr)
-        return 2
+    base = config["review_gate"].get("base", "main")  # validated: an object, base a non-empty string
     head = git(root, "rev-parse", "HEAD")
     if not head:
         return 0
@@ -342,7 +413,7 @@ def main(argv: list[str]) -> int:
         event = json.loads(sys.stdin.read() or "{}")
         if not isinstance(event, dict):
             raise ValueError("expected a JSON object")
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:
         print(f"Guardrails: cannot read the hook event ({error}); protection did not run.", file=sys.stderr)
         return 2
     if mode == "stop" and event.get("stop_hook_active"):
