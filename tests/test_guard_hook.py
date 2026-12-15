@@ -309,6 +309,9 @@ VI_TELLS_LONG_QUOTE = (
     "was set by the user at the start of the run, so it is read twice and the second read is the one that wins\". "
     "Đừng ngần ngại liên hệ nếu cần hỗ trợ thêm.")
 
+EN_FENCE_MID_PARAGRAPH = 'We changed the parser so that it reads each line once and keeps the offsets it found, which makes the second pass cheaper on large files and removes a copy that the old code made for every block it saw in the input today.\n\nThe tests now cover the empty file, a file with only comments, and a file with a broken header line, and each of them checks the exact error message that the reader gives back to the caller when it stops early on bad input.\n\nWe also measured the run on the largest fixture we have and it went from four seconds to a little\n```\nx = 1\n```\nunder two, though most of that gain comes from the cache and not from the parser change itself, so we should keep both in place for now.\n\nTwo things are still open for the next round: the reader still loads the whole file into memory before it starts, and the error for a missing closing quote names the wrong line when the quote sits at the very end of the file being read.\n'
+EN_SLOP_FEW_FUNCTION_WORDS = 'Great question! Absolutely crucial insight here.\n\nDelve deeper: robust, seamless, cutting-edge solutions. Leverage synergy. Unlock transformative potential. Navigate complex landscapes. Foster meaningful collaboration. Elevate every workflow. Harness pivotal momentum. Embrace innovation. Streamline processes. Empower teams. Game-changer, truly.\n\nBottom line: a testament to excellence. Hope this helps! Let me know if you need anything else!\n'
+
 STUB_SG = '''import sys, time
 args = sys.argv[1:]
 open(sys.argv[0] + ".log", "a", encoding="utf-8").write(" ".join(args) + "\\n")
@@ -628,6 +631,22 @@ class ProseLintTest(unittest.TestCase):
         result = self.stop(EN_SLOP_VI_NAMES, path=os.environ.get("PATH", ""))
         self.assertEqual(result.returncode, 2, "raw slop-guard scores this 0/100 and scan.py passes it")
 
+    # Review of a927056: a dropped fence split a paragraph (old gate and raw slop-guard block this reply, 27/100).
+    def test_fence_inside_a_paragraph_does_not_split_it(self) -> None:
+        guard = load_guard()
+        self.assertEqual(guard.free_paragraphs("one two\n```\nx = 1\n```\nthree four\n| a | b |\nfive"),
+                         ["one two\nthree four\nfive"])
+
+    @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
+    def test_fence_inside_a_paragraph_keeps_the_slop_guard_score(self) -> None:
+        result = self.stop(EN_FENCE_MID_PARAGRAPH, path=os.environ.get("PATH", ""))
+        self.assertEqual(result.returncode, 2, "raw slop-guard scores this 27/100 (paragraph balance)")
+
+    @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
+    def test_english_slop_with_few_function_words_is_linted(self) -> None:
+        result = self.stop(EN_SLOP_FEW_FUNCTION_WORDS, path=os.environ.get("PATH", ""))
+        self.assertEqual(result.returncode, 2, "raw slop-guard scores this 0/100; no tool ran before")
+
     def test_vietnamese_tells_around_a_long_english_quote_reach_scan(self) -> None:
         result = self.stop(VI_TELLS_LONG_QUOTE)
         self.assertEqual(result.returncode, 2, "raw scan.py scores this 44/100")
@@ -645,7 +664,7 @@ class ProseLintTest(unittest.TestCase):
         started = time.monotonic()
         result = self.stop(VI_GOOD + "\n\n" + EN_GOOD + " SLOW3")
         elapsed = time.monotonic() - started
-        self.assertEqual(result.returncode, 2, "each tool alone fits in 4 s, together they take 6: the budget is for both")
+        self.assertEqual(result.returncode, 2, "each run alone fits in 4 s, together they take more: the budget is for all of them")
         self.assertIn("timeout_s", self.err(result))
         self.assertLess(elapsed, 5.9, f"the hook ran {elapsed:.1f} s on a 4 s budget")
 

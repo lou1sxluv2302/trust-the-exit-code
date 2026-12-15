@@ -59,7 +59,8 @@ is not a commit is reported, never silently ignored.
 Prose gate: with "prose_lint" on, Stop lints the main agent's last reply (event field
 last_assistant_message) with the tool for its language, as kit:prose-lint says: Vietnamese with the
 viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). Each tool lints
-the whole reply when its language is in it (an English reply with a Vietnamese name or quote goes to both), and
+the whole reply when its language is in it (a reply whose letters are at least 3% Vietnamese-only goes to scan.py, so an English reply with a long
+Vietnamese quote goes to both), and
 scan.py also lints the Vietnamese paragraphs alone, so an English quote cannot dilute their score; the reply is
 blocked if any run fails. A Vietnamese paragraph quoting English can be blocked by slop-guard (a known false block).
 Fenced code, tables, headings, quotes, inline code, URLs, HTML tags and list markers are stripped first; leading
@@ -537,7 +538,8 @@ def review_gate(ctx: Context) -> int:
 
 
 VIETNAMESE_ONLY = set("ăâđêôơưẠạẢảÃãẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊịỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹĂÂĐÊÔƠƯ")
-ENGLISH_WORDS = set("the and of to is in that it for with was are this be on as at by we".split())
+# a reply of slop phrases has few of these; "a", "you", "if", "i" catch it without matching French or Vietnamese
+ENGLISH_WORDS = set("the and of to is in that it for with was are this be on as at by we a an i you your our if not".split())
 FENCE = re.compile(r"^\s*(```|~~~)")
 LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 TAG = re.compile(r"</?[A-Za-z][\w-]*(?:\s[^<>\n]*)?/?>")
@@ -564,8 +566,7 @@ def split_paragraphs(text: str) -> list[tuple[str, bool]]:
             continue
         if marker or line.lstrip().startswith(("|", "#", ">")):
             fence = marker.group(1) if marker else None
-            current, gap = None, True
-            continue
+            continue  # dropped, not a break: a fence inside a paragraph must not split it (slop-guard scores lengths)
         if not line.strip():
             gap = True
             continue
@@ -610,7 +611,7 @@ def languages_of(prose: str) -> list[str]:
     if letters and sum(ch in VIETNAMESE_ONLY for ch in letters) * 100 >= len(letters) * 3:
         found.append("vi")
     words = re.findall(r"[a-z]+", prose.lower())
-    if len({w for w in words if w in ENGLISH_WORDS}) >= 3 and sum(w in ENGLISH_WORDS for w in words) >= 6:
+    if len({w for w in words if w in ENGLISH_WORDS}) >= 3:
         found.append("en")
     return found
 
