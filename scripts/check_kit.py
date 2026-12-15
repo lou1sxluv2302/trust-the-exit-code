@@ -180,6 +180,12 @@ def _block_scalar(header: str, body: list[str]) -> tuple[str, bool]:
     digit = next((int(c) for c in header if c.isdigit()), None)
     first = next((l for l in body if l.strip()), None)
     indent = digit if digit else (len(first) - len(first.lstrip(" ")) if first is not None else 0)
+    if digit is None:  # YAML: a blank line before the first text line may not be indented more than that line
+        for line in body:
+            if line.strip():
+                break
+            if len(line) > indent:
+                return "", False
     rows = []
     for line in body:
         if not line.strip():
@@ -396,7 +402,7 @@ def _read(lines: list[str]) -> tuple[dict[str, object], list[str]]:
                 k += 1
             value, ok = _block_scalar(head, lines[i:k])
             if not ok:
-                bad(start, "a block scalar line is indented less than its first line")
+                bad(start, "a block scalar line is indented less than its first line, or a leading blank line is indented more than it")
             data[key] = value
             i = k
             continue
