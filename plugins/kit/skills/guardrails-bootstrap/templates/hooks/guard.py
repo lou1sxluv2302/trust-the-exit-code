@@ -20,7 +20,7 @@ with a .git inside; never a bare repo, never a folder beside or inside a git dir
 exist the worktree's wins. No config anywhere means the hook does nothing. post and stop use only the
 session's root. `pre` also checks every project that encloses the edited file, so a file in another
 checkout or repo, or in a submodule or nested repo of the session's project, is judged by the config of each
-one, and any one may block: a nested .git can add rules, and remove one only by a forged worktree inside a .git dir (see below). The enclosing projects are the git
+one, and any one may block: a nested .git can add rules, and remove one only by a forged linked worktree (see below). The enclosing projects are the git
 toplevel of the target's nearest existing folder (`git rev-parse --show-toplevel`) plus every folder above it
 holding a real .git (a directory with a HEAD file, or a file starting `gitdir:`; a stray empty .git folder
 does not count), up to the filesystem root. Both the target as resolved and as written (a link out of the
@@ -30,8 +30,9 @@ nothing. The one project left out is the same repository as a linked worktree ne
 worktrees under <main>/.claude/worktrees/, and the main checkout's patterns must not be matched against that
 path. The worktree's own context, with its fallback to the main checkout's config, covers it. A .git file
 counts as a linked worktree only if its admin dir is <common git dir>/worktrees/<name> (the common dir named
-by file identity, holding a HEAD) and that admin dir names the .git file back; writing such an admin dir
-needs a write inside a .git dir, which this hook does not guard. A submodule,
+by file identity, holding a HEAD) and that admin dir names the .git file back (by file identity). Forging one
+needs a write inside a .git dir or a hard link to a real worktree's .git file (a shell command); neither is
+guarded by this hook, which covers Claude's file-editing tools only. A submodule,
 a nested repo or a .git file that cannot be verified is a distinct repository and keeps both configs.
 A config that cannot be read or fails validation (invalid JSON, wrong types, unknown key) is reported
 with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
