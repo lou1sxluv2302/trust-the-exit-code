@@ -25,9 +25,9 @@ A config that cannot be read or fails validation (invalid JSON, wrong types, unk
 with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
 allows an edit of that config file itself, so it can be fixed. A hook event with fields of the wrong
 type, or a target path that cannot be resolved, is reported the same way (exit 2), because exit 1
-would not block anything. On Windows the target is resolved first and then respelled plainly (extended-length prefix and
-admin-share forms removed, an unresolvable Volume or GLOBALROOT form refused), so every name of one
-file is judged alike.
+would not block anything. A target is placed under a root by file
+identity (os.stat on its existing ancestors), never by comparing spellings, so every Windows name of one
+file (drive, subst, extended-length, admin share, UNC loopback, volume GUID) is judged alike.
 
 Exit code 2 = block (pre), send the lint output back to Claude (post), or keep Claude working
 (stop). Exit 0 = fine.
@@ -48,7 +48,6 @@ import json
 import os
 import shlex
 import shutil
-import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -149,44 +148,49 @@ def validate(config: object) -> dict:
     return config
 
 
-def plain_path(file_path: str) -> str:
-    """Spell a resolved Windows path the plain way: no `\\\\?\\` prefix, and an admin share of this machine
-    (`\\\\localhost\\C$\\x`) as the drive path it is (`C:\\x`). Pure string work."""
-    if len(file_path) >= 4 and file_path[0] in "\\/" and file_path[1] in "\\/" and file_path[2] == "?" and file_path[3] in "\\/":
-        rest = file_path[4:]
-        file_path = file_path[:2] + rest[4:] if rest[:3].lower() == "unc" and rest[3:4] in ("\\", "/") else rest
-    parts = file_path.replace("/", "\\").split("\\")
-    local = {"localhost", "127.0.0.1", ".", socket.gethostname().lower()}
-    if len(parts) >= 4 and parts[0] == "" and parts[1] == "" and parts[2].lower() in local \
-            and len(parts[3]) == 2 and parts[3][0].isalpha() and parts[3][1] == "$":
-        return parts[3][0].upper() + ":\\" + "\\".join(parts[4:])
-    return file_path
-
-
 def resolved(path: Path) -> Path:
-    """Path.resolve(), with the errors a hostile or absurd path can raise reported as a malformed event.
-
-    On Windows the resolved path is respelled plainly (see plain_path) because one file has many names. The
-    original is resolved first: stripping a prefix before resolving would turn `\\\\?\\Volume{guid}\\x` into a
-    relative path judged under the cwd. A form resolve() leaves unresolved is refused, never guessed."""
+    """Path.resolve(), with the errors a hostile or absurd path can raise reported as a malformed event."""
     try:
-        result = path.resolve()
+        return path.resolve()
     except (OSError, ValueError, RuntimeError) as error:
         raise EventError(f"cannot resolve the path {str(path)[:80]!r}... ({error})") from error
-    if os.name != "nt":
-        return result
-    plain = Path(plain_path(str(result)))
-    if not plain.drive:
-        raise EventError(f"cannot tell which file {str(path)[:80]!r} names")
-    return plain
+
+
+def same_file(a: os.stat_result, b: os.stat_result) -> bool:
+    return os.path.samestat(a, b)
+
+
+def locate(file_path: str, folder: Path) -> list[str] | None:
+    """Where the target sits under `folder`, by file identity, not by spelling: the components below it, or None.
+
+    One file has many names on Windows (drive, subst drive, \\\\?\\, \\\\localhost\\C$, \\\\[::1]\\C$, a volume
+    GUID ...), so strings are never compared. Walk up from the target through its existing ancestors (the
+    target itself may not exist yet; the missing tail is kept) and ask whether one of them is `folder`."""
+    try:
+        wanted = os.stat(folder)
+    except OSError:
+        return None
+    current, tail, existed = resolved(Path(file_path)), [], False
+    while True:
+        try:
+            here = os.stat(current)
+        except OSError:
+            pass
+        else:
+            existed = True
+            if same_file(here, wanted):
+                return tail[::-1]
+        if current.parent == current:
+            if not existed:
+                raise EventError(f"no part of {file_path[:80]!r} exists, so it cannot be placed")
+            return None
+        tail.append(current.name)
+        current = current.parent
 
 
 def relative(file_path: str, project: Path) -> str:
-    path = Path(file_path)
-    try:
-        return resolved(path).relative_to(resolved(project)).as_posix()
-    except ValueError:
-        return resolved(path).as_posix()
+    inside = locate(file_path, project)
+    return "/".join(inside) if inside is not None else resolved(Path(file_path)).as_posix()
 
 
 def matches(rel: str, pattern: str) -> bool:
@@ -219,20 +223,22 @@ def blocked_by(file_path: str, ctx: Context) -> str | None:
 
 
 def file_root(file_path: str) -> Path | None:
-    """Git toplevel of the tree the target file lives in (nearest existing folder), or None outside git."""
-    folder = resolved(Path(file_path)).parent
-    while not folder.exists() and folder != folder.parent:
-        folder = folder.parent
-    top = git(folder, "rev-parse", "--show-toplevel")
-    return Path(top) if top else None
+    """The folder holding a .git entry nearest above the target (found by walking up, not by running git
+    there: git cannot run from some spellings, such as a UNC loopback share), or None outside a repo."""
+    current = resolved(Path(file_path)).parent
+    while True:
+        if (current / ".git").exists():
+            return current
+        if current.parent == current:
+            return None
+        current = current.parent
 
 
 def is_config_file(file_path: str, ctx: Context) -> bool:
-    """True when the target is this context's guardrails config (its own path or the one in use)."""
-    candidates = {resolved(ctx.root / ".claude" / "guardrails.json")}
-    if ctx.path:
-        candidates.add(resolved(ctx.path))
-    return resolved(Path(file_path)) in candidates
+    """True when the target is this context's guardrails config (the root's own path or the one in use)."""
+    if locate(file_path, ctx.root) == [".claude", "guardrails.json"]:
+        return True
+    return bool(ctx.path) and locate(file_path, ctx.path.parent) == [ctx.path.name]
 
 
 def report(ctx: Context, error: ConfigError) -> int:
@@ -247,7 +253,7 @@ def pre(event: dict, session: Context) -> int:
         return 0
     contexts = [session]
     other = file_root(file_path)
-    if other is not None and other.resolve() != session.root.resolve():
+    if other is not None and not same_file(os.stat(other), os.stat(session.root)):
         contexts.append(Context(other, find_config(other), absolute=True))
     for ctx in contexts:
         try:

@@ -1,7 +1,6 @@
 """Behaviour of the guard.py hook template, driven through its CLI like Claude Code does."""
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import re
@@ -502,6 +501,19 @@ class ProjectContextTest(unittest.TestCase):
             "device": "\\\\.\\" + base,
             "nt namespace": "\\??\\" + base,
         }
+        self.unreachable: dict[str, str] = {}
+        for name, host in (("loopback [::1] share", "[::1]"), ("loopback ::1 share", "::1")):
+            share = "\\\\" + host + "\\" + drive[0] + "$" + rest
+            if os.path.isdir(share):
+                forms[name] = share
+            else:
+                self.unreachable[name] = f"{share} is not reachable on this machine"
+        letter = next((c for c in "ZYXWVUTSRQPONM" if not os.path.exists(c + ":\\")), None)
+        if letter and subprocess.run(["subst", letter + ":", base], capture_output=True).returncode == 0:
+            self.addCleanup(subprocess.run, ["subst", letter + ":", "/d"], capture_output=True)
+            forms["subst drive"] = letter + ":"
+        else:
+            self.unreachable["subst drive"] = "subst is not available"
         buf = ctypes.create_unicode_buffer(1024)
         if ctypes.windll.kernel32.QueryDosDeviceW(drive, buf, 1024):
             forms["GLOBALROOT"] = "\\\\?\\GLOBALROOT" + buf.value + rest
@@ -522,11 +534,27 @@ class ProjectContextTest(unittest.TestCase):
                     event = {"cwd": str(self.project), "tool_input": {"file_path": directory + "\\" + target}}
                     result = self.run_event("pre", event)
                     self.assertEqual(result.returncode, expected, result.stderr)
+        for name, reason in self.unreachable.items():
+            with self.subTest(form=name):
+                self.skipTest(reason)
         self.write_config("{not json")
         for name in ("plain", "extended", "extended, forward slashes"):
             with self.subTest(form=name, case="config self-exemption"):
                 event = {"cwd": str(self.project), "tool_input": {"file_path": forms[name] + "\\.claude\\guardrails.json"}}
                 self.assertEqual(self.run_event("pre", event).returncode, 0)
+
+    def test_file_repo_is_found_through_a_spelling_git_cannot_use(self) -> None:
+        if os.name != "nt":
+            self.skipTest("UNC loopback shares only exist on Windows")
+        base = str(self.project.resolve())
+        share = "\\\\[::1]\\" + base[0] + "$" + base[2:]
+        if not os.path.isdir(share):
+            self.skipTest(f"{share} is not reachable on this machine")
+        other = self.make_other_repo({"protected": ["unrelated/**"]})
+        event = {"cwd": str(other), "tool_input": {"file_path": share + "\\data\\raw\\x.csv"}}
+        result = self.run_event("pre", event)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("protected pattern", result.stderr)
 
     def test_unresolved_volume_path_fails_closed(self) -> None:
         if os.name != "nt":
@@ -560,32 +588,6 @@ class ProjectContextTest(unittest.TestCase):
                 result = self.run_event(mode, {"cwd": str(self.project), "tool_input": {"file_path": str(loop / "f.txt")}})
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
-
-
-def load_guard():
-    spec = importlib.util.spec_from_file_location("guard_under_test", GUARD)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-class PlainPathTest(unittest.TestCase):
-    def test_extended_length_prefixes_are_stripped(self) -> None:
-        plain = load_guard().plain_path
-        cases = {
-            "\\\\?\\C:\\repo\\data\\x.csv": "C:\\repo\\data\\x.csv",
-            "//?/C:/repo/data/x.csv": "C:/repo/data/x.csv",
-            "\\\\?\\UNC\\srv\\share\\a.txt": "\\\\srv\\share\\a.txt",
-            "//?/UNC/srv/share/a.txt": "//srv/share/a.txt",
-            "\\\\?\\unc\\srv\\share\\a.txt": "\\\\srv\\share\\a.txt",
-            "\\\\?\\UNC\\localhost\\D$\\data\\x.csv": "D:\\data\\x.csv",
-            "\\\\localhost\\c$": "C:\\",
-            "C:\\plain\\a.txt": "C:\\plain\\a.txt",
-            "/usr/a.txt": "/usr/a.txt",
-        }
-        for raw, expected in cases.items():
-            with self.subTest(raw=raw):
-                self.assertEqual(plain(raw), expected)
 
 
 class WorktreeLayoutTest(unittest.TestCase):
