@@ -25,7 +25,9 @@ A config that cannot be read or fails validation (invalid JSON, wrong types, unk
 with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
 allows an edit of that config file itself, so it can be fixed. A hook event with fields of the wrong
 type, or a target path that cannot be resolved, is reported the same way (exit 2), because exit 1
-would not block anything. A Windows extended-length prefix (`\\\\?\\`, `//?/`) is stripped from the target first.
+would not block anything. On Windows the target is resolved first and then respelled plainly (extended-length prefix and
+admin-share forms removed, an unresolvable Volume or GLOBALROOT form refused), so every name of one
+file is judged alike.
 
 Exit code 2 = block (pre), send the lint output back to Claude (post), or keep Claude working
 (stop). Exit 0 = fine.
@@ -46,6 +48,7 @@ import json
 import os
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -147,21 +150,35 @@ def validate(config: object) -> dict:
 
 
 def plain_path(file_path: str) -> str:
-    """Strip the Windows extended-length prefix (`\\\\?\\`, `//?/`), which names the same file as the plain path."""
+    """Spell a resolved Windows path the plain way: no `\\\\?\\` prefix, and an admin share of this machine
+    (`\\\\localhost\\C$\\x`) as the drive path it is (`C:\\x`). Pure string work."""
     if len(file_path) >= 4 and file_path[0] in "\\/" and file_path[1] in "\\/" and file_path[2] == "?" and file_path[3] in "\\/":
         rest = file_path[4:]
-        if rest[:3].lower() == "unc" and rest[3:4] in ("\\", "/"):
-            return file_path[0] + file_path[1] + rest[4:]
-        return rest
+        file_path = file_path[:2] + rest[4:] if rest[:3].lower() == "unc" and rest[3:4] in ("\\", "/") else rest
+    parts = file_path.replace("/", "\\").split("\\")
+    local = {"localhost", "127.0.0.1", ".", socket.gethostname().lower()}
+    if len(parts) >= 4 and parts[0] == "" and parts[1] == "" and parts[2].lower() in local \
+            and len(parts[3]) == 2 and parts[3][0].isalpha() and parts[3][1] == "$":
+        return parts[3][0].upper() + ":\\" + "\\".join(parts[4:])
     return file_path
 
 
 def resolved(path: Path) -> Path:
-    """Path.resolve(), with the errors a hostile or absurd path can raise reported as a malformed event."""
+    """Path.resolve(), with the errors a hostile or absurd path can raise reported as a malformed event.
+
+    On Windows the resolved path is respelled plainly (see plain_path) because one file has many names. The
+    original is resolved first: stripping a prefix before resolving would turn `\\\\?\\Volume{guid}\\x` into a
+    relative path judged under the cwd. A form resolve() leaves unresolved is refused, never guessed."""
     try:
-        return path.resolve()
-    except (OSError, ValueError) as error:
+        result = path.resolve()
+    except (OSError, ValueError, RuntimeError) as error:
         raise EventError(f"cannot resolve the path {str(path)[:80]!r}... ({error})") from error
+    if os.name != "nt":
+        return result
+    plain = Path(plain_path(str(result)))
+    if not plain.drive:
+        raise EventError(f"cannot tell which file {str(path)[:80]!r} names")
+    return plain
 
 
 def relative(file_path: str, project: Path) -> str:
@@ -169,7 +186,7 @@ def relative(file_path: str, project: Path) -> str:
     try:
         return resolved(path).relative_to(resolved(project)).as_posix()
     except ValueError:
-        return path.as_posix()
+        return resolved(path).as_posix()
 
 
 def matches(rel: str, pattern: str) -> bool:
@@ -189,7 +206,7 @@ def target_of(event: dict, *keys: str) -> str | None:
         if value and "\x00" in value:
             raise EventError(f"tool_input.{key} contains a NUL byte")
     found = next((tool_input[key] for key in keys if tool_input.get(key)), None)
-    return plain_path(found) if found else None
+    return found or None
 
 
 def blocked_by(file_path: str, ctx: Context) -> str | None:
