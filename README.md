@@ -13,7 +13,7 @@ Install once at user scope and every project on the machine sees the kit.
 claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
 claude plugin install kit@claude-agent-kit
 
-# from a clone, to change the kit (read in place: `git pull` and the next session uses it)
+# from a clone, to change the kit
 claude plugin marketplace add /path/to/trust-the-exit-code
 claude plugin install kit@claude-agent-kit
 
@@ -43,7 +43,7 @@ For a team, declare the marketplace and plugin in the project's `.claude/setting
 
 Requirements and caveats:
 - Start `claude` from the project root. Started in a subfolder, Claude Code loads none of the project's `.claude/settings.json`, so the guardrail hooks and the `permissions.deny` rules are off, and nothing warns you.
-- Tested on Claude Code 2.1.278 to 2.1.347; older versions may lack `disallowedTools` or `isolation: worktree` for agents.
+- Agents tested on Claude Code 2.1.278, hooks and settings on 2.1.347; older versions may lack `disallowedTools` or `isolation: worktree` for agents.
 - Ten agents run on `sonnet`; `coordinator`, `critic`, `adversarial-reviewer` and `ui-reviewer` use the session's model.
 - `maintainer` preloads `simplify`, `report-writer` preloads `dataviz` and `ui-reviewer` preloads `ui-ux-pro-max`, which the kit does not ship ([external-skills.txt](plugins/kit/external-skills.txt)). Without them the agents still work, minus that skill. Prose for people goes through `prose-lint` (used by `report-writer`, `orchestrate`, `pr`): it lints English with [slop-guard](https://github.com/eric-tramel/slop-guard) through `uvx` (needs [uv](https://docs.astral.sh/uv/)); without uv it reports the lint as not run. Vietnamese goes through the forked `viet-nhu-nguoi` skill and its `scan.py` instead (Python only).
 
