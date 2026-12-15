@@ -60,6 +60,18 @@ class Finding:
         return f"{self.level} {self.path}: {self.message}"
 
 
+# A block-list item: spaces only (YAML forbids tabs in indentation), zero indent allowed, as in
+# YAML a list may sit at the same indent as its key.
+BLOCK_ITEM_RE = re.compile(r"^ *-[ \t]+(\S.*)$")
+KEY_RE = re.compile(r"^([A-Za-z][\w-]*):[ \t]*(.*)$")
+
+
+def _key_value(pair: re.Match[str]) -> str:
+    """The value after `key:`, with a whole-value YAML comment (`key: # note`) read as empty."""
+    value = pair.group(2).rstrip()
+    return "" if value.startswith("#") else value
+
+
 def parse_frontmatter(text: str) -> dict[str, object] | None:
     """Parse the YAML subset used by agents and skills: scalars, quoted scalars, block lists."""
     if not text.startswith("---"):
@@ -74,7 +86,7 @@ def parse_frontmatter(text: str) -> dict[str, object] | None:
     for raw in lines[1:end]:
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
-        item = re.match(r"^\s+-\s+(.*)$", raw)
+        item = BLOCK_ITEM_RE.match(raw)
         if item and key is not None:
             current = data.get(key)
             if not isinstance(current, list):
@@ -82,10 +94,11 @@ def parse_frontmatter(text: str) -> dict[str, object] | None:
                 data[key] = current
             current.append(_unquote(item.group(1)))
             continue
-        pair = re.match(r"^([A-Za-z][\w-]*):\s*(.*)$", raw)
+        pair = KEY_RE.match(raw)
         if pair:
             key = pair.group(1)
-            data[key] = _unquote(pair.group(2)) if pair.group(2) else []
+            value = _key_value(pair)
+            data[key] = _unquote(value) if value else []
         # nested mappings (e.g. metadata:) are kept as raw keys only
     return data
 
@@ -103,12 +116,12 @@ def is_block_list(text: str, key: str) -> bool:
     for raw in lines[1:end]:
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
-        pair = re.match(r"^([A-Za-z][\w-]*):\s*(.*)$", raw)
+        pair = KEY_RE.match(raw)
         if pair:
             inside = pair.group(1) == key
-            if inside and pair.group(2):
+            if inside and _key_value(pair):
                 return False
-        elif inside and not re.match(r"^\s+-\s+\S", raw):
+        elif inside and not BLOCK_ITEM_RE.match(raw):
             return False
     return True
 

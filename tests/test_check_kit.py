@@ -301,6 +301,35 @@ class CheckKitTest(unittest.TestCase):
         self._skills_form("skills:")
         self.assertEqual(self.repo.errors(), [])
 
+    def test_agent_skills_comment_on_key_line_is_a_block_list(self) -> None:
+        self._user_only_beta()
+        self._skills_form("skills: # preloaded\n  - kit:beta")
+        errors = self.repo.errors()
+        self.assertTrue(any("preloads 'kit:beta'" in e for e in errors), errors)
+        self.assertFalse(any("block list" in e for e in errors), errors)
+
+    def test_agent_skills_zero_indent_items_are_a_block_list(self) -> None:
+        self._user_only_beta()
+        self._skills_form("skills:\n- kit:alpha\n- kit:beta")
+        self.assertFailsWith("preloads 'kit:beta'")
+
+    def test_agent_skills_comment_and_blank_lines_inside_the_list_pass(self) -> None:
+        self._skills_form("skills:\n  # the vocabulary\n  - kit:alpha\n\n  - kit:alpha")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_agent_skills_tab_indented_item_fails(self) -> None:
+        self._skills_form("skills:\n\t- kit:alpha")
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_agent_skills_repeated_key_with_scalar_fails(self) -> None:
+        self._skills_form("skills:\n  - kit:alpha\nmodel: sonnet\nskills: kit:alpha")
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_is_block_list_reads_crlf_frontmatter(self) -> None:
+        mapping = "---\r\nname: probe\r\nskills:\r\n  alpha: x\r\n---\r\n"
+        self.assertFalse(check_kit.is_block_list(mapping, "skills"))
+        self.assertTrue(check_kit.is_block_list(mapping.replace("alpha: x", "- kit:alpha"), "skills"))
+
     def test_valid_multi_entry_coordinator_passes(self) -> None:
         self.repo.write("plugins/kit/agents/builder.md", GOOD_AGENT.format(name="builder"))
         self.repo.write("plugins/kit/agents/coordinator.md", COORDINATOR.format(tools="Agent(kit:probe, kit:builder), Read"))
