@@ -2,12 +2,18 @@
 from __future__ import annotations
 
 import json
+import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+SETTINGS = Path(__file__).resolve().parents[1] / "plugins/kit/skills/guardrails-bootstrap/templates/settings.json"
+# A session running these tests may have it set; the hook must not pick it up by accident.
+os.environ.pop("CLAUDE_PROJECT_DIR", None)
 GUARD = Path(__file__).resolve().parents[1] / "plugins/kit/skills/guardrails-bootstrap/templates/hooks/guard.py"
 
 
@@ -212,6 +218,146 @@ class ReviewGateTest(unittest.TestCase):
         self.record(sha, cwd=tree)
         self.assertEqual(self.stop(cwd=self.project).returncode, 0)
         self.assertEqual(self.stop(cwd=tree).returncode, 0)
+
+
+class ProjectContextTest(unittest.TestCase):
+    """Every mode resolves the project root and config the same way, and reports a broken config."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self._tmp.name) / "repo"
+        self.project.mkdir()
+        git(self.project, "init", "-q", "-b", "main")
+        git(self.project, "config", "user.email", "t@example.com")
+        git(self.project, "config", "user.name", "t")
+        git(self.project, "config", "commit.gpgsign", "false")
+        (self.project / ".claude").mkdir()
+        (self.project / "src").mkdir()
+        (self.project / "README").write_text("x", encoding="utf-8")
+        git(self.project, "add", "README")
+        git(self.project, "commit", "-q", "-m", "base")
+        self.lint_fail = f'"{sys.executable}" -c "import sys; sys.exit(1)"'
+        self.write_config({"protected": ["data/raw/**"], "lint": {"*.bad": self.lint_fail}})
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write_config(self, config, root: Path | None = None) -> None:
+        target = (root or self.project) / ".claude/guardrails.json"
+        target.parent.mkdir(exist_ok=True)
+        target.write_text(config if isinstance(config, str) else json.dumps(config), encoding="utf-8")
+
+    def run_hook(self, mode: str, file_path: str, cwd: Path | None = None, root: Path | None = None,
+                 env: dict | None = None) -> subprocess.CompletedProcess:
+        base = root or self.project
+        event = {"cwd": str(cwd or base), "tool_name": "Edit", "tool_input": {"file_path": str(base / file_path)}}
+        return subprocess.run([sys.executable, str(GUARD), mode], input=json.dumps(event), capture_output=True,
+                              text=True, env=env)
+
+    def test_pre_blocks_from_a_subfolder(self) -> None:
+        result = self.run_hook("pre", "data/raw/f.csv", cwd=self.project / "src")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("protected", result.stderr)
+
+    def test_post_lints_from_a_subfolder(self) -> None:
+        result = self.run_hook("post", "src/x.bad", cwd=self.project / "src")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Lint failed", result.stderr)
+
+    def test_post_lint_runs_in_the_project_root_with_a_relative_file(self) -> None:
+        probe = f'"{sys.executable}" -c "import os, sys; sys.exit(0 if os.path.exists(sys.argv[1]) else 1)" {{file}}'
+        self.write_config({"lint": {"*.txt": probe}})
+        (self.project / "src/a.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(self.run_hook("post", "src/a.txt", cwd=self.project / "src").returncode, 0)
+
+    def test_broken_config_is_reported_in_every_mode(self) -> None:
+        cases = {
+            "invalid json": "{not json",
+            "top level list": "[]",
+            "protected as string": {"protected": "data/raw/**"},
+            "protected with non-string": {"protected": ["a", 1]},
+            "lint as list": {"lint": ["ruff"]},
+            "lint with non-string value": {"lint": {"*.py": 1}},
+            "unknown key": {"protectd": ["x"]},
+        }
+        for name, config in cases.items():
+            self.write_config(config)
+            for mode in ("pre", "post", "stop"):
+                with self.subTest(case=name, mode=mode):
+                    if mode == "stop":
+                        event = {"cwd": str(self.project), "stop_hook_active": False}
+                        result = subprocess.run([sys.executable, str(GUARD), "stop"], input=json.dumps(event),
+                                                capture_output=True, text=True)
+                    else:
+                        result = self.run_hook(mode, "src/a.py")
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn("guardrails.json", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+
+    def test_protected_string_is_not_iterated_per_character(self) -> None:
+        self.write_config({"protected": "data/raw/**"})
+        result = self.run_hook("pre", "src/a.py")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("protected", result.stderr)
+        self.assertIn("list", result.stderr)
+
+    def test_underscore_keys_are_ignored(self) -> None:
+        self.write_config({"_comment": "notes", "protected": ["data/raw/**"]})
+        self.assertEqual(self.run_hook("pre", "src/a.py").returncode, 0)
+        self.assertEqual(self.run_hook("pre", "data/raw/f.csv").returncode, 2)
+
+    def test_pre_allows_editing_the_broken_config_itself(self) -> None:
+        self.write_config("{not json")
+        self.assertEqual(self.run_hook("pre", ".claude/guardrails.json", cwd=self.project / "src").returncode, 0)
+        self.assertEqual(self.run_hook("pre", "src/a.py").returncode, 2)
+
+    def test_invalid_event_json_is_reported_not_crashed(self) -> None:
+        result = subprocess.run([sys.executable, str(GUARD), "pre"], input="{nope", capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_worktree_without_config_uses_the_main_checkouts(self) -> None:
+        tree = Path(self._tmp.name) / "tree"
+        git(self.project, "worktree", "add", "-q", "--detach", str(tree))
+        self.assertFalse((tree / ".claude/guardrails.json").exists())
+        result = self.run_hook("pre", "data/raw/f.csv", cwd=tree, root=tree)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("protected", result.stderr)
+
+    def test_worktree_with_its_own_config_wins(self) -> None:
+        tree = Path(self._tmp.name) / "tree"
+        git(self.project, "worktree", "add", "-q", "--detach", str(tree))
+        self.write_config({"protected": ["other/**"]}, root=tree)
+        self.assertEqual(self.run_hook("pre", "data/raw/f.csv", cwd=tree, root=tree).returncode, 0)
+        self.assertEqual(self.run_hook("pre", "other/f.csv", cwd=tree, root=tree).returncode, 2)
+
+    def test_outside_git_falls_back_to_claude_project_dir(self) -> None:
+        plain = Path(self._tmp.name) / "plain"
+        (plain / "sub").mkdir(parents=True)
+        self.write_config({"protected": ["data/raw/**"]}, root=plain)
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(plain)}
+        result = self.run_hook("pre", "data/raw/f.csv", cwd=plain / "sub", root=plain, env=env)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("protected", result.stderr)
+
+    def test_settings_commands_work_from_a_subfolder(self) -> None:
+        """Run the template's own hook commands through bash, as Claude Code does, from a subfolder."""
+        if shutil.which("bash") is None:
+            self.skipTest("bash is not on PATH")
+        hooks = self.project / ".claude/hooks"
+        hooks.mkdir()
+        shutil.copy(GUARD, hooks / "guard.py")
+        settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        # The template says `python`; CI images may only have `python3`, so run the same command with this interpreter.
+        command = re.sub(r"^python ", f'"{Path(sys.executable).as_posix()}" ', command)
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.project)}
+        for file_path, expected in (("data/raw/f.csv", 2), ("src/a.py", 0)):
+            with self.subTest(file=file_path):
+                event = {"cwd": str(self.project / "src"), "tool_input": {"file_path": str(self.project / file_path)}}
+                result = subprocess.run(["bash", "-c", command], cwd=self.project / "src", env=env,
+                                        input=json.dumps(event), capture_output=True, text=True)
+                self.assertEqual(result.returncode, expected, result.stderr)
 
 
 if __name__ == "__main__":
