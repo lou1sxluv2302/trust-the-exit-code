@@ -562,7 +562,7 @@ def check_prose_lint(kit: Kit) -> list[Finding]:
             if required:
                 out.append(Finding("ERROR", _rel(kit.root, path), "listed in PROSE_LINT_FILES but missing; fix the list"))
             continue
-        if "kit:prose-lint" not in path.read_text(encoding="utf-8"):
+        if "prose-lint" not in KIT_REF_RE.findall(path.read_text(encoding="utf-8")):
             out.append(Finding("ERROR", _rel(kit.root, path),
                                "delivers prose for people: must reference kit:prose-lint"))
     return out
