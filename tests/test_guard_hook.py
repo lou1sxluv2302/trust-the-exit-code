@@ -238,6 +238,260 @@ class ReviewGateTest(unittest.TestCase):
         self.assertEqual(self.stop(cwd=tree).returncode, 0)
 
 
+SCAN = Path(__file__).resolve().parents[1] / "plugins/kit/skills/viet-nhu-nguoi/scripts/scan.py"
+
+VI_BAD = (
+    "Bản cập nhật này không chỉ là một bản sửa lỗi mà còn là một bước tiến lớn. Hãy cùng khám phá những thay đổi "
+    "mới để khám phá thêm nhiều điều thú vị. Đừng ngần ngại liên hệ nếu cần hỗ trợ. Tóm lại, đây là một bước tiến "
+    "đáng kể cho toàn bộ hệ thống của chúng ta."
+)
+VI_GOOD = (
+    "Tôi đã sửa lỗi đọc tệp cấu hình khi đường dẫn có dấu cách. Bộ kiểm tra chạy xong, bốn mươi hai bài thử đều qua. "
+    "Tôi chưa thử trên macOS vì máy này chỉ có Windows. Lỗi nằm ở hàm tách đường dẫn, nó cắt chuỗi tại khoảng trắng "
+    "đầu tiên. Giờ nó giữ nguyên cả chuỗi và có một bài thử riêng cho trường hợp đó."
+)
+EN_BAD = (
+    "This release is a groundbreaking step for the project, and the team is proud of what it brings to all of the "
+    "people who use it every day. We fixed the parser, we added the missing tests, and we checked the result on the "
+    "real files that the users sent to us in the last month, so that it is safe to ship."
+)
+EN_GOOD = EN_BAD.replace("groundbreaking ", "")
+FR = ("Nous avons corrigé le défaut dans la lecture du fichier de configuration quand le chemin contient une espace, "
+      "puis nous avons relancé tous les tests sur la machine de développement et ils ont réussi sans aucune erreur "
+      "ni avertissement, ce qui nous semble suffisant pour la livraison de la semaine prochaine.")
+ZH = " ".join(["我们 修复 了 配置 文件 的 读取 错误 并且 重新 运行 了 所有 测试 结果 全部 通过"] * 4)
+
+STUB_SG = '''import sys, time
+args = sys.argv[1:]
+open(sys.argv[0] + ".log", "a", encoding="utf-8").write(" ".join(args) + "\\n")
+text = open(args[-1], encoding="utf-8").read()
+if "HANG" in text:
+    time.sleep(8)
+if "CRASH" in text:
+    sys.exit(3)
+if "groundbreaking" in text:
+    print("Cut 'groundbreaking'")
+    sys.exit(1)
+sys.exit(0)
+'''
+
+
+class ProseLintTest(unittest.TestCase):
+    """`guard.py stop` with `prose_lint` on lints the last message the main agent wrote."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self._tmp.name) / "proj"
+        (self.project / ".claude").mkdir(parents=True)
+        self.write_config({"prose_lint": {"scan": str(SCAN)}})
+        self.stubs = Path(self._tmp.name) / "stubs"
+        self.stubs.mkdir()
+        (self.stubs / "stub_sg.py").write_text(STUB_SG, encoding="utf-8")
+        if os.name == "nt":
+            (self.stubs / "uvx.bat").write_text(f'@"{sys.executable}" "%~dp0stub_sg.py" %*\r\n', encoding="utf-8")
+        else:
+            launcher = self.stubs / "uvx"
+            launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{self.stubs}/stub_sg.py" "$@"\n', encoding="utf-8")
+            launcher.chmod(0o755)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write_config(self, config: dict) -> None:
+        (self.project / ".claude/guardrails.json").write_text(json.dumps(config), encoding="utf-8")
+
+    def path(self, stub: bool = True, uvx: bool = True) -> str:
+        """PATH for the hook: the stub uvx first, or with every real uvx taken out."""
+        keep = [p for p in os.environ.get("PATH", "").split(os.pathsep)
+                if p and not (Path(p) / "uvx").exists() and not (Path(p) / "uvx.exe").exists()]
+        return os.pathsep.join(([str(self.stubs)] if stub and uvx else []) + keep)
+
+    def stop(self, message: object = "", *, active: bool = False, extra: dict | None = None, path: str | None = None,
+             config_path: bool = True, raw: bytes | None = None) -> subprocess.CompletedProcess:
+        event = {"cwd": str(self.project), "hook_event_name": "Stop", "stop_hook_active": active}
+        if message is not None:
+            event["last_assistant_message"] = message
+        event.update(extra or {})
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+        env["PATH"] = path if path is not None else self.path()
+        data = raw if raw is not None else json.dumps(event, ensure_ascii=False).encode("utf-8")
+        return subprocess.run([sys.executable, str(GUARD), "stop"], input=data, capture_output=True, env=env)
+
+    @staticmethod
+    def err(result: subprocess.CompletedProcess) -> str:
+        return result.stderr.decode("utf-8", errors="replace")
+
+    def test_prose_lint_off_is_a_no_op(self) -> None:
+        self.write_config({"protected": [".env"]})
+        result = self.stop(VI_BAD)
+        self.assertEqual(result.returncode, 0, self.err(result))
+        self.assertEqual(result.stderr, b"")
+
+    def test_vietnamese_tells_block_with_hits(self) -> None:
+        result = self.stop(VI_BAD)
+        self.assertEqual(result.returncode, 2)
+        err = self.err(result)
+        self.assertIn("khám phá", err)
+        self.assertIn("đừng ngần ngại", err)
+        self.assertRegex(err, r"\d+/100")
+        self.assertIn("kit:prose-lint", err)
+
+    def test_clean_vietnamese_passes(self) -> None:
+        result = self.stop(VI_GOOD)
+        self.assertEqual(result.returncode, 0, self.err(result))
+        self.assertEqual(result.stderr, b"")
+
+    def test_english_tells_block(self) -> None:
+        result = self.stop(EN_BAD)
+        self.assertEqual(result.returncode, 2, self.err(result))
+        self.assertIn("groundbreaking", self.err(result))
+        log = (self.stubs / "stub_sg.py.log").read_text(encoding="utf-8")
+        self.assertIn("--from slop-guard==0.5.0 sg -v -t 80 ", log)
+
+    def test_english_clean_passes(self) -> None:
+        result = self.stop(EN_GOOD)
+        self.assertEqual(result.returncode, 0, self.err(result))
+
+    @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
+    def test_english_real_slop_guard(self) -> None:
+        stuffed = ("This groundbreaking and robust solution is not just a fix, but a comprehensive, seamless, "
+                   "game-changing leap forward that will empower every team to unlock their full potential and "
+                   "navigate the ever-evolving landscape with confidence, and we are thrilled to delve into it.")
+        result = self.stop(stuffed, path=os.environ.get("PATH", ""))
+        self.assertEqual(result.returncode, 2, self.err(result))
+        self.assertIn("groundbreaking", self.err(result).lower())
+
+    def test_only_free_prose_is_linted(self) -> None:
+        lines = VI_BAD.split(". ")
+        wrappers = {
+            "fence": lambda: "```\n" + "\n".join(lines) + "\n```",
+            "table": lambda: "\n".join(f"| {line} | x |" for line in lines),
+            "heading": lambda: "\n".join(f"## {line}" for line in lines),
+            "quote": lambda: "\n".join(f"> {line}" for line in lines),
+            "inline": lambda: "\n".join(f"`{line}`" for line in lines),
+        }
+        self.assertEqual(self.stop(VI_GOOD + "\n\n" + "\n".join(lines)).returncode, 2, "the bare tells must block")
+        for name, wrap in wrappers.items():
+            with self.subTest(name):
+                result = self.stop(VI_GOOD + "\n\n" + wrap())
+                self.assertEqual(result.returncode, 0, self.err(result))
+
+    def test_short_message_is_skipped(self) -> None:
+        short = "Hãy cùng khám phá bước tiến này, đừng ngần ngại."
+        self.assertEqual(self.stop(short).returncode, 0)
+        self.assertEqual(self.stop(short + " " + VI_BAD).returncode, 2)  # the same tells over the threshold
+        self.write_config({"prose_lint": {"scan": str(SCAN), "min_words": 5}})
+        self.assertEqual(self.stop(short).returncode, 2)
+
+    def test_unsupported_language_is_skipped(self) -> None:
+        for name, text in (("french", FR), ("chinese", ZH)):
+            with self.subTest(name):
+                result = self.stop(text)
+                self.assertEqual(result.returncode, 0, self.err(result))
+
+    def test_second_stop_is_let_through_when_prose_fails(self) -> None:
+        self.assertEqual(self.stop(VI_BAD).returncode, 2)
+        self.assertEqual(self.stop(VI_BAD, active=True).returncode, 0)
+
+    def test_subagent_events_are_not_linted(self) -> None:
+        self.assertEqual(self.stop(VI_BAD, extra={"hook_event_name": "SubagentStop"}).returncode, 0)
+        self.assertEqual(self.stop(VI_BAD, extra={"agent_id": "a1b2"}).returncode, 0)
+
+    def test_missing_message_field_is_reported(self) -> None:
+        for message in (None, 7, ["x"]):
+            with self.subTest(message=message):
+                result = self.stop(message)
+                self.assertEqual(result.returncode, 2)
+                err = self.err(result)
+                self.assertIn("last_assistant_message", err)
+                self.assertIn("prose_lint", err)
+        self.assertEqual(self.stop(None, active=True).returncode, 0)
+
+    def test_missing_scan_is_reported_not_passed(self) -> None:
+        cases = {"no scan key": {"prose_lint": {}},
+                 "wrong absolute": {"prose_lint": {"scan": str(self.project / "nope" / "scan.py")}},
+                 "wrong relative": {"prose_lint": {"scan": "nope/scan.py"}}}
+        for name, config in cases.items():
+            with self.subTest(name):
+                self.write_config(config)
+                result = self.stop(VI_GOOD)
+                self.assertEqual(result.returncode, 2)
+                err = self.err(result)
+                self.assertIn("prose_lint.scan", err)
+                self.assertIn("viet-nhu-nguoi", err)
+                self.assertNotIn("Traceback", err)
+
+    def test_relative_scan_resolves_from_the_project_root(self) -> None:
+        shutil.copytree(SCAN.parent, self.project / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+        self.write_config({"prose_lint": {"scan": "tools/scan.py"}})
+        self.assertEqual(self.stop(VI_BAD).returncode, 2)
+        self.assertEqual(self.stop(VI_GOOD).returncode, 0)
+
+    def test_missing_uvx_is_reported_not_passed(self) -> None:
+        result = self.stop(EN_GOOD, path=self.path(uvx=False))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("uv", self.err(result))
+        self.assertIn("prose_lint", self.err(result))
+
+    def test_tool_failure_is_reported(self) -> None:
+        crash = self.stop(EN_GOOD + " CRASH")
+        self.assertEqual(crash.returncode, 2)
+        self.assertIn("exit 3", self.err(crash))
+        self.write_config({"prose_lint": {"scan": str(SCAN), "timeout_s": 1}})
+        hang = self.stop(EN_GOOD + " HANG")
+        self.assertEqual(hang.returncode, 2)
+        self.assertIn("timeout_s", self.err(hang))
+        broken = self.project / "broken.py"
+        broken.write_text("import sys; sys.exit(5)\n", encoding="utf-8")
+        self.write_config({"prose_lint": {"scan": str(broken)}})
+        self.assertEqual(self.stop(VI_GOOD).returncode, 2)
+
+    def test_prose_lint_config_is_validated(self) -> None:
+        bad = [True, "on", [], {"min_words": "40"}, {"min_words": True}, {"min_words": 0}, {"vi_max": 101},
+               {"vi_max": -1}, {"en_min": 1.5}, {"timeout_s": 0}, {"timeout_s": 601}, {"scan": ""}, {"scan": 3},
+               {"nope": 1}]
+        for value in bad:
+            with self.subTest(value=value):
+                self.write_config({"prose_lint": value})
+                result = self.stop(VI_GOOD)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("prose_lint", self.err(result))
+                self.assertNotIn("Traceback", self.err(result))
+        self.write_config({"prose_lint": {"min_words": 40, "vi_max": 0, "en_min": 100, "timeout_s": 600, "scan": "x"}})
+        self.assertNotIn("prose_lint", self.err(self.stop(EN_GOOD)))
+
+    def test_non_ascii_event_round_trips_utf8(self) -> None:
+        folder = self.project.parent / "dự-án"
+        folder.mkdir()
+        (folder / ".claude").mkdir()
+        (folder / ".claude/guardrails.json").write_text(json.dumps({"prose_lint": {"scan": str(SCAN)}}), encoding="utf-8")
+        event = {"cwd": str(folder), "hook_event_name": "Stop", "stop_hook_active": False, "last_assistant_message": VI_BAD}
+        result = self.stop(raw=json.dumps(event, ensure_ascii=False).encode("utf-8"))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("đừng ngần ngại", result.stderr.decode("utf-8"))
+
+    def test_review_gate_message_comes_first(self) -> None:
+        git(self.project, "init", "-q", "-b", "main")
+        git(self.project, "config", "user.email", "t@example.com")
+        git(self.project, "config", "user.name", "t")
+        git(self.project, "config", "commit.gpgsign", "false")
+        self.write_config({"review_gate": {"base": "main"}, "prose_lint": {"scan": str(SCAN)}})
+        git(self.project, "add", ".")
+        git(self.project, "commit", "-q", "-m", "base")
+        git(self.project, "checkout", "-q", "-b", "feature")
+        (self.project / "b.txt").write_text("x", encoding="utf-8")
+        git(self.project, "add", "b.txt")
+        git(self.project, "commit", "-q", "-m", "work")
+        self.assertIn("Review gate", self.err(self.stop(VI_BAD)))
+
+    def test_template_settings_wire_stop_only(self) -> None:
+        hooks = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]
+        self.assertEqual(sorted(hooks), ["PostToolUse", "PreToolUse", "Stop"])
+        stop = hooks["Stop"][0]["hooks"][0]
+        self.assertTrue(stop["command"].endswith("guard.py stop"))
+        self.assertEqual(stop["timeout"], 120)
+
+
 class ProjectContextTest(unittest.TestCase):
     """Every mode resolves the project root and config the same way, and reports a broken config."""
 

@@ -50,4 +50,4 @@ After you have checked a review of the branch's last commit against the real fil
 3. **Findings** from agents, each with evidence, and how disagreements were settled.
 4. **Not verified: owner must check**: steps no agent could run (render in the real product, the platform's validator, production data), each as an exact action and what to look at. Say "reviewed statically" when nothing was rendered or run.
 5. **Known limitations** outside the spec.
-6. **Lint the prose for people before delivering it.** The final report, a PR description and an HTML or README report go through `kit:prose-lint` (call the Skill tool with it): it picks the lint by language, lists what to leave out and how to name a kept hit. Briefs, subagent reports and review records are not linted.
+6. **Lint the prose for people before delivering it.** The final report, a PR description and an HTML or README report go through `kit:prose-lint` (call the Skill tool with it): it picks the lint by language, lists what to leave out and how to name a kept hit. In a repo with `prose_lint` on, the Stop hook enforces this on every long reply. Briefs, subagent reports and review records are not linted.
