@@ -333,6 +333,30 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha").replace("---\n\n", "metadata:\n\tauthor: x\n---\n\n", 1))
         self.assertFailsWith("alpha/SKILL.md: frontmatter is indented with a tab")
 
+    def test_tab_check_reads_the_same_frontmatter_as_the_parser(self) -> None:
+        for opener in ("--- ", "----"):
+            with self.subTest(opener=opener):
+                agent = GOOD_AGENT.format(name="probe").replace("---\n", opener + "\n", 1)
+                self.repo.write("plugins/kit/agents/probe.md", agent.replace("tools: Read, Grep", "tools:\n\t- TodoWrite"))
+                self.assertFailsWith("probe.md: frontmatter is indented with a tab")
+
+    def test_space_then_tab_indent_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("tools: Read, Grep", "tools:\n \t- Read"))
+        self.assertFailsWith("probe.md: frontmatter is indented with a tab")
+
+    def test_tab_inside_a_value_or_in_the_body_passes(self) -> None:
+        agent = GOOD_AGENT.format(name="probe").replace("tools: Read, Grep", "tools: Read,\tGrep") + "\tindented body line\n"
+        self.repo.write("plugins/kit/agents/probe.md", agent)
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_agent_skills_deeper_second_item_fails(self) -> None:
+        self._skills_form("skills:\n  - kit:alpha\n    - kit:alpha")
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_agent_skills_repeated_key_may_change_indent(self) -> None:
+        self._skills_form("skills:\n  - kit:alpha\nmodel: sonnet\nskills:\n- kit:alpha")
+        self.assertEqual(self.repo.errors(), [])
+
     def test_agent_skills_mixed_item_indent_fails(self) -> None:
         self._skills_form("skills:\n  - kit:alpha\n- kit:alpha")
         self.assertFailsWith("skills must be a YAML block list")

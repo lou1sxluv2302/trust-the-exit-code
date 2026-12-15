@@ -74,18 +74,9 @@ def _key_value(pair: re.Match[str]) -> str:
     return "" if value.startswith("#") and after_space else value
 
 
-def tab_indented(text: str) -> bool:
-    """True if a frontmatter line is indented with a tab. YAML forbids it, and parse_frontmatter
-    would drop the line silently (a tab-indented tools item would escape every tools rule)."""
-    lines = text.splitlines()
-    if not lines or lines[0] != "---" or "---" not in lines[1:]:
-        return False
-    end = lines[1:].index("---") + 1
-    return any("\t" in raw[: len(raw) - len(raw.lstrip())] for raw in lines[1:end])
-
-
-def parse_frontmatter(text: str) -> dict[str, object] | None:
-    """Parse the YAML subset used by agents and skills: scalars, quoted scalars, block lists."""
+def frontmatter_lines(text: str) -> list[str] | None:
+    """The lines between the opening `---` and the closing `---` line, or None if there is no
+    frontmatter. The one reader of the bounds: every frontmatter parser here goes through it."""
     if not text.startswith("---"):
         return None
     lines = text.splitlines()
@@ -93,9 +84,23 @@ def parse_frontmatter(text: str) -> dict[str, object] | None:
         end = lines[1:].index("---") + 1
     except ValueError:
         return None
+    return lines[1:end]
+
+
+def tab_indented(text: str) -> bool:
+    """True if a frontmatter line is indented with a tab. YAML forbids it, and parse_frontmatter
+    would drop the line silently (a tab-indented tools item would escape every tools rule)."""
+    return any("\t" in raw[: len(raw) - len(raw.lstrip())] for raw in frontmatter_lines(text) or [])
+
+
+def parse_frontmatter(text: str) -> dict[str, object] | None:
+    """Parse the YAML subset used by agents and skills: scalars, quoted scalars, block lists."""
+    lines = frontmatter_lines(text)
+    if lines is None:
+        return None
     data: dict[str, object] = {}
     key: str | None = None
-    for raw in lines[1:end]:
+    for raw in lines:
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
         item = BLOCK_ITEM_RE.match(raw)
@@ -119,14 +124,12 @@ def is_block_list(text: str, key: str) -> bool:
     """True if `key:` in the frontmatter is empty (YAML null) or followed only by `- item` lines.
     parse_frontmatter turns an unmatched indented line or an empty quoted value into [], so a
     mapping, `-item` (no space) or `''` would look like an empty list without this."""
-    lines = text.splitlines()
-    try:
-        end = lines[1:].index("---") + 1
-    except ValueError:
+    lines = frontmatter_lines(text)
+    if lines is None:
         return True
     inside = False
     indent: int | None = None  # every item of one list sits at the same indent
-    for raw in lines[1:end]:
+    for raw in lines:
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
         pair = KEY_RE.match(raw)
@@ -348,7 +351,7 @@ def check_skills(kit: Kit) -> list[Finding]:
             out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
             continue
         if skill.tab_indented:
-            out.append(Finding("ERROR", rel, "frontmatter is indented with a tab; YAML allows spaces only, and the line would be ignored"))
+            out.append(Finding("ERROR", rel, "frontmatter is indented with a tab; YAML allows spaces only, and the parser here would skip that line"))
         if fm.get("name") != skill.name:
             out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal folder name '{skill.name}'"))
         if not fm.get("description"):
@@ -365,7 +368,7 @@ def check_agents(kit: Kit) -> list[Finding]:
             out.append(Finding("ERROR", rel, "missing YAML frontmatter"))
             continue
         if agent.tab_indented:
-            out.append(Finding("ERROR", rel, "frontmatter is indented with a tab; YAML allows spaces only, and the line would be ignored"))
+            out.append(Finding("ERROR", rel, "frontmatter is indented with a tab; YAML allows spaces only, and the parser here would skip that line"))
         if fm.get("name") != agent.name:
             out.append(Finding("ERROR", rel, f"name '{fm.get('name')}' must equal file name '{agent.name}'"))
         if not fm.get("description"):
