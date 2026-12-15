@@ -74,13 +74,19 @@ def _key_value(pair: re.Match[str]) -> str:
     return "" if value.startswith("#") and after_space else value
 
 
+def _split_lines(text: str) -> list[str]:
+    """Split on the line breaks YAML knows (LF, CRLF, CR) only: str.splitlines also splits on form feed
+    and other separators, which would hide a control character from the reader."""
+    return re.split(r"\r\n|\r|\n", text)
+
+
 def frontmatter_lines(text: str) -> list[str] | None:
     """The lines between the opening `---` and the closing `---` line, or None if there is no
     frontmatter. Both lines are exactly `---` (a `----` or `--- ` opener is not accepted: YAML
     tools disagree on it). The one reader of the bounds: every frontmatter parser here goes through it."""
     if not text.startswith("---"):
         return None
-    lines = text.splitlines()
+    lines = _split_lines(text)
     if lines[0] != "---":
         return None
     try:
@@ -107,7 +113,7 @@ def frontmatter_problems(text: str) -> list[str]:
     """One message per frontmatter line the reader does not understand, so nothing is dropped silently."""
     if not text.startswith("---"):
         return []
-    first = text.splitlines()[0]
+    first = _split_lines(text)[0]
     if first != "---":
         return [f"frontmatter line 1: {first!r} is not supported (the opener must be exactly ---)"]
     lines = frontmatter_lines(text)
@@ -290,18 +296,35 @@ def _check_nested(rows: list[tuple[int, str]], bad) -> None:
             elif not BLOCK_HEADER_RE.match(_plain(value)):
                 if (why := _value_problem(value)):
                     bad(idx, why)
-                for sub_idx, sub_line in sub:
-                    if MAP_LINE_RE.match(sub_line) or COLON_SPACE_RE.search(_plain(sub_line.strip())):
-                        bad(sub_idx, "a mapping under a value")
+                for sub_idx, _sub_line in sub:
+                    bad(sub_idx, f"a value that continues on the next line; {NEXT_LINE_HINT}")
     else:
-        for n, (idx, line) in enumerate(rows):
-            why = _value_problem(line) if n == 0 else None
-            if why or (n and COLON_SPACE_RE.search(_plain(line.strip()))):
-                bad(idx, why or "a colon followed by a space inside a plain value; quote the value")
+        for idx, _line in rows:
+            bad(idx, NEXT_LINE_HINT)
+
+
+CONTROL_RE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f  ￾￿]")  # PyYAML rejects these, or reads them as line breaks
+BOOL_TRUE = {"yes", "Yes", "YES", "true", "True", "TRUE", "on", "On", "ON"}  # YAML 1.1, as PyYAML resolves them
+BOOL_FALSE = {"no", "No", "NO", "false", "False", "FALSE", "off", "Off", "OFF"}
+NEXT_LINE_HINT = "put the value on the key line, or use | or >"
+
+
+def _typed(value: str) -> object:
+    """A plain scalar as YAML 1.1 types it, as far as a rule can tell: null is [], the boolean words are
+    bools (so `disable-model-invocation: yes` is true and `memory: off` is false), anything else is text."""
+    if value in NULLS:
+        return []
+    if value in BOOL_TRUE:
+        return True
+    if value in BOOL_FALSE:
+        return False
+    return value
 
 
 def _read(lines: list[str]) -> tuple[dict[str, object], list[str]]:
-    """(data, problems) for the frontmatter lines (the opener is file line 1)."""
+    """(data, problems) for the frontmatter lines (the opener is file line 1). A value is one line:
+    a plain or quoted scalar on the key line, a block scalar (| >), a block list, or (under a key
+    no rule reads) a nested mapping."""
     data: dict[str, object] = {}
     problems: list[str] = []
     n = len(lines)
@@ -327,28 +350,14 @@ def _read(lines: list[str]) -> tuple[dict[str, object], list[str]]:
         if text in NULLS or not text:
             bad(idx, "a null list item")
             return None
+        if text in BOOL_TRUE or text in BOOL_FALSE:
+            bad(idx, "a boolean word as a list item; quote it if it is text")
+            return None
         return text
 
-    def fold_continuation(parts: list[str], ended: bool, body: list[str], first_idx: int) -> str:
-        """Fold the lines that continue a plain scalar: a line break is a space, a blank line a newline."""
-        blanks = 0
-        for m, line in enumerate(body, first_idx):
-            if tabbed(line):
-                continue
-            stripped = line.strip()
-            if not stripped:
-                blanks += 1
-            elif stripped.startswith("#"):
-                ended = True
-            elif ended:
-                bad(m, "text after a comment ends the value")
-            elif MAP_LINE_RE.match(line) or COLON_SPACE_RE.search(_plain(stripped)):
-                bad(m, "a mapping under a value")
-            else:
-                parts += ["\n" * blanks if blanks else "", _plain(stripped)]
-                blanks = 0
-                ended = _plain(stripped) != stripped
-        return _fold(parts)
+    for idx, line in enumerate(lines):
+        if CONTROL_RE.search(line):
+            bad(idx, "a control character")
 
     i = 0
     while i < n:
@@ -358,7 +367,7 @@ def _read(lines: list[str]) -> tuple[dict[str, object], list[str]]:
             continue
         pair = TOP_KEY_RE.match(raw)
         if not pair:
-            bad(i, "an item with no key before it" if ITEM_RE.match(raw) else "a key is bare letters, digits, - or _ followed by a colon")
+            bad(i, "a list item after a key that has a value, or before any key" if ITEM_RE.match(raw) else "a key is bare letters, digits, - or _ followed by a colon")
             i += 1
             continue
         key, rest = pair.group(1), pair.group(2)
@@ -370,9 +379,7 @@ def _read(lines: list[str]) -> tuple[dict[str, object], list[str]]:
             continue
         head = rest.strip()
         quoted = head[:1] in ("'", '"')
-        commented = False
         if not quoted:
-            commented = _plain(head) != head
             head = _plain(head)
         j = i  # the lines that belong to this key: blank, indented, and (for an empty value) zero-indent items
         while j < n:
@@ -382,7 +389,6 @@ def _read(lines: list[str]) -> tuple[dict[str, object], list[str]]:
             else:
                 break
         body = lines[i:j]
-        body_start = i
         content = [(k, l) for k, l in enumerate(body, i) if l.strip() and not l.strip().startswith("#") and not tabbed(l)]
         if BLOCK_HEADER_RE.match(head):
             k = i
@@ -395,44 +401,21 @@ def _read(lines: list[str]) -> tuple[dict[str, object], list[str]]:
             i = k
             continue
         i = j
-        if quoted:
-            quote, cur, parts, m = head[0], head[1:], [], start
-            consumed = start
-            while True:
-                end = _quote_end(cur, quote, 0)
-                if end >= 0:
-                    parts.append(cur[:end])
-                    if _plain(cur[end + 1:]):
-                        bad(start, "text after the closing quote")
-                    consumed = m
-                    break
-                parts.append(cur.rstrip() if m == start else cur)
-                blanks, m2 = 0, m + 1
-                while m2 < j and not lines[m2].strip():
-                    m2 += 1
-                    blanks += 1
-                if m2 >= j:
-                    bad(start, "an unclosed quote")
-                    consumed = m
-                    break
-                parts.append("\n" * blanks if blanks else "")
-                m, cur = m2, lines[m2].strip()
-            value = _unescape(_fold(parts), quote)
-            if value is None:
-                bad(start, "this escape in a double-quoted value; use single quotes")
-            data[key] = value if value is not None else _fold(parts)
-            for m in range(consumed + 1, j):
-                if lines[m].strip() and not lines[m].strip().startswith("#") and not tabbed(lines[m]):
-                    bad(m, "text after a quoted value")
-            continue
-        if head:
-            why = _value_problem(head)
-            if why:
-                bad(start, why)
-                data[key] = head
-                continue
-            value = fold_continuation([head], commented, body, body_start)
-            data[key] = [] if value in NULLS else value
+        if head:  # a plain or quoted scalar: it ends on the key line
+            if quoted:
+                end = _quote_end(head, head[0], 1)
+                why = _value_problem(head)
+                if why:
+                    bad(start, why)
+                value = _unescape(head[1:end], head[0]) if end > 0 and not why else None
+                data[key] = value if value is not None else head
+            else:
+                why = _value_problem(head)
+                if why:
+                    bad(start, why)
+                data[key] = head if why else _typed(head)
+            for idx, _line in content:
+                bad(idx, f"a value that continues on the next line; {NEXT_LINE_HINT}")
             continue
         if not content:
             data[key] = []
@@ -460,24 +443,11 @@ def _read(lines: list[str]) -> tuple[dict[str, object], list[str]]:
             else:
                 _check_nested(content, bad)  # e.g. metadata: every line is read or reported, the values are not kept
             data[key] = []
-        else:
-            why = _value_problem(first)
-            if why:
-                bad(content[0][0], why)
-            value = fold_continuation([], False, body, body_start)
-            data[key] = [] if value in NULLS else value
+        else:  # a plain or quoted value on the line after the key
+            for idx, _line in content:
+                bad(idx, NEXT_LINE_HINT)
+            data[key] = []
     return data, problems
-
-
-def _fold(parts: list[str]) -> str:
-    """Join plain-scalar lines the YAML way: a line break becomes one space, a blank line one newline."""
-    out = ""
-    for part in parts:
-        if part.startswith("\n") or part == "":
-            out += part
-        else:
-            out += (" " if out and not out.endswith("\n") else "") + part
-    return out
 
 
 def is_block_list(text: str, key: str) -> bool:

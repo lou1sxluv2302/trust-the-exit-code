@@ -5,6 +5,12 @@ Needs PyYAML (pip install pyyaml); nothing else does: the test only reads the co
 
 Usage: python scripts/gen_frontmatter_fixture.py          rewrite the fixture
        python scripts/gen_frontmatter_fixture.py --check  exit 1 if the fixture is stale
+       python scripts/gen_frontmatter_fixture.py --fuzz N [--seed S] [--reader check_kit.py]   dev-only property check, not in CI
+
+--fuzz writes N random one-file kits and holds check_kit to this: apply its rules to PyYAML's own reading
+of the file (the same data written back in a form check_kit surely reads), and every ERROR that gives must
+also be an ERROR for the original file, unless check_kit already refused the file as unsupported (an
+"is not supported", missing-frontmatter, tab or skills-form ERROR). A file PyYAML rejects must get an ERROR.
 
 The case list lives here, and the fixture carries each case's text too, so the test can tell a case
 added here without regenerating (or a stale fixture entry) from a real disagreement.
@@ -12,6 +18,7 @@ added here without regenerating (or a stale fixture entry) from a real disagreem
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -168,6 +175,16 @@ INDICATOR_VALUES = {
     "dash_word": "-x", "colon_space": ": x", "colon_word": ":x", "open_square": "[x]", "open_curly": "{a: b}",
     "anchor": "&a x", "alias": "*a", "tag": "!t x", "quote_single": "'q'", "quote_double": '"q"',
     "comment": "# note", "plain": "word", "tab_separated": "\tword",
+    "dash_tab": "-\tx", "question_tab": "?\tx", "colon_tab": ":\tx",
+}
+NEXT_LINE_VALUES = {"plain": "Read, Glob", "single": "'Read, Glob'", "double": '"Read, Glob"', "null": "null", "tilde": "~", "bool": "yes", "plain_comment": "Read # c"}
+BOOL_WORDS = [
+    "yes", "Yes", "YES", "no", "No", "NO", "on", "On", "ON", "off", "Off", "OFF", "true", "True", "TRUE",
+    "false", "False", "FALSE", "y", "Y", "n", "N", "yEs", "oN", "yes please", "'yes'", '"off"',
+]
+CONTROL_CHARS = {
+    "x01": "\x01", "x08": "\x08", "x0b": "\x0b", "x0c": "\x0c", "x1b": "\x1b", "x1f": "\x1f", "x7f": "\x7f",
+    "x80": "\x80", "x85": "\x85", "x9f": "\x9f", "u2028": "\u2028", "u2029": "\u2029", "ufeff": "\ufeff",
 }
 NULL_VALUES = {
     "null": "null", "tilde": "~", "Null": "Null", "NULL": "NULL", "mixed_case_string": "nuLL",
@@ -193,7 +210,8 @@ def keyed(key: str, *lines: str) -> str:
 
 def generated() -> list[tuple[str, str]]:
     """For every key a rule reads: each indicator as the first character of a value and of a list item,
-    the null spellings, and a valid and a broken nested mapping. The test classifies them all."""
+    the null spellings, the boolean words, control characters, a value on the line after the key, and a
+    valid and a broken nested mapping. The test classifies them all."""
     out: list[tuple[str, str]] = []
     for key in CONSUMED_KEYS:
         for label, value in INDICATOR_VALUES.items():
@@ -203,6 +221,16 @@ def generated() -> list[tuple[str, str]]:
             out.append((f"gen_{key}_null_{label}", keyed(key, f"{key}: {value}")))
         for label, rows in MAPPINGS.items():
             out.append((f"gen_{key}_map_{label}", keyed(key, f"{key}:", *rows)))
+        for label, value in NEXT_LINE_VALUES.items():
+            out.append((f"gen_{key}_nextline_{label}", keyed(key, f"{key}:", f"  {value}")))
+        out.append((f"gen_{key}_plain_then_zero_indent_items", keyed(key, f"{key}: Read", "- Bash")))
+        out.append((f"gen_{key}_empty_then_text_then_items", keyed(key, f"{key}:", "  Read", "- Bash")))
+        for label, word in enumerate(BOOL_WORDS):
+            out.append((f"gen_{key}_bool_{label}", keyed(key, f"{key}: {word}")))
+            out.append((f"gen_{key}_boolitem_{label}", keyed(key, f"{key}:", f"  - {word}")))
+        for label, char in CONTROL_CHARS.items():
+            out.append((f"gen_{key}_ctrl_{label}", keyed(key, f"{key}: Read{char}Grep")))
+            out.append((f"gen_{key}_ctrlitem_{label}", keyed(key, f"{key}:", f"  - Read{char}Grep")))
     for label, rows in MAPPINGS.items():
         out.append((f"gen_metadata_map_{label}", keyed("metadata", "metadata:", *rows)))
     out.append(("gen_tools_map_disabled_tool", keyed("tools", "tools:", "  TodoWrite: true", "  Bash: true")))
@@ -215,9 +243,170 @@ CASES += [
     ("ok_block_scalar_explicit_indent", agent("tools: Read").replace("description: An agent.", "description: |2\n   read-only agent")),
     ("ok_block_scalar_explicit_indent_chomp", agent("tools: Read").replace("description: An agent.", "description: >2-\n   read-only agent")),
     ("ok_block_scalar_chomp_then_indent", agent("tools: Read").replace("description: An agent.", "description: |+1\n  read-only agent")),
-    ("ok_quoted_multiline_blank_line", agent("tools: Read").replace("description: An agent.", "description: 'a\n\n  b'")),
-    ("ok_quoted_multiline_two_blank_lines", agent("tools: Read").replace("description: An agent.", 'description: "a\n\n\n  b"')),
+    ("beyond_quoted_multiline_blank_line", agent("tools: Read").replace("description: An agent.", "description: 'a\n\n  b'")),
+    ("beyond_quoted_multiline_two_blank_lines", agent("tools: Read").replace("description: An agent.", 'description: "a\n\n\n  b"')),
 ]
+
+
+# --- property check: check_kit's ERRORs on the file must cover the ERRORs YAML's reading would give ----
+CLOSED_MARKERS = ("is not supported", "missing YAML frontmatter", "indented with a tab", "skills must be a YAML block list")
+CLOSED_SQUASHED = tuple(re.sub(r"\s+", "", marker) for marker in CLOSED_MARKERS)  # errors() compares without whitespace
+FUZZ_VALUES = (
+    list(INDICATOR_VALUES.values()) + list(NULL_VALUES.values()) + BOOL_WORDS + [
+        "Read, Grep", "Read, Bash", "Read, TodoWrite", "Read, TodoWrite # note", "Read#notes, Bash", "TodoWrite",
+        "worktree", "worktree # c", "'worktree'", '"worktree"', "project", "true", "false", "An agent.",
+        "A read-only reviewer.", "> A read-only reviewer.", "kit:alpha", "kit:beta", "'kit:beta'", "alpha", "probe",
+        "Read: Grep", "a b: c", "'unclosed", '"unclosed', "@x", "[kit:beta]", "{a: b}", "&a x", "*a", "!!str x",
+    ]
+)
+SENSITIVE_KEYS = ["tools", "tools", "tools", "isolation", "memory", "disable-model-invocation", "description", "disallowedTools", "skills"]
+FUZZ_KEYS = CONSUMED_KEYS + ["model", "color", "metadata", "x-note", "background"]
+
+
+COMMON_VALUES = [
+    "Read, Grep", "Read, Bash", "Read, TodoWrite", "Read, TodoWrite # note", "TodoWrite", "worktree", "worktree # c",
+    "'worktree'", "project", "true", "yes", "off", "null", "~", "An agent.", "A read-only reviewer.", "kit:alpha",
+    "kit:beta", "'kit:beta'", "alpha", "probe", "'Read, Glob, Bash'", '"Read, Bash"', "word", "probe # c",
+]
+
+
+def _pick(rng) -> str:
+    return rng.choice(COMMON_VALUES) if rng.random() < 0.75 else rng.choice(FUZZ_VALUES)
+
+
+def _fuzz_entry(rng, key: str) -> list[str]:
+    """Lines for one key, from the forms an author (or a mistake) might write."""
+    value = _pick(rng)
+    shape = rng.choice([0, 0, 0, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13])
+    if shape == 0:
+        return [f"{key}: {value}"]
+    if shape == 1:
+        return [f"{key}:"]
+    if shape == 2:
+        return [f"{key}:", *[f"{rng.choice(['  ', '', '    '])}- {_pick(rng)}" for _ in range(rng.randint(1, 3))]]
+    if shape == 3:
+        return [f"{key}:", f"  {value}"]
+    if shape == 4:
+        return [f"{key}: {value}", f"  {_pick(rng)}"]
+    if shape == 5:
+        return [f"{key}: {value}", f"- {_pick(rng)}"]
+    if shape == 6:
+        return [f"{key}: {rng.choice(['>', '|', '>-', '|+', '|2', '>1'])}", f"  {value}", f"  {_pick(rng)}"]
+    if shape == 7:
+        return [f"{key}:", *[f"  {rng.choice(['a', 'TodoWrite', 'Bash'])}: {_pick(rng)}" for _ in range(rng.randint(1, 3))]]
+    if shape == 8:
+        tail = rng.choice(["", " # c", "\t", "\x01", "\x7f", "\x0c"])
+        return [f"{key}: {value}{tail}"]
+    if shape == 9:
+        return [f"{key}: '{_pick(rng)}'"]
+    if shape == 10:
+        quoted = _pick(rng)
+        return [f'{key}: "{quoted}"']
+    if shape == 11:
+        lead = rng.choice(["\t", " "])
+        return [f"{lead}{key}: {value}"]
+    if shape == 12:
+        return [f"{key}:", f"\t- {value}"]
+    return [f"{key}: {value}"]
+
+
+def _canonical(data: dict) -> str | None:
+    """PyYAML's reading of a frontmatter, written back in the plain form check_kit reads exactly; None
+    if it holds a value check_kit cannot hold (a nested mapping), which the differential test covers."""
+    lines = []
+    for key, value in data.items():
+        key = str(key)
+        if not re.fullmatch(r"[A-Za-z][\w-]*", key):
+            return None
+        if value is None:
+            lines.append(f"{key}:")
+        elif isinstance(value, bool):
+            lines.append(f"{key}: {'true' if value else 'false'}")
+        elif isinstance(value, (int, float)):
+            lines.append(f"{key}: {value}")
+        elif isinstance(value, str):
+            lines.append(f"{key}: '" + " ".join(value.split()).replace("'", "''") + "'")
+        elif isinstance(value, list) and all(isinstance(v, (str, int, float)) and not isinstance(v, bool) for v in value):
+            lines.append(f"{key}:")
+            lines += ["  - '" + " ".join(str(v).split()).replace("'", "''") + "'" for v in value]
+        else:
+            return None
+    return "\n".join(["---", *lines, "---", "", "Body."]) + "\n"
+
+
+def fuzz(count: int, seed: int, reader: str = "") -> int:
+    import random
+    import tempfile
+    import yaml
+
+    if reader:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("check_kit_under_test", reader)
+        check_kit = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = check_kit
+        spec.loader.exec_module(check_kit)
+    else:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import check_kit
+
+    rng = random.Random(seed)
+    base = {
+        "plugins/kit/.claude-plugin/plugin.json": json.dumps({"name": "kit"}),
+        "plugins/kit/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: Does a thing.\n---\n\nBody.\n",
+        "plugins/kit/external-skills.txt": "# external\n",
+        "plugins/kit/agents/consumer.md": "---\nname: consumer\ndescription: An agent.\ntools: Read\nskills:\n  - kit:alpha\n  - kit:beta\n---\n\nBody.\n",
+    }
+    stats = {"trees": 0, "yaml_rejected": 0, "yaml_expected_errors": 0, "skipped_canonical": 0, "failures": 0}
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+
+        def errors(files: dict[str, str]) -> set[str]:
+            for rel, text in {**base, **files}.items():
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with open(path, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(text)
+            # whitespace removed: a block scalar keeps its line breaks, the canonical form does not
+            return {re.sub(r"\s+", "", f"{f.path}: {f.message}") for f in check_kit.check(root) if f.level == "ERROR"}
+
+        for index in range(count):
+            as_skill = rng.random() < 0.3
+            name = "beta" if as_skill else "probe"
+            rel = f"plugins/kit/skills/{name}/SKILL.md" if as_skill else f"plugins/kit/agents/{name}.md"
+            lines = [] if rng.random() < 0.1 else [f"name: {name}"]
+            if rng.random() < 0.95:
+                lines.append(rng.choice(["description: An agent.", "description: A read-only reviewer."]))
+            if rng.random() < 0.35:  # a read-only agent with one sensitive entry: where a misread hides a rule
+                lines = [f"name: {name}", "description: A read-only reviewer."]
+            for _ in range(1 if rng.random() < 0.35 else rng.randint(1, 3)):
+                lines += _fuzz_entry(rng, rng.choice(SENSITIVE_KEYS) if rng.random() < 0.6 else rng.choice(FUZZ_KEYS))
+            eol = rng.choice(["\n", "\n", "\r\n"])
+            text = eol.join(["---", *lines, "---", "", "Body."]) + eol
+            stats["trees"] += 1
+            got = errors({rel: text})
+            try:
+                loaded = next(iter(yaml.load_all(text, yaml.CSafeLoader)), None)
+            except yaml.YAMLError:
+                stats["yaml_rejected"] += 1
+                if not got:
+                    stats["failures"] += 1
+                    print(f"FAIL tree {index} (seed {seed}): PyYAML rejects the file and check_kit reports nothing\n{text!r}")
+                continue
+            if not isinstance(loaded, dict):
+                continue
+            canonical = _canonical(loaded)
+            if canonical is None:
+                stats["skipped_canonical"] += 1
+                continue
+            want = errors({rel: canonical})
+            if want:
+                stats["yaml_expected_errors"] += 1
+            missing = {e for e in want if e not in got}
+            if missing and not any(marker in e for e in got for marker in CLOSED_SQUASHED):
+                stats["failures"] += 1
+                print(f"FAIL tree {index} (seed {seed}): YAML's reading gives {sorted(missing)} that check_kit does not report\n{text!r}")
+    print(f"fuzz seed {seed}: " + ", ".join(f"{k} {v}" for k, v in stats.items()))
+    return 1 if stats["failures"] else 0
 
 
 def yaml_view(text: str, loader_name: str) -> dict:
@@ -270,6 +459,15 @@ def render(data: dict) -> str:
 
 
 def main(argv: list[str]) -> int:
+    if "--fuzz" in argv:
+        try:
+            count = int(argv[argv.index("--fuzz") + 1])
+            seed = int(argv[argv.index("--seed") + 1]) if "--seed" in argv else 0
+            reader = argv[argv.index("--reader") + 1] if "--reader" in argv else ""
+            return fuzz(count, seed, reader)
+        except ImportError:
+            print("PyYAML is required: pip install pyyaml", file=sys.stderr)
+            return 2
     try:
         data = build()
     except ImportError:
