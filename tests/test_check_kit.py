@@ -251,13 +251,22 @@ class CheckKitTest(unittest.TestCase):
 
     def test_prose_lint_skill_without_report_writer_reference_fails(self) -> None:
         self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", GOOD_SKILL.format(name="orchestrate"))
-        self.assertFailsWith("must reference kit:report-writer")
+        self.assertFailsWith("must reference kit:prose-lint")
 
     def test_prose_lint_skill_with_report_writer_reference_passes(self) -> None:
-        body = GOOD_SKILL.format(name="orchestrate") + "Lint as kit:report-writer says.\n"
+        body = GOOD_SKILL.format(name="orchestrate") + "Lint with kit:prose-lint.\n"
         self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", body)
-        self.repo.write("plugins/kit/agents/report-writer.md", GOOD_AGENT.format(name="report-writer"))
+        self.repo.write("plugins/kit/skills/prose-lint/SKILL.md", GOOD_SKILL.format(name="prose-lint"))
         self.assertEqual(self.repo.errors(), [])
+
+    def test_report_writer_without_prose_lint_reference_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/report-writer.md", GOOD_AGENT.format(name="report-writer"))
+        self.assertFailsWith("must reference kit:prose-lint")
+
+    def test_prose_lint_reference_in_another_file_of_the_folder_does_not_count(self) -> None:
+        self.repo.write("plugins/kit/skills/pr/SKILL.md", GOOD_SKILL.format(name="pr"))
+        self.repo.write("plugins/kit/skills/pr/CREDITS.md", "kit:prose-lint\n")
+        self.assertFailsWith("must reference kit:prose-lint")
 
 
 class FrontmatterTest(unittest.TestCase):

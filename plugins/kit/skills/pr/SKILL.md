@@ -170,4 +170,4 @@ Describe whether it's a one-way or two-way door. You can walk back through two-w
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
 
 <!-- kit: local addition -->
-Before the PR body is delivered, lint its prose (not the diagrams, diffs and code blocks) for its language, chosen and run as the "Prose for people" rule of `kit:report-writer` says: slop-guard for English, `kit:viet-nhu-nguoi` scan.py with threshold 30 for Vietnamese.
+Before the PR body is delivered, lint its free prose (not the labels, diagrams, diffs or code) by calling the Skill tool with "kit:prose-lint"; name any kept hit in the delivery.

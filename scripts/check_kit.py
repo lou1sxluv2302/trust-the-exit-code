@@ -144,7 +144,7 @@ def check(root: Path) -> list[Finding]:
     findings += check_user_only(root, plugin, user_only_skills(skills_dir))
     findings += check_pinned_actions(root)
     findings += check_roster(root, agents_dir, agent_names)
-    findings += check_prose_lint(root, skills_dir)
+    findings += check_prose_lint(root, plugin)
     return findings
 
 
@@ -431,23 +431,26 @@ def check_em_dash(root: Path, forked: set[str]) -> list[Finding]:
     return out
 
 
-# Skills that deliver prose for human readers without going through kit:report-writer.
-# Listed by hand: "instructions to write a report" cannot be detected without false
-# positives (audit skills say "report" for evidence tables). The list also guards the
-# forked ones, whose local addition a re-vendor would silently drop.
-PROSE_LINT_SKILLS = ("orchestrate", "improve-codebase-architecture", "pr")
+# Files that deliver prose for human readers must point at kit:prose-lint, the one
+# source of the lint step. Listed by hand: "instructions to write a report" cannot be
+# detected without false positives (audit skills say "report" for evidence tables).
+# The list also guards the forks, whose local addition a re-vendor would drop.
+PROSE_LINT_FILES = (
+    "skills/orchestrate/SKILL.md",
+    "skills/improve-codebase-architecture/SKILL.md",
+    "skills/pr/SKILL.md",
+    "skills/to-questionnaire/SKILL.md",
+    "agents/report-writer.md",
+)
 
 
-def check_prose_lint(root: Path, skills_dir: Path) -> list[Finding]:
+def check_prose_lint(root: Path, plugin: Path) -> list[Finding]:
     out = []
-    for name in PROSE_LINT_SKILLS:
-        folder = skills_dir / name
-        if not folder.is_dir():
-            continue
-        text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.md")))
-        if "kit:report-writer" not in text:
-            out.append(Finding("ERROR", _rel(root, folder / "SKILL.md"),
-                               "delivers prose for people: must reference kit:report-writer (its prose lint)"))
+    for rel in PROSE_LINT_FILES:
+        path = plugin / rel
+        if path.exists() and "kit:prose-lint" not in path.read_text(encoding="utf-8"):
+            out.append(Finding("ERROR", _rel(root, path),
+                               "delivers prose for people: must reference kit:prose-lint"))
     return out
 
 
