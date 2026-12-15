@@ -359,6 +359,157 @@ class ProjectContextTest(unittest.TestCase):
                                         input=json.dumps(event), capture_output=True, text=True)
                 self.assertEqual(result.returncode, expected, result.stderr)
 
+    def run_event(self, mode: str, event: dict) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(GUARD), mode], input=json.dumps(event), capture_output=True, text=True)
+
+    def test_post_passes_the_root_relative_file_to_the_linter(self) -> None:
+        probe = f'"{sys.executable}" -c "import sys; print(sys.argv[1]); sys.exit(1)" {{file}}'
+        self.write_config({"lint": {"*.txt": probe}})
+        result = self.run_hook("post", "src/a.txt", cwd=self.project / "src")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stderr.strip().splitlines()[-1], "src/a.txt")
+
+    def test_stop_hook_active_wins_over_a_broken_config(self) -> None:
+        self.write_config("{not json")
+        result = self.run_event("stop", {"cwd": str(self.project), "stop_hook_active": True})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_pre_allows_editing_the_worktrees_config_while_the_main_one_is_broken(self) -> None:
+        tree = Path(self._tmp.name) / "tree"
+        git(self.project, "worktree", "add", "-q", "--detach", str(tree))
+        self.write_config("{not json")
+        self.assertEqual(self.run_hook("pre", ".claude/guardrails.json", cwd=tree, root=tree).returncode, 0)
+        self.assertEqual(self.run_hook("pre", "src/a.py", cwd=tree, root=tree).returncode, 2)
+
+    def test_config_with_a_bom_is_accepted(self) -> None:
+        (self.project / ".claude/guardrails.json").write_bytes(b"\xef\xbb\xbf" + json.dumps({"protected": ["data/raw/**"]}).encode())
+        result = self.run_hook("pre", "data/raw/f.csv")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("protected pattern", result.stderr)
+
+    def test_block_message_names_the_config_actually_used(self) -> None:
+        tree = Path(self._tmp.name) / "tree"
+        git(self.project, "worktree", "add", "-q", "--detach", str(tree))
+        result = self.run_hook("pre", "data/raw/f.csv", cwd=tree, root=tree)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn((self.project / ".claude/guardrails.json").as_posix(), result.stderr)
+        own = self.run_hook("pre", "data/raw/f.csv")
+        self.assertIn("in .claude/guardrails.json", own.stderr)
+
+    def test_malformed_event_fields_are_reported_not_crashed(self) -> None:
+        cwd = str(self.project)
+        events = {
+            "tool_input list": ("pre", {"cwd": cwd, "tool_input": ["x"]}),
+            "tool_input string": ("post", {"cwd": cwd, "tool_input": "x"}),
+            "file_path int": ("pre", {"cwd": cwd, "tool_input": {"file_path": 5}}),
+            "file_path list": ("post", {"cwd": cwd, "tool_input": {"file_path": ["a"]}}),
+            "notebook_path int": ("pre", {"cwd": cwd, "tool_input": {"notebook_path": 5}}),
+            "cwd int": ("pre", {"cwd": 5, "tool_input": {}}),
+            "cwd int in stop": ("stop", {"cwd": 5}),
+        }
+        for name, (mode, event) in events.items():
+            with self.subTest(case=name):
+                result = self.run_event(mode, event)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertIn("event", result.stderr)
+
+    def test_pre_checks_the_edited_files_own_repo_from_a_worktree(self) -> None:
+        tree = Path(self._tmp.name) / "tree"
+        git(self.project, "worktree", "add", "-q", "--detach", str(tree))
+        result = self.run_hook("pre", "data/raw/x.csv", cwd=tree, root=self.project)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("protected pattern", result.stderr)
+
+    def make_other_repo(self, config: object | None) -> Path:
+        other = Path(self._tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "main")
+        if config is not None:
+            self.write_config(config, root=other)
+        return other
+
+    def test_pre_checks_the_edited_files_repo_when_the_session_is_in_another(self) -> None:
+        other = self.make_other_repo({"protected": ["unrelated/**"]})
+        result = self.run_hook("pre", "data/raw/x.csv", cwd=other, root=self.project)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("protected pattern", result.stderr)
+
+    def test_pre_allows_a_file_whose_repo_and_session_protect_nothing_matching(self) -> None:
+        other = self.make_other_repo(None)
+        result = self.run_hook("pre", "data/raw/x.csv", cwd=self.project, root=other)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_pre_reports_a_broken_config_in_the_files_repo(self) -> None:
+        other = self.make_other_repo("{not json")
+        result = self.run_hook("pre", "src/a.py", cwd=self.project, root=other)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn((other / ".claude/guardrails.json").as_posix(), result.stderr)
+        exempt = self.run_hook("pre", ".claude/guardrails.json", cwd=self.project, root=other)
+        self.assertEqual(exempt.returncode, 0, exempt.stderr)
+
+
+class WorktreeLayoutTest(unittest.TestCase):
+    """The main checkout is found from git's own worktree list, never guessed from the git dir's location."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def configure(self, repo: Path) -> None:
+        git(repo, "config", "user.email", "t@example.com")
+        git(repo, "config", "user.name", "t")
+        git(repo, "config", "commit.gpgsign", "false")
+
+    def stray_config(self, directory: Path) -> None:
+        (directory / ".claude").mkdir(parents=True)
+        (directory / ".claude/guardrails.json").write_text(json.dumps({"protected": ["data/**"]}), encoding="utf-8")
+
+    def pre(self, cwd: Path) -> subprocess.CompletedProcess:
+        event = {"cwd": str(cwd), "tool_input": {"file_path": str(cwd / "data/x.csv")}}
+        return subprocess.run([sys.executable, str(GUARD), "pre"], input=json.dumps(event), capture_output=True, text=True)
+
+    def test_separate_git_dir_never_reads_a_config_beside_the_git_dir(self) -> None:
+        work, gitdir = self.base / "work", self.base / "store" / "gd"
+        gitdir.parent.mkdir()
+        git(self.base, "init", "-q", "--separate-git-dir", str(gitdir), str(work))
+        self.configure(work)
+        git(work, "commit", "-q", "--allow-empty", "-m", "x")
+        tree = self.base / "tree"
+        git(work, "worktree", "add", "-q", "--detach", str(tree))
+        self.stray_config(gitdir.parent)
+        self.stray_config(gitdir)
+        self.assertEqual(self.pre(tree).returncode, 0)
+
+    def test_bare_repo_worktree_has_no_fallback(self) -> None:
+        source = self.base / "source"
+        source.mkdir()
+        git(source, "init", "-q", "-b", "main")
+        self.configure(source)
+        git(source, "commit", "-q", "--allow-empty", "-m", "x")
+        bare = self.base / "store" / "bare.git"
+        bare.parent.mkdir()
+        git(self.base, "clone", "-q", "--bare", str(source), str(bare))
+        tree = self.base / "tree"
+        git(bare, "worktree", "add", "-q", "--detach", str(tree))
+        self.stray_config(bare.parent)
+        self.stray_config(bare)
+        self.assertEqual(self.pre(tree).returncode, 0)
+
+    def test_normal_worktree_uses_the_main_checkouts_config(self) -> None:
+        main = self.base / "main"
+        main.mkdir()
+        git(main, "init", "-q", "-b", "main")
+        self.configure(main)
+        git(main, "commit", "-q", "--allow-empty", "-m", "x")
+        self.stray_config(main)
+        tree = self.base / "tree"
+        git(main, "worktree", "add", "-q", "--detach", str(tree))
+        self.assertEqual(self.pre(tree).returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

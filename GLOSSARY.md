@@ -13,7 +13,7 @@ The file that declares a project's **Protected paths**, per-file lint commands a
 _Avoid_: hook config, settings
 
 **Protected path**:
-A path pattern in the **Guardrails config** that Claude's file-editing tools may not change without the owner. The **Guardrails config** itself is never protected, so a broken one can always be fixed.
+A path pattern in the **Guardrails config** that Claude's file-editing tools may not change without the owner. A broken **Guardrails config** can still be edited, so it can always be fixed. Protection is judged against the config of the session's **Project root** and of the edited file's own project.
 _Avoid_: locked file, read-only path
 
 **Review gate**:

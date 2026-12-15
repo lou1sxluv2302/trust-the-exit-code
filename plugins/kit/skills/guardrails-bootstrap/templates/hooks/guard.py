@@ -12,13 +12,19 @@ Config: <project root>/.claude/guardrails.json
    "review_gate": {"base": "main"}}                    # opt-in: no stopping with unreviewed commits
 Keys starting with "_" (for example "_comment") are ignored; any other unknown key is an error.
 
-Project context, the same in all three modes: the project root is `git rev-parse --show-toplevel` run
-from the event's cwd (so a session that cd'd into a subfolder, or works in a worktree, is judged by its
-own tree); outside git it is $CLAUDE_PROJECT_DIR, then the cwd. If the root is a worktree with no
-config of its own, the main checkout's config is used; when both exist the worktree's wins. No config
-anywhere means the hook does nothing. A config that cannot be read or fails validation (invalid JSON,
-wrong types, unknown key) is reported with its path and exit code 2 in every mode, never silently
-ignored. The one exception: `pre` still allows an edit of the config file itself, so it can be fixed.
+Project context: the project root is `git rev-parse --show-toplevel` run from the event's cwd (so a
+session that cd'd into a subfolder, or works in a worktree, is judged by its own tree); outside git it
+is $CLAUDE_PROJECT_DIR, then the cwd. If the root is a linked worktree with no config of its own, the
+config of the main working tree (the first entry of `git worktree list`, when it is a real checkout
+with a .git inside; never a bare repo, never a folder beside or inside a git dir) is used; when both
+exist the worktree's wins. No config anywhere means the hook does nothing. post and stop use only the
+session's root. `pre` also checks the context of the edited file's own git tree (found from the
+nearest existing folder of the target; skipped outside git or when it is the same root), so a file in
+another checkout or repo is judged by that project's config too, and either one may block.
+A config that cannot be read or fails validation (invalid JSON, wrong types, unknown key) is reported
+with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
+allows an edit of that config file itself, so it can be fixed. A hook event with fields of the wrong
+type is reported the same way (exit 2), because exit 1 would not block anything.
 
 Exit code 2 = block (pre), send the lint output back to Claude (post), or keep Claude working
 (stop). Exit 0 = fine.
@@ -50,6 +56,39 @@ class ConfigError(Exception):
     """The guardrails config exists but cannot be used; the message says why."""
 
 
+class EventError(Exception):
+    """The hook event has a field of the wrong type."""
+
+
+class Context:
+    """A project root, the config file in use (or None) and its parsed content."""
+
+    def __init__(self, root: Path, path: Path | None, absolute: bool = False) -> None:
+        self.root = root
+        self.path = path
+        self.absolute = absolute  # name the file by its full path (a project other than the session's)
+        self.config: dict = {}
+
+    @property
+    def shown(self) -> str:
+        """The config file as people should read it: relative to the root when inside it, else absolute."""
+        path = self.path or self.root / ".claude" / "guardrails.json"
+        if self.absolute:
+            return path.as_posix()
+        try:
+            return path.resolve().relative_to(self.root.resolve()).as_posix()
+        except ValueError:
+            return path.as_posix()
+
+    def load(self) -> None:
+        if self.path is None:
+            return
+        try:
+            self.config = validate(json.loads(self.path.read_text(encoding="utf-8-sig")))
+        except (ValueError, OSError) as error:
+            raise ConfigError(str(error)) from error
+
+
 def git(cwd: Path, *args: str) -> str | None:
     try:
         result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
@@ -65,15 +104,29 @@ def find_root(cwd: Path) -> Path:
     return Path(os.environ.get("CLAUDE_PROJECT_DIR") or cwd)
 
 
+def main_checkout(root: Path) -> Path | None:
+    """The main working tree of root's repo, or None (bare repo, separate git dir, not a worktree)."""
+    listing = git(root, "worktree", "list", "--porcelain")
+    if not listing:
+        return None
+    first = listing.split("\n\n")[0].splitlines()
+    if not first or not first[0].startswith("worktree ") or "bare" in first[1:]:
+        return None
+    main = Path(first[0][len("worktree "):])
+    if not (main / ".git").exists():
+        return None
+    return main
+
+
 def find_config(root: Path) -> Path | None:
     own = root / ".claude" / "guardrails.json"
     if own.is_file():
         return own
-    common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if common:
-        main = Path(common).parent / ".claude" / "guardrails.json"
-        if main.is_file():
-            return main
+    main = main_checkout(root)
+    if main and main.resolve() != root.resolve():
+        fallback = main / ".claude" / "guardrails.json"
+        if fallback.is_file():
+            return fallback
     return None
 
 
@@ -92,15 +145,6 @@ def validate(config: object) -> dict:
     return config
 
 
-def load_config(path: Path | None) -> dict:
-    if path is None:
-        return {}
-    try:
-        return validate(json.loads(path.read_text(encoding="utf-8")))
-    except (ValueError, OSError) as error:
-        raise ConfigError(str(error)) from error
-
-
 def relative(file_path: str, project: Path) -> str:
     path = Path(file_path)
     try:
@@ -114,29 +158,80 @@ def matches(rel: str, pattern: str) -> bool:
 
 
 def target_of(event: dict, *keys: str) -> str | None:
-    tool_input = event.get("tool_input") or {}
+    tool_input = event.get("tool_input")
+    if tool_input is None:
+        return None
+    if not isinstance(tool_input, dict):
+        raise EventError(f"tool_input must be an object, got {tool_input!r}")
+    for key in keys:
+        value = tool_input.get(key)
+        if value is not None and not isinstance(value, str):
+            raise EventError(f"tool_input.{key} must be a string, got {value!r}")
     return next((tool_input[key] for key in keys if tool_input.get(key)), None)
 
 
-def pre(event: dict, config: dict, project: Path) -> int:
+def blocked_by(file_path: str, ctx: Context) -> str | None:
+    rel = relative(file_path, ctx.root)
+    for pattern in ctx.config.get("protected", []):
+        if matches(rel, pattern):
+            return (f"Blocked: '{rel}' matches protected pattern '{pattern}' in {ctx.shown}. "
+                    "Ask the user before changing it, or change the config if the rule is wrong.")
+    return None
+
+
+def file_root(file_path: str) -> Path | None:
+    """Git toplevel of the tree the target file lives in (nearest existing folder), or None outside git."""
+    folder = Path(file_path).resolve().parent
+    while not folder.exists() and folder != folder.parent:
+        folder = folder.parent
+    top = git(folder, "rev-parse", "--show-toplevel")
+    return Path(top) if top else None
+
+
+def is_config_file(file_path: str, ctx: Context) -> bool:
+    """True when the target is this context's guardrails config (its own path or the one in use)."""
+    candidates = {(ctx.root / ".claude" / "guardrails.json").resolve()}
+    if ctx.path:
+        candidates.add(ctx.path.resolve())
+    return Path(file_path).resolve() in candidates
+
+
+def report(ctx: Context, error: ConfigError) -> int:
+    print(f"Guardrails: cannot use {ctx.shown}: {error}. Fix the file (editing it is always allowed), "
+          "or tell the owner the guardrails are off.", file=sys.stderr)
+    return 2
+
+
+def pre(event: dict, session: Context) -> int:
     file_path = target_of(event, "file_path", "notebook_path")
     if not file_path:
         return 0
-    rel = relative(file_path, project)
-    for pattern in config.get("protected", []):
-        if matches(rel, pattern):
-            print(f"Blocked: '{rel}' matches protected pattern '{pattern}' in .claude/guardrails.json. "
-                  "Ask the user before changing it, or change the config if the rule is wrong.", file=sys.stderr)
+    contexts = [session]
+    other = file_root(file_path)
+    if other is not None and other.resolve() != session.root.resolve():
+        contexts.append(Context(other, find_config(other), absolute=True))
+    for ctx in contexts:
+        try:
+            if ctx is not session:
+                ctx.load()
+        except ConfigError as error:
+            if is_config_file(file_path, ctx):
+                continue
+            return report(ctx, error)
+        message = blocked_by(file_path, ctx)
+        if message:
+            print(message, file=sys.stderr)
             return 2
     return 0
 
 
-def post(event: dict, config: dict, project: Path) -> int:
+def post(event: dict, ctx: Context) -> int:
     file_path = target_of(event, "file_path")
     if not file_path:
         return 0
+    project = ctx.root
     rel = relative(file_path, project)
-    for pattern, command in config.get("lint", {}).items():
+    for pattern, command in ctx.config.get("lint", {}).items():
         if not matches(rel, pattern):
             continue
         args = [part.replace("{file}", rel) for part in shlex.split(command)]
@@ -162,20 +257,21 @@ def record_written(record: Path) -> bool:
     return bool("".join(ch for ch in text if ch not in "\ufeff\ufffd\x00").strip())
 
 
-def stop(config: dict, root: Path) -> int:
+def stop(ctx: Context) -> int:
+    config, root = ctx.config, ctx.root
     if "review_gate" not in config:
         return 0
     gate = config["review_gate"]
     base = gate.get("base", "main") if isinstance(gate, dict) else None
     if not isinstance(base, str) or not base.strip():
-        print(f"Review gate: review_gate in .claude/guardrails.json must look like {{\"base\": \"main\"}}, got {gate!r}. "
+        print(f"Review gate: review_gate in {ctx.shown} must look like {{\"base\": \"main\"}}, got {gate!r}. "
               "Fix it, or remove the key to turn the gate off.", file=sys.stderr)
         return 2
     head = git(root, "rev-parse", "HEAD")
     if not head:
         return 0
     if git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is None:
-        print(f"Review gate: base '{base}' is not a commit here. Set review_gate.base in .claude/guardrails.json "
+        print(f"Review gate: base '{base}' is not a commit here. Set review_gate.base in {ctx.shown} "
               "to the default branch (for example main, master or origin/main).", file=sys.stderr)
         return 2
     ahead = git(root, "rev-list", "--count", f"{base}..HEAD")
@@ -192,17 +288,6 @@ def stop(config: dict, root: Path) -> int:
     return 2
 
 
-def is_config_file(event: dict, root: Path, config_path: Path | None) -> bool:
-    """True when a `pre` event edits the guardrails config (the project's own or the one in use)."""
-    file_path = target_of(event, "file_path", "notebook_path")
-    if not file_path:
-        return False
-    candidates = {(root / ".claude" / "guardrails.json").resolve()}
-    if config_path:
-        candidates.add(config_path.resolve())
-    return Path(file_path).resolve() in candidates
-
-
 def main(argv: list[str]) -> int:
     mode = argv[1] if len(argv) > 1 else ""
     if mode not in ("pre", "post", "stop"):
@@ -217,22 +302,28 @@ def main(argv: list[str]) -> int:
         return 2
     if mode == "stop" and event.get("stop_hook_active"):
         return 0
-    root = find_root(Path(event.get("cwd") or "."))
-    config_path = find_config(root)
     try:
-        config = load_config(config_path)
-    except ConfigError as error:
-        if mode == "pre" and is_config_file(event, root, config_path):
-            return 0
-        shown = (config_path or root / ".claude" / "guardrails.json").as_posix()
-        print(f"Guardrails: cannot use {shown}: {error}. Fix the file (editing it is always allowed), "
-              "or tell the owner the guardrails are off.", file=sys.stderr)
+        cwd = event.get("cwd")
+        if cwd is not None and not isinstance(cwd, str):
+            raise EventError(f"cwd must be a string, got {cwd!r}")
+        file_path = target_of(event, "file_path", "notebook_path") if mode != "stop" else None
+    except EventError as error:
+        print(f"Guardrails: malformed hook event ({error}); protection did not run.", file=sys.stderr)
         return 2
+    root = find_root(Path(cwd or "."))
+    ctx = Context(root, find_config(root))
+    try:
+        ctx.load()
+    except ConfigError as error:
+        if mode == "pre" and file_path and is_config_file(file_path, ctx):
+            ctx.config = {}
+        else:
+            return report(ctx, error)
     if mode == "pre":
-        return pre(event, config, root)
+        return pre(event, ctx)
     if mode == "post":
-        return post(event, config, root)
-    return stop(config, root)
+        return post(event, ctx)
+    return stop(ctx)
 
 
 if __name__ == "__main__":
