@@ -406,6 +406,10 @@ class ProjectContextTest(unittest.TestCase):
             "notebook_path int": ("pre", {"cwd": cwd, "tool_input": {"notebook_path": 5}}),
             "cwd int": ("pre", {"cwd": 5, "tool_input": {}}),
             "cwd int in stop": ("stop", {"cwd": 5}),
+            "file_path with NUL": ("pre", {"cwd": cwd, "tool_input": {"file_path": cwd + "/a\x00.txt"}}),
+            "notebook_path with NUL": ("pre", {"cwd": cwd, "tool_input": {"notebook_path": cwd + "/a\x00.ipynb"}}),
+            "file_path with NUL in post": ("post", {"cwd": cwd, "tool_input": {"file_path": cwd + "/a\x00.py"}}),
+            "cwd with NUL": ("stop", {"cwd": cwd + "\x00"}),
         }
         for name, (mode, event) in events.items():
             with self.subTest(case=name):
