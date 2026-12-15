@@ -14,7 +14,9 @@ Check another version of the reader: KIT_CHECK_PATH=<path to a check_kit.py> pyt
 """
 from __future__ import annotations
 
+import functools
 import importlib.util
+import re
 import json
 import os
 import sys
@@ -49,6 +51,14 @@ CASES: dict[str, dict] = FIXTURE_DATA["cases"]
 # (check() reports an ERROR containing <text> for the case written as an agent; "is not supported" is
 # the message for a frontmatter line the reader does not understand).
 DIVERGENCES: dict[str, tuple[str, str]] = {
+    "bad_skills_mapping": (
+        "a mapping under a key a rule reads is not supported",
+        "skills",
+    ),
+    "bad_skills_mapping_two_keys": (
+        "a mapping under a key a rule reads is not supported",
+        "skills",
+    ),
     "ok_opener_trailing_space": (
         "the opener must be exactly `---`; YAML tolerates trailing blanks",
         "parse",
@@ -118,8 +128,8 @@ DIVERGENCES: dict[str, tuple[str, str]] = {
         "skills",
     ),
     "beyond_skills_item_null": (
-        "`- ~` is YAML null; the reader keeps '~' as a name that no skill has",
-        "error:neither in the kit",
+        "`- ~` is YAML null; null items are not supported",
+        "error:is not supported",
     ),
     "beyond_tools_flow_list": (
         "a flow list in tools is not supported; write a block list",
@@ -147,6 +157,21 @@ DIVERGENCES: dict[str, tuple[str, str]] = {
     ),
 }
 
+# Generated cases (scripts/gen_frontmatter_fixture.py, one per key a rule reads) that diverge the same
+# way for every key: regex over the case name -> (reason, observable). A pattern that matches no
+# diverging case is stale and fails the test.
+KEYS = r"[\w-]+?"
+DIVERGENCE_PATTERNS: dict[str, tuple[str, str]] = {
+    rf"gen_{KEYS}_item_(pipe|gt)": ("a block scalar as a list item is outside the subset", "error:is not supported"),
+    rf"gen_{KEYS}_item_(question_space|dash|dash_space)": ("a complex key or a nested list as an item is outside the subset", "error:is not supported"),
+    rf"gen_{KEYS}_item_(open_square|open_curly|anchor)": ("a flow collection or an anchor as an item is outside the subset", "error:is not supported"),
+    rf"gen_{KEYS}_item_comment": ("`- # note` is a null item; null items are not supported", "error:is not supported"),
+    rf"gen_{KEYS}_value_(open_square|open_curly|anchor)": ("a flow collection or an anchor as a value is outside the subset", "error:is not supported"),
+    rf"gen_{KEYS}_map_(valid|deeper_is_continuation)": ("a mapping under a key a rule reads is not supported: a name a rule looks for would hide in it", "error:is not supported"),
+    r"gen_skills_null_(null|tilde|Null|NULL|null_comment|null_trailing_blank)": ("only an empty `skills:` is null for is_block_list (owner decision Q7: block list only)", "skills"),
+    r"gen_tools_map_disabled_tool": ("a mapping under tools would hide TodoWrite and Bash from every tools rule", "error:is not supported"),
+}
+
 # name -> reason. Real disagreements where the reader accepts the file silently. Empty: every one found
 # so far is closed. An entry is a bug or a decision for the owner, never a deliberate choice; the test
 # pins that it is still open, so fixing it fails the test until the entry is deleted.
@@ -172,10 +197,13 @@ CONSUMED = {
 
 
 def _squash(value: object) -> object:
-    """Whitespace-normalised text. Folding a multi-line scalar (`>`, `|`, a continued plain or quoted
-    value) differs from PyYAML only in where line breaks land; every rule reads these values with a
-    regex search, a membership test, an equality on a one-word value or a split on commas, none of which
-    sees the difference. Single-line values are compared the same way: trailing blanks do not matter."""
+    """Whitespace-normalised text, so the comparison does not depend on where a line break lands.
+    The reader folds the common shapes as YAML does (a line break is a space, a blank line a newline;
+    tests/test_check_kit.py pins those exactly), but not every one: more-indented lines of a `>` scalar,
+    escaped line breaks in a double-quoted scalar and trailing blanks can differ from PyYAML. Every rule
+    reads these values with a regex search, a membership test, an equality on a one-word value or a split
+    on commas, none of which sees a difference in whitespace; the null spellings and `#`-in-a-word are
+    compared by value, not by whitespace."""
     return " ".join(value.split()) if isinstance(value, str) else value
 
 
@@ -214,6 +242,7 @@ def disagreements(text: str, ref: dict) -> list[str]:
     return out
 
 
+@functools.lru_cache(maxsize=None)
 def observables(text: str) -> dict[str, bool]:
     """Which ways the reader can fail closed on this text."""
     errors = _check_errors(text)
@@ -296,7 +325,7 @@ class FrontmatterAgreesWithYaml(unittest.TestCase):
 
     def test_every_case(self) -> None:
         """Each case lands where the lists say it does; nothing else may disagree or pass silently."""
-        problems = []
+        problems, used = [], set()
         for name in CASES:
             verdict, diffs = classify(name)
             if name in DIVERGENCES:
@@ -310,8 +339,20 @@ class FrontmatterAgreesWithYaml(unittest.TestCase):
             elif name in OPEN_GAPS:
                 if verdict != "open":
                     problems.append(f"{name}: listed in OPEN_GAPS but is now {verdict}; delete the entry")
-            elif verdict not in ("agree", "rejected"):
+            elif verdict == "diverges":
+                pattern = next((p for p in DIVERGENCE_PATTERNS if re.fullmatch(p, name)), None)
+                if pattern is None:
+                    problems.append(f"{name}: diverges and is not listed: {'; '.join(diffs)}")
+                else:
+                    used.add(pattern)
+                    reason, observable = DIVERGENCE_PATTERNS[pattern]
+                    obs = observables(CASES[name]["text"])
+                    fired = any(observable.split(":", 1)[1] in e for e in obs["_errors"]) if observable.startswith("error:") else obs[observable]
+                    if not fired:
+                        problems.append(f"{name}: does not fail closed through '{observable}' ({reason}); observed {obs}")
+            elif verdict != "agree" and verdict != "rejected":
                 problems.append(f"{name}: {verdict}: {'; '.join(diffs)}")
+        problems += [f"stale pattern {p}: it matches no diverging case" for p in DIVERGENCE_PATTERNS if p not in used]
         self.assertEqual(problems, [], "\n" + "\n".join(problems))
 
     def test_consumed_keys_cover_what_the_rules_read(self) -> None:
@@ -321,6 +362,16 @@ class FrontmatterAgreesWithYaml(unittest.TestCase):
         read = set(re.findall(r"""(?:fm|fields|\(fm or \{\}\))\.get\(["']([^"']+)["']""", source))
         read |= set(getattr(ck, "PLUGIN_AGENT_IGNORED_FIELDS", ()))
         self.assertEqual(sorted(read - CONSUMED), [], "check_kit reads keys that CONSUMED lacks")
+
+    def test_consumed_keys_are_the_ones_check_kit_names(self) -> None:
+        if not hasattr(ck, "RULE_KEYS"):
+            self.skipTest("this reader has no RULE_KEYS")
+        self.assertEqual(sorted(CONSUMED), sorted(ck.RULE_KEYS))
+
+    def test_generator_covers_every_consumed_key(self) -> None:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import gen_frontmatter_fixture as gen
+        self.assertEqual(sorted(gen.CONSUMED_KEYS), sorted(CONSUMED))
 
     def test_bounds_have_one_reader(self) -> None:
         """tab_indented and parse_frontmatter go through the same bounds, so neither sees lines the other skips."""

@@ -154,6 +154,72 @@ CASES: list[tuple[str, str]] = [
 ]
 
 
+# Every key a rule reads (tests/test_frontmatter_yaml.py CONSUMED, which a test ties to check_kit).
+CONSUMED_KEYS = [
+    "name", "description", "tools", "disallowedTools", "skills", "memory", "isolation",
+    "disable-model-invocation", "hooks", "mcpServers", "permissionMode", "initialPrompt",
+]
+# What can start a value or a list item: every YAML indicator, a block-scalar header with and without
+# its own text, and the quotes. PyYAML decides which of them are valid.
+INDICATOR_VALUES = {
+    "at": "@x", "backtick": "`x", "percent": "%x", "close_square": "]x", "close_curly": "}x", "comma": ",x",
+    "pipe_text": "|x", "gt_text": ">x", "gt_space_text": "> text", "pipe_space_text": "| text",
+    "pipe": "|", "gt": ">", "question_space": "? x", "question_word": "?x", "dash": "-", "dash_space": "- ",
+    "dash_word": "-x", "colon_space": ": x", "colon_word": ":x", "open_square": "[x]", "open_curly": "{a: b}",
+    "anchor": "&a x", "alias": "*a", "tag": "!t x", "quote_single": "'q'", "quote_double": '"q"',
+    "comment": "# note", "plain": "word", "tab_separated": "\tword",
+}
+NULL_VALUES = {
+    "null": "null", "tilde": "~", "Null": "Null", "NULL": "NULL", "mixed_case_string": "nuLL",
+    "null_comment": "null # c", "null_trailing_blank": "null ", "null_then_text": "null more",
+}
+MAPPINGS = {
+    "valid": ["  a: b", "  c:", "    d: e"],
+    "broken_double_colon": ["  a: b", "  c: d: e"],
+    "broken_item_after_mapping": ["  a: b", "  - c"],
+    "broken_bare_line": ["  a: b", " bad"],
+    "broken_bare_text": ["  a: b", "  bare text"],
+    "broken_unclosed_quote": ["  a: 'b"],
+    "broken_indicator_value": ["  a: @b"],
+    "deeper_is_continuation": ["  a: b", "    deeper"],
+}
+
+
+def keyed(key: str, *lines: str) -> str:
+    """An agent with a valid name and description, except where `key` is the one under test."""
+    base = [l for l in ("name: probe", "description: An agent.") if not l.startswith(key + ":")]
+    return "\n".join(["---", *base, *lines, "---", "", "Body."]) + "\n"
+
+
+def generated() -> list[tuple[str, str]]:
+    """For every key a rule reads: each indicator as the first character of a value and of a list item,
+    the null spellings, and a valid and a broken nested mapping. The test classifies them all."""
+    out: list[tuple[str, str]] = []
+    for key in CONSUMED_KEYS:
+        for label, value in INDICATOR_VALUES.items():
+            out.append((f"gen_{key}_value_{label}", keyed(key, f"{key}: {value}")))
+            out.append((f"gen_{key}_item_{label}", keyed(key, f"{key}:", f"  - {value}")))
+        for label, value in NULL_VALUES.items():
+            out.append((f"gen_{key}_null_{label}", keyed(key, f"{key}: {value}")))
+        for label, rows in MAPPINGS.items():
+            out.append((f"gen_{key}_map_{label}", keyed(key, f"{key}:", *rows)))
+    for label, rows in MAPPINGS.items():
+        out.append((f"gen_metadata_map_{label}", keyed("metadata", "metadata:", *rows)))
+    out.append(("gen_tools_map_disabled_tool", keyed("tools", "tools:", "  TodoWrite: true", "  Bash: true")))
+    return out
+
+
+CASES += generated()
+CASES += [
+    ("ok_hash_inside_a_value_is_text", agent("tools: Read#notes, Bash")),
+    ("ok_block_scalar_explicit_indent", agent("tools: Read").replace("description: An agent.", "description: |2\n   read-only agent")),
+    ("ok_block_scalar_explicit_indent_chomp", agent("tools: Read").replace("description: An agent.", "description: >2-\n   read-only agent")),
+    ("ok_block_scalar_chomp_then_indent", agent("tools: Read").replace("description: An agent.", "description: |+1\n  read-only agent")),
+    ("ok_quoted_multiline_blank_line", agent("tools: Read").replace("description: An agent.", "description: 'a\n\n  b'")),
+    ("ok_quoted_multiline_two_blank_lines", agent("tools: Read").replace("description: An agent.", 'description: "a\n\n\n  b"')),
+]
+
+
 def yaml_view(text: str, loader_name: str) -> dict:
     """What PyYAML makes of the frontmatter of `text`: its first YAML document, if the file opens with
     a `---` line. SafeLoader is the pure-Python scanner; CSafeLoader is libyaml's, which follows the

@@ -357,7 +357,7 @@ class CheckKitTest(unittest.TestCase):
                 self.assertUnsupported("tools: Read, Grep", f"isolation: {value}", "anchors, tags and aliases")
 
     def test_colon_space_inside_a_plain_value_fails(self) -> None:
-        self.assertUnsupported("tools: Read, Grep", "tools: Read: Grep", "a colon followed by a space, or a dash, inside a plain value; quote the value")
+        self.assertUnsupported("tools: Read, Grep", "tools: Read: Grep", "a colon followed by a space inside a plain value; quote the value")
 
     def test_text_after_the_closing_quote_fails(self) -> None:
         self.assertUnsupported("tools: Read, Grep", 'tools: "Read" Grep', "text after the closing quote")
@@ -393,18 +393,96 @@ class CheckKitTest(unittest.TestCase):
         self.assertUnsupported("tools: Read, Grep", "tools:\n  - Read\n- Grep", "list items at different indents")
 
     def test_list_item_that_is_a_mapping_fails(self) -> None:
-        self.assertUnsupported("tools: Read, Grep", "tools:\n  - a: b", "a mapping inside a list item; quote the item if the colon is text")
+        self.assertUnsupported("tools: Read, Grep", "tools:\n  - a: b", "a colon followed by a space inside a plain value; quote the value")
 
     def test_list_item_that_is_a_flow_list_or_nested_list_fails(self) -> None:
-        for item in ("[a]", "- a", "&x a"):
+        for item, reason in (("[a]", "a flow collection; write a block list"), ("- a", "a nested list or an indicator followed by a space"), ("&x a", "anchors, tags and aliases")):
             with self.subTest(item=item):
-                self.assertUnsupported("tools: Read, Grep", f"tools:\n  - {item}", "flow collections, anchors, tags, aliases and nested lists")
+                self.assertUnsupported("tools: Read, Grep", f"tools:\n  - {item}", reason)
 
     def test_list_item_with_an_unclosed_quote_fails(self) -> None:
-        self.assertUnsupported("tools: Read, Grep", 'tools:\n  - "Read', "an item is one scalar on one line; quotes must close and only a comment may follow")
+        self.assertUnsupported("tools: Read, Grep", 'tools:\n  - "Read', "quotes must close on the same line and only a comment may follow")
 
     def test_text_after_a_comment_ends_the_value_fails(self) -> None:
         self.assertUnsupported("description: An agent.", "description: An agent.\n  # note\n  more", "text after a comment ends the value")
+
+    def test_null_spellings_are_null_for_every_key_a_rule_reads(self) -> None:
+        for spelling in ("null", "~", "Null", "NULL"):
+            with self.subTest(spelling=spelling):
+                self.repo.write("plugins/kit/agents/critic.md", f"---\nname: critic\ndescription: A read-only reviewer.\ntools: {spelling}\ndisallowedTools: {spelling}\n---\n\nBody.\n")
+                self.assertFailsWith("description says read-only but has no tools list, so it inherits a shell")
+                self.assertFalse([e for e in self.repo.errors() if "unknown tool" in e])
+        fm = check_kit.parse_frontmatter("---\nname: null\ndescription: ~\nmemory: NULL\nisolation: Null\nx: nuLL\n---\n")
+        self.assertEqual(fm, {"name": [], "description": [], "memory": [], "isolation": [], "x": "nuLL"})
+
+    def test_null_is_not_null_inside_quotes_or_with_more_text(self) -> None:
+        fm = check_kit.parse_frontmatter("---\na: 'null'\nb: null more\n---\n")
+        self.assertEqual(fm, {"a": "null", "b": "null more"})
+
+    def test_null_list_item_fails(self) -> None:
+        for item in ("~", "null", "# only a comment"):
+            with self.subTest(item=item):
+                self.assertUnsupported("tools: Read, Grep", f"tools:\n  - {item}", "a null list item")
+
+    def test_value_starting_with_a_yaml_indicator_fails(self) -> None:
+        for first in ("@x", "`x", "%x", "]x", "}x", ",x", "|x", ">x", "> text", "| text", "? x", "-", "- ", ": x"):
+            with self.subTest(first=first):
+                self._agent_with("tools: Read, Grep", f"tools: {first}")
+                self.assertFailsWith("is not supported (")
+        self._agent_with("description: An agent.", "description: > Independent critic, read-only.")
+        self.assertFailsWith("a value cannot start with '>' (YAML indicator)")
+
+    def test_list_item_starting_with_a_yaml_indicator_fails(self) -> None:
+        for first in ("@x", "|x", ",x", "]x", "|", ">", "? x", "-"):
+            with self.subTest(first=first):
+                self._agent_with("tools: Read, Grep", f"tools:\n  - {first}")
+                self.assertFailsWith("is not supported (")
+
+    def test_tab_after_the_list_dash_fails(self) -> None:
+        for dash in ("-\ta", "- \ta"):
+            with self.subTest(dash=dash):
+                self.assertUnsupported("tools: Read, Grep", f"tools:\n  {dash}", "a tab after the dash")
+
+    def test_value_that_only_looks_like_an_indicator_is_text(self) -> None:
+        fm = check_kit.parse_frontmatter("---\na: ?x\nb: -x\nc: :x\nd: Read#notes, Bash\n---\n")
+        self.assertEqual(fm, {"a": "?x", "b": "-x", "c": ":x", "d": "Read#notes, Bash"})
+
+    def test_hash_inside_a_word_is_not_a_comment(self) -> None:
+        self._agent_with("tools: Read, Grep", "tools: Read#notes, TodoWrite")
+        self.assertFailsWith("tools: 'TodoWrite' is disabled by default")
+
+    def test_block_scalar_header_keeps_its_indent_digit_and_chomping(self) -> None:
+        for header in ("|2", ">2-", "|+1", "|1+", ">-2"):
+            with self.subTest(header=header):
+                self._agent_with("description: An agent.", f"description: {header}\n    read-only agent")
+                self.assertFalse([e for e in self.repo.errors() if "is not supported" in e])
+                self.assertFailsWith("description says read-only but disallowedTools does not deny")
+        fm = check_kit.parse_frontmatter("---\nd: |2\n   x\n---\n")
+        self.assertEqual(fm["d"], " x\n")
+
+    def test_broken_line_under_a_nested_mapping_fails(self) -> None:
+        for rows, reason in (
+            ("  a: b\n  c: d: e", "a colon followed by a space inside a plain value; quote the value"),
+            ("  a: b\n  - c", "a mapping line is `key: value`, all at one indent"),
+            ("  a: b\n bad", "a mapping line is `key: value`, all at one indent"),
+            ("  a: 'b", "quotes must close on the same line and only a comment may follow"),
+            ("  a: @b", "a value cannot start with '@' (YAML indicator)"),
+            ("  a:\n    - b\n    - - c", "a nested list or an indicator followed by a space"),
+        ):
+            with self.subTest(rows=rows):
+                self.assertUnsupported("tools: Read, Grep", f"tools: Read, Grep\nmetadata:\n{rows}", reason)
+
+    def test_valid_nested_mapping_under_another_key_still_passes(self) -> None:
+        self._agent_with("tools: Read, Grep", "tools: Read, Grep\nmetadata:\n  a: b\n  c:\n    d: e\n    f:\n      - g\n  h: |\n    text: x\n  i: 'q'")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_mapping_under_a_key_a_rule_reads_fails(self) -> None:
+        self.assertUnsupported("tools: Read, Grep", "tools:\n  TodoWrite: true\n  Bash: true", "a mapping under a key that a rule reads; a name a rule looks for would hide in it")
+
+    def test_quoted_multi_line_scalar_folds_like_yaml(self) -> None:
+        for quote in ("'", '"'):
+            fm = check_kit.parse_frontmatter(f"---\nd: {quote}a\n\n  b\n  c\n\n\n  d{quote}\n---\n")
+            self.assertEqual(fm["d"], "a\nb c\n\nd")
 
     def test_text_after_an_inline_comment_ends_the_value_fails(self) -> None:
         self.assertUnsupported("description: An agent.", "description: An agent. # note\n  more", "text after a comment ends the value")
