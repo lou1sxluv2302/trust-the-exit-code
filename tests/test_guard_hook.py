@@ -828,6 +828,84 @@ class EnclosingReposTest(unittest.TestCase):
         self.assertEqual(self.pre(self.session, inner / "secret/a.py").returncode, 2)
 
 
+    def commit_all(self, repo: Path) -> None:
+        (repo / "README").write_text("x", encoding="utf-8")
+        git(repo, "add", "README")
+        git(repo, "-c", "user.email=t@example.com", "-c", "user.name=t", "-c", "commit.gpgsign=false",
+            "commit", "-q", "-m", "base")
+
+    def make_claude_worktree(self, main_config: object, worktree_config: object | None) -> Path:
+        """Claude Code's layout: a linked worktree under <main>/.claude/worktrees/<name>."""
+        main = self.make_repo(self.base / "main", main_config)
+        self.commit_all(main)
+        tree = main / ".claude/worktrees/agent-1"
+        git(main, "worktree", "add", "-q", "--detach", str(tree))
+        if worktree_config is not None:
+            self.write_config(tree, worktree_config)
+        return tree
+
+    def test_a_claude_code_worktree_is_not_judged_by_the_main_checkouts_path_of_it(self) -> None:
+        tree = self.make_claude_worktree({"protected": [".claude/*"]}, {"protected": ["data/**"]})
+        result = self.pre(tree, tree / "src/a.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_broken_main_config_does_not_block_a_worktree_with_its_own_valid_one(self) -> None:
+        tree = self.make_claude_worktree("{not json", {"protected": ["data/**"]})
+        result = self.pre(tree, tree / "src/a.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_protected_file_in_a_claude_code_worktree_is_still_blocked_by_its_own_config(self) -> None:
+        tree = self.make_claude_worktree({"protected": [".claude/*"]}, {"protected": ["data/**"]})
+        self.assertEqual(self.pre(tree, tree / "data/x.csv").returncode, 2)
+
+    def test_a_protected_file_in_a_claude_code_worktree_is_still_blocked_by_the_fallback_config(self) -> None:
+        tree = self.make_claude_worktree({"protected": [".claude/*", "data/**"]}, None)
+        self.assertEqual(self.pre(tree, tree / "data/x.csv").returncode, 2)
+        self.assertEqual(self.pre(tree, tree / "src/a.py").returncode, 0)
+
+    def test_a_crafted_git_file_pointing_at_the_repos_own_git_dir_does_not_drop_the_repo(self) -> None:
+        (self.other / "data/.git").write_text(f"gitdir: {self.other / '.git'}", encoding="utf-8")
+        self.assertEqual(self.pre(self.session, self.other / "data/x.csv").returncode, 2)
+
+    def test_a_crafted_worktree_admin_dir_without_a_back_link_does_not_drop_the_repo(self) -> None:
+        admin = self.other / ".git/worktrees/x"
+        admin.mkdir(parents=True)
+        (admin / "commondir").write_text("../..", encoding="utf-8")
+        (admin / "gitdir").write_text(str(self.base / "somewhere/.git"), encoding="utf-8")
+        (self.other / "data/.git").write_text(f"gitdir: {admin}", encoding="utf-8")
+        self.assertEqual(self.pre(self.session, self.other / "data/x.csv").returncode, 2)
+
+    def test_a_link_into_a_nested_repo_is_judged_by_the_superproject_too(self) -> None:
+        sup = self.make_repo(self.base / "sup", {"protected": ["mod/**"]})
+        mod = self.make_repo(sup / "mod", None)
+        (mod / "sub").mkdir()
+        make_link(self.session / "link", mod / "sub")
+        result = self.pre(self.session, self.session / "link/x")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("protected pattern", result.stderr)
+
+    def test_the_git_toplevel_of_a_repo_with_core_worktree_is_checked(self) -> None:
+        tree = self.base / "elsewhere"
+        tree.mkdir()
+        self.write_config(tree, {"protected": ["*.py"]})
+        repo = self.make_repo(self.base / "gitonly", None)
+        git(repo, "config", "core.worktree", str(tree))
+        result = self.pre(self.session, repo / "x.py")
+        self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_a_huge_git_file_is_not_read_whole(self) -> None:
+        guard = load_guard()
+        crafted = self.base / "crafted"
+        crafted.mkdir()
+        (crafted / ".git").write_bytes(b"gitdir: x\n" + b"0" * 5_000_000)
+        original = Path.read_bytes
+        Path.read_bytes = lambda self: (_ for _ in ()).throw(AssertionError("read the whole .git file"))
+        try:
+            self.assertTrue(guard.is_repo(crafted))
+        finally:
+            Path.read_bytes = original
+
+
 class NeverCrashesTest(unittest.TestCase):
     """Random hostile input drives every mode in-process: the exit code is 0 or 2, never an exception.
 

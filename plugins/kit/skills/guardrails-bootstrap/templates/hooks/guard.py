@@ -24,8 +24,13 @@ one, and any one may block: a nested .git can add rules, never remove one. The e
 toplevel of the target's nearest existing folder (`git rev-parse --show-toplevel`) plus every folder above it
 holding a real .git (a directory with a HEAD file, or a file starting `gitdir:`; a stray empty .git folder
 does not count), up to the filesystem root. Both the target as resolved and as written (a link out of the
-repo does not hide it) are walked. A project with no config adds nothing (a home folder that is a repo is
-harmless).
+repo does not hide it) are walked. An enclosing project's config applies to every edit below it, however far
+above: a repo in the home folder with a config protects everything under home. A project with no config adds
+nothing. The one project left out is the same repository as a linked worktree nearer the target (same common
+git dir, and the worktree's .git file names it back, as `git worktree add` writes it): Claude Code keeps
+worktrees under <main>/.claude/worktrees/, and the main checkout's patterns must not be matched against that
+path. The worktree's own context, with its fallback to the main checkout's config, covers it. A submodule,
+a nested repo or a .git file that cannot be verified is a distinct repository and keeps both configs.
 A config that cannot be read or fails validation (invalid JSON, wrong types, unknown key) is reported
 with its path and exit code 2 in every mode, never silently ignored. The one exception: `pre` still
 allows an edit of that config file itself, so it can be fixed. A hook event with fields of the wrong
@@ -130,6 +135,8 @@ def find_config(root: Path) -> Path | None:
     own = root / ".claude" / "guardrails.json"
     if own.is_file():
         return own
+    if (root / ".git").is_dir():  # a .git directory means this is the main checkout: no other to fall back to
+        return None
     main = main_checkout(root)
     if main and not same_dir(main, root):
         fallback = main / ".claude" / "guardrails.json"
@@ -277,9 +284,64 @@ def is_repo(folder: Path) -> bool:
     try:
         if entry.is_dir():
             return (entry / "HEAD").is_file()
-        return entry.is_file() and entry.read_bytes()[:7] == b"gitdir:"
+        return entry.is_file() and read_head(entry, 7) == b"gitdir:"
     except OSError:
         return False
+
+
+def read_head(path: Path, size: int) -> bytes:
+    """The first `size` bytes of a file, never the whole of a hostile one."""
+    with open(path, "rb") as handle:
+        return handle.read(size)
+
+
+def linked_common_dir(folder: Path) -> Path | None:
+    """The common git dir of `folder` when its .git file is a verified linked worktree, else None.
+
+    Verified: `gitdir: X` where X/commondir names the common dir and X/gitdir names this very .git file back,
+    as `git worktree add` writes it. A crafted file pointing anywhere else (a submodule-style link, a link at
+    another repo's own git dir, a missing target) gives None, and None means a distinct repository."""
+    entry = folder / ".git"
+    try:
+        if not entry.is_file():
+            return None
+        line = read_head(entry, 4096).decode("utf-8", errors="replace").splitlines()[0]
+        if not line.startswith("gitdir:"):
+            return None
+        admin = folder / line[len("gitdir:"):].strip()
+        common = admin / read_head(admin / "commondir", 4096).decode("utf-8", errors="replace").strip()
+        back = admin / read_head(admin / "gitdir", 4096).decode("utf-8", errors="replace").strip()
+        if not same_dir(back, entry) or not common.is_dir():
+            return None
+        return common
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def common_dir_of(folder: Path) -> Path | None:
+    """The common git dir of a repo folder: its .git directory, or that of a verified linked worktree."""
+    entry = folder / ".git"
+    try:
+        return entry if entry.is_dir() else linked_common_dir(folder)
+    except OSError:
+        return None
+
+
+def drop_same_repository(chain: list[Path]) -> list[Path]:
+    """From repos nearest first, drop one that is the same repository (same common git dir, compared by identity)
+    as a verified linked worktree nearer the target: the worktree's own context already covers it, and judging
+    the target against the main checkout's patterns at its path below it (<main>/.claude/worktrees/<name>/...)
+    would be wrong. Submodules, nested repos, superprojects and anything unverifiable stay."""
+    kept: list[Path] = []
+    linked: list[Path] = []  # common dirs of the linked worktrees kept so far
+    for repo in chain:
+        common = common_dir_of(repo)
+        if common is not None and any(same_dir(common, known) for known in linked):
+            continue
+        kept.append(repo)
+        if linked_common_dir(repo) is not None:
+            linked.append(common)
+    return kept
 
 
 def repos_above(start: Path) -> list[Path]:
@@ -304,9 +366,10 @@ def enclosing_repos(file_path: str) -> list[Path]:
     """Every repo that encloses the target, as resolved and as written (see the module docstring)."""
     resolved_start = nearest_folder(resolved(Path(file_path)))
     top = git(resolved_start, "rev-parse", "--show-toplevel")
-    found = [Path(top)] if top else []
+    found: list[Path] = []
     for start in (resolved_start, nearest_folder(as_written(file_path))):
-        found.extend(repos_above(start))
+        chain = ([Path(top)] if top and start is resolved_start else []) + repos_above(start)
+        found.extend(drop_same_repository(chain))
     return found
 
 
