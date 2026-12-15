@@ -240,6 +240,48 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Ask the user to run /kit:beta.\n")
         self.assertEqual(self.repo.errors(), [])
 
+    def _user_only_beta(self) -> None:
+        self.repo.write("plugins/kit/skills/beta/SKILL.md", "---\nname: beta\ndescription: x\ndisable-model-invocation: true\n---\n")
+
+    def test_agent_preloading_user_only_skill_via_block_list_fails(self) -> None:
+        self._user_only_beta()
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("  - kit:alpha\n", "  - kit:alpha\n  - kit:beta\n"))
+        self.assertFailsWith("preloads 'kit:beta'")
+
+    def test_agent_skills_comma_string_fails(self) -> None:
+        self._user_only_beta()
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("skills:\n  - kit:alpha", "skills: kit:beta"))
+        self.assertFailsWith("probe.md: skills must be a YAML block list")
+
+    def test_agent_skills_inline_list_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("skills:\n  - kit:alpha", "skills: [kit:alpha]"))
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_agent_skills_single_bare_string_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("skills:\n  - kit:alpha", "skills: alpha"))
+        self.assertFailsWith("skills must be a YAML block list")
+
+    def test_coordinator_allowlist_entry_must_match_whole_name(self) -> None:
+        self.repo.write("plugins/kit/agents/builder.md", GOOD_AGENT.format(name="builder"))
+        self.repo.write("plugins/kit/agents/coordinator.md", COORDINATOR.format(tools="Agent(kit:probe, kit:builder-x), Read"))
+        self.assertFailsWith("missing kit:builder")
+
+    def test_diagram_name_is_matched_as_a_whole_token(self) -> None:
+        self.repo.write("plugins/kit/agents/critic.md", GOOD_AGENT.format(name="critic"))
+        self.repo.write("docs/workflow.svg", "<svg><text>probe</text><text>critical path</text></svg>\n")
+        errors = self.repo.errors()
+        self.assertTrue(any("agent 'critic' is missing from the workflow diagram" in e for e in errors), errors)
+
+    def test_diagram_name_next_to_punctuation_counts(self) -> None:
+        self.repo.write("plugins/kit/agents/builder.md", GOOD_AGENT.format(name="builder"))
+        self.repo.write("docs/workflow.svg", "<svg><text>probe</text><text>builder (sonnet)</text></svg>\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_glued_kit_name_in_skill_tool_clause_is_not_a_reference(self) -> None:
+        self._user_only_beta()
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + 'Call the Skill tool with "mykit:beta".\n')
+        self.assertEqual(self.repo.errors(), [])
+
     def test_upstream_missing_skill_fails(self) -> None:
         self.repo.write("upstream.json", json.dumps({"sources": {"o/r": {"sha": "1fffdf0c54d9", "skills": {"ghost": "skills/ghost"}}}}))
         self.assertFailsWith("forked skill 'ghost' not found")
