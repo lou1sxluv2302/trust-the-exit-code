@@ -680,7 +680,25 @@ class ProseLintTest(unittest.TestCase):
                      EN_BAD + " The owner wrote: Bản cập nhật này đã sửa lỗi đăng nhập, đổi màu nút gửi, thêm ô tìm kiếm ở đầu trang."):
             self.assertEqual(guard.language_of(text), "en")
         self.assertEqual(guard.language_of(VI_GOOD), "vi")
-        self.assertEqual(guard.language_of(FR), "other")
+        self.assertEqual(guard.language_of(FR), "en", "any non-Vietnamese Latin text reads as English: French is linted by slop-guard too")
+        self.assertEqual(guard.language_of(ZH), "other")
+
+    def test_syllable_check_tells_vietnamese_from_foreign_words(self) -> None:
+        guard = load_guard()
+        vietnamese = "trong anh cho an toan an toàn giữa tôi nguyễn đường nghiêng quyết thương không yêu khuya"
+        self.assertEqual(guard.foreign_words(vietnamese), [])
+        english = "seamless robust and with we for is this commit test leverage"
+        self.assertEqual(guard.foreign_words(english), english.split(" "))
+        self.assertEqual(guard.foreign_words("v2 utf8 foo_bar 42 Привет"), [], "mixed alnum, digits and other scripts do not count")
+        self.assertEqual(guard.foreign_words("Toàn ZEBRA"), ["zebra"])
+        self.assertEqual(guard.foreign_words("the"), [], "toneless 'the' is also the Vietnamese syllable thé/thế: it cannot decide a reply")
+
+    def test_english_needs_five_distinct_foreign_words(self) -> None:
+        guard = load_guard()
+        self.assertEqual(guard.languages_of("Chạy lint trên macos và windows cho cả hook này."), ["vi"])
+        self.assertEqual(guard.languages_of("Phần này an toàn, giữa tôi và anh. " + "seamless robust holistic leverage synergy"),
+                         ["vi", "en"])
+        self.assertEqual(guard.languages_of("seamless robust holistic leverage synergy"), ["en"])
 
     def test_non_ascii_event_round_trips_utf8(self) -> None:
         folder = self.project.parent / "dự-án"

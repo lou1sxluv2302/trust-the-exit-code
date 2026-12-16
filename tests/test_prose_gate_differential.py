@@ -38,12 +38,7 @@ EN_MIN, VI_MAX, MIN_WORDS = 80, 30, 40  # the gate's defaults
 BLOCKED = "failed on your last reply"  # the gate's stderr when a lint hit blocks the Stop
 HIT = {"en": re.compile(r"\d+/100 \["), "vi": re.compile(r"Điểm \d+/100")}  # each tool's line in the gate's stderr
 
-# Cases where the invariant fails today: the drift is named, the case stays so the fix turns it green.
-KNOWN_DRIFT: dict[str, str] = {
-    "en-bullets-no-function-words-slop.md": "languages_of finds no 3 distinct ENGLISH_WORDS, so no tool runs (review 26d2fc6, finding 1)",
-    "en-no-function-words-slop.md": "languages_of finds no 3 distinct ENGLISH_WORDS, so no tool runs (review 26d2fc6, finding 1)",
-    "mixed-vi-english-buzzwords-slop.md": "English buzzwords without function words: only scan.py runs (review 26d2fc6, finding 2)",
-}
+KNOWN_DRIFT: dict[str, str] = {}  # cases where the invariant fails today: name -> the drift; the case stays so the fix turns it green
 
 
 def reference_strip(text: str) -> str:

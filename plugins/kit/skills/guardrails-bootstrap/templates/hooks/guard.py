@@ -538,8 +538,13 @@ def review_gate(ctx: Context) -> int:
 
 
 VIETNAMESE_ONLY = set("ăâđêôơưẠạẢảÃãẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊịỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹĂÂĐÊÔƠƯ")
-# a reply of slop phrases has few of these; "a", "you", "if", "i" catch it without matching French or Vietnamese
-ENGLISH_WORDS = set("the and of to is in that it for with was are this be on as at by we a an i you your our if not".split())
+# One Vietnamese syllable without its marks (tones and ă â ê ô ơ ư folded to a e o u, đ to d): an optional onset, a
+# nucleus of one to three vowels, an optional coda. ch and nh end only after a, e, i or y. f, j, w and z are in no
+# Vietnamese syllable, so a word with one is foreign, and so is one with a cluster or coda such as "st", "ml" or "nd".
+SYLLABLE = re.compile(r"(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?"
+                      r"(?:[aeiouy]{0,2}[aeiy](?:ch|nh)|[aeiouy]{1,3}(?:ng|[cmnpt])?)")
+ENGLISH_MIN = 5  # distinct foreign words that make a reply English: the corpus has clean Vietnamese with 3 (names, tools) and English from 12
+MARKS = re.compile(r"[\u0300-\u036f]")
 FENCE = re.compile(r"^\s*(```|~~~)")
 LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 TAG = re.compile(r"</?[A-Za-z][\w-]*(?:\s[^<>\n]*)?/?>")
@@ -604,14 +609,26 @@ def free_prose(text: str) -> str:
     return join_paragraphs(split_paragraphs(text))
 
 
+def foreign_words(text: str) -> list[str]:
+    """The whole-word tokens of `text` (split on Unicode \\w, so "toàn" is never cut at its accent) that cannot be a
+    Vietnamese syllable, lowercased. Tokens with a digit or underscore, and words in other scripts, are skipped. A
+    toneless syllable-shaped English word ("the", "to") passes as Vietnamese; the many that do not decide the reply.
+    French or Spanish text reads as English here: the check says "not Vietnamese", not "English"."""
+    found = []
+    for word in re.findall(r"\w+", text.lower()):
+        bare = MARKS.sub("", unicodedata.normalize("NFD", word.replace("đ", "d")))
+        if bare.isascii() and bare.isalpha() and not SYLLABLE.fullmatch(bare):
+            found.append(word)
+    return found
+
+
 def languages_of(prose: str) -> list[str]:
     """Every language in `prose` that has a lint: "vi" and/or "en". Each tool then lints the whole text."""
     letters = [ch for ch in prose if ch.isalpha()]
     found = []
     if letters and sum(ch in VIETNAMESE_ONLY for ch in letters) * 100 >= len(letters) * 3:
         found.append("vi")
-    words = re.findall(r"[a-z]+", prose.lower())
-    if len({w for w in words if w in ENGLISH_WORDS}) >= 3:
+    if len(set(foreign_words(prose))) >= ENGLISH_MIN:
         found.append("en")
     return found
 
@@ -621,9 +638,8 @@ def language_of(paragraph: str) -> str:
     take text away from a tool. No word count separates an English paragraph naming four Vietnamese people (35% of
     its words have a Vietnamese-only letter) from a Vietnamese one quoting an English error (36%), so routing each
     paragraph to one tool let slop through both ways (review of f72c25f)."""
-    words = re.findall(r"\w+", paragraph)
-    vietnamese = sum(any(ch in VIETNAMESE_ONLY for ch in word) for word in words)
-    english = sum(word.lower() in ENGLISH_WORDS for word in words)
+    vietnamese = sum(any(ch in VIETNAMESE_ONLY for ch in word) for word in re.findall(r"\w+", paragraph))
+    english = len(foreign_words(paragraph))
     if vietnamese and vietnamese >= english:
         return "vi"
     return "en" if english else "other"
@@ -700,7 +716,8 @@ def prose_gate(ctx: Context, event: dict) -> int:
     if sum(len(re.findall(r"\w+", p)) for p, _ in paragraphs) < settings["min_words"]:
         return 0
     # Each tool lints the whole reply when its language is in it, so no guess takes text away from a tool. The
-    # Vietnamese paragraphs are also scanned alone, so an English quote cannot dilute their score; runs only add blocks.
+    # Vietnamese paragraphs are also scanned alone, so an English paragraph cannot dilute their score; runs only add blocks.
+    # A fence with no blank line around it still joins the paragraphs on both sides into one, and that one is not alone.
     prose = join_paragraphs(paragraphs)
     runs = [(language, prose) for language in languages_of(prose)]
     previous = None
