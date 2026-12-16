@@ -1,4 +1,4 @@
-"""Which commit a check compares HEAD with: `choose_base` and `effective_base`, shared by tests/test_prose_gate_tool_inputs.py and scripts/check_version_bump.py so the two cannot drift."""
+"""Which commit a check compares HEAD with: `choose_base`, `effective_base` and `base_to_compare` (the two combined), shared by tests/test_prose_gate_tool_inputs.py and scripts/check_version_bump.py so the two cannot drift."""
 from __future__ import annotations
 
 ZEROS = "0" * 40
@@ -53,3 +53,16 @@ def effective_base(run, head: str, base: str) -> tuple[str | None, str]:
     if fork == base:
         return base, ""
     return fork, f"fork point {fork[:7]} of HEAD and {base[:7]}"
+
+
+def base_to_compare(run, head: str, env: str | None) -> tuple[str | None, str]:
+    """`choose_base` then `effective_base`: (the commit to compare HEAD with, how it was chosen). The base is None when there
+    is nothing to compare (HEAD is the pushed main, or behind the chosen base); `how` then says why, and otherwise carries
+    the fork-point note when the base diverged. Raises RuntimeError like the two."""
+    base, how = choose_base(run, head, env)
+    if base is None:
+        return None, how
+    base, note = effective_base(run, head, base)
+    if base is None:
+        return None, note
+    return base, f"{how}; {note}" if note else how

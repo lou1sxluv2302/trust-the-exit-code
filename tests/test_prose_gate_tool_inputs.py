@@ -33,7 +33,9 @@ use, which is not always `git merge-base HEAD main`:
   merge-base once main moved;
 - main moved after the entry was written: rewrite the key.
 
-An entry applies only when it equals the chosen base. Any other entry is printed "for another base, inert" and never
+The chosen base is then reduced by `effective_base` (`git merge-base <base> HEAD`): a base that diverged from HEAD is
+compared from the fork point, so an entry for that case is keyed by the fork point, not by the base; a base HEAD is
+behind leaves nothing to compare. An entry applies only when it equals the base finally used. Any other entry is printed "for another base, inert" and never
 fails; an applying entry no difference uses fails the test. After the push the base moves on, so the entry is inert
 and can be deleted any time. It is empty today.
 
@@ -42,10 +44,10 @@ on main. The base on main is the pre-push main (`event.before`), so what the bra
 compares are the same whenever main has not moved since the entry was written; if it moved (a rebase or merge of a
 stale branch) the entry's sha is no longer the base, the entry is inert, and the gate change turns red until the entry
 is rewritten against the new base. A push straight to main with no earlier branch run compares against
-`event.before`, so a gate change pushed without an entry turns main red; that is the intent. Three things compare
+`event.before`, so a gate change pushed without an entry turns main red; that is the intent. Four things compare
 nothing and so pass: a force push to main (`event.before` is not in history: ignored, then the merge-base of main with
 itself is HEAD and `origin/main` is HEAD too), a local `KIT_GUARD_BASE` that resolves to HEAD (`HEAD`, `@`, the branch
-name), and HEAD being the pushed main. An entry for (reply or `*`, field) covers every change to that field on that
+name), HEAD being the pushed main, and HEAD being behind the base. An entry for (reply or `*`, field) covers every change to that field on that
 base, not one change: keep entries narrow (name the reply) and delete them after the push.
 The verdict flow is `compare`, one function that the real test and the replay in test_prose_gate_base_replay.py share.
 Needs no uvx and no network (the tools are replaced). About 1 s."""
@@ -69,7 +71,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import test_prose_gate_differential as differential  # noqa: E402  (helpers only; its test classes do not run from here)
-from git_base import ZEROS, choose_base, effective_base  # noqa: E402
+from git_base import ZEROS, base_to_compare, choose_base  # noqa: E402
 from git_env import git_runner, run_git  # noqa: E402
 
 ROOT = differential.ROOT
@@ -175,10 +177,7 @@ def compare(run, head: str, env: str | None, entries, record_at) -> Verdict:
     inert, record every reply with the guard at the base (`record_at(base)`) and at HEAD (`record_at(None)`), diff the
     records and judge. `record_at(ref)` returns {(reply, line endings): record}. The real test and the replay in
     test_prose_gate_base_replay.py both call this, so they cannot drift."""
-    base, how = choose_base(run, head, env)
-    if base is not None:
-        base, note = effective_base(run, head, base)
-        how = f"{how}; {note}" if note and base is not None else (note or how)
+    base, how = base_to_compare(run, head, env)
     applying, inert = split_intended(entries, base)
     if base is None:
         return Verdict(base, how, inert, [], [])

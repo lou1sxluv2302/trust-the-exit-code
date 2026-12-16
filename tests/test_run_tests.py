@@ -133,6 +133,21 @@ class EvaluateTest(unittest.TestCase):
         self.assertRegex(problems[0], "m.B.t1")
 
 
+class IdSetTest(unittest.TestCase):
+    def test_equal_sets_are_fine_whatever_the_split(self) -> None:
+        self.assertEqual([], run_tests.id_set_problems(["a.T.x", "b.T.y"], [["b.T.y"], ["a.T.x"]]))
+
+    def test_a_missing_id_is_named(self) -> None:
+        problems = run_tests.id_set_problems(["a.T.x", "b.T.y"], [["a.T.x"]])
+        self.assertEqual(1, len(problems))
+        self.assertIn("1 missing (first: b.T.y)", problems[0])
+
+    def test_an_extra_id_is_named_and_the_list_is_cut_after_three(self) -> None:
+        problems = run_tests.id_set_problems(["a.T.x"], [["a.T.x", "e.1", "e.2", "e.3", "e.4"]])
+        self.assertEqual(1, len(problems))
+        self.assertIn("4 extra (first: e.1, e.2, e.3, ...)", problems[0])
+
+
 class PlanningTest(unittest.TestCase):
     def test_longest_first_and_unknown_modules_before_known(self) -> None:
         got = run_tests.order_modules(["test_check_kit", "test_new", "test_guard_hook", "test_prose_gate_differential"])
@@ -245,6 +260,26 @@ class RunnerEndToEndTest(unittest.TestCase):
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn("FAIL sub.test_nested.T.test_b", done.stderr)
         self.assertIn("Ran 4 tests", done.stderr)
+
+    def test_a_test_defined_in_a_package_init_runs_like_discover(self) -> None:
+        init = "import unittest\nclass InInit(unittest.TestCase):\n    def test_in_init(self): self.fail('in __init__')\n"
+        done = run_runner({"test_top.py": GOOD, "sub/__init__.py": init, "sub/test_n.py": GOOD})
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("FAIL sub.InInit.test_in_init", done.stderr)
+        self.assertIn("Ran 5 tests", done.stderr)
+
+    def test_a_test_package_named_like_an_imported_module_fails_closed(self) -> None:
+        done = run_runner({"test_top.py": GOOD, "json/__init__.py": "", "json/test_j.py": GOOD})
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+
+    def test_a_lister_that_drops_a_module_turns_the_run_red_through_the_id_set(self) -> None:
+        """A stdlib change that moves the stand-in class (simulated by sitecustomize in every child) makes the lister
+        miss the module that fails to import; the run still fails, naming the id."""
+        with tempfile.TemporaryDirectory() as hook:
+            (Path(hook) / "sitecustomize.py").write_text("import unittest.loader as l\nl._FailedTest.__module__ = 'unittest._moved'\n", encoding="utf-8")
+            done = run_runner({"test_ok.py": GOOD, "test_bad.py": "import nonexistent_module_for_the_runner_test\n"}, env={"PYTHONPATH": hook})
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("test id set differs from unittest discover: 1 missing (first: unittest._moved._FailedTest.test_bad)", done.stderr)
 
     def test_two_modules_with_one_basename_in_different_packages_both_run(self) -> None:
         files = {"a/__init__.py": "", "a/test_same.py": GOOD, "b/__init__.py": "", "b/test_same.py": GOOD}

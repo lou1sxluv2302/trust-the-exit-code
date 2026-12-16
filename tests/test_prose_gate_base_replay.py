@@ -10,6 +10,7 @@ branch (base: merge-base with main, and `KIT_GUARD_BASE` as a pull request sets 
 pre-push main, a local run before the push; unset after the push, nothing to compare).
 
 Declared changes are green everywhere, an undeclared one is red, an entry for an earlier base never comes back.
+Two more are replayed: HEAD behind the base compares nothing, and a diverged base is judged from the fork point.
 One limit is replayed and expected red: a branch merged after main moved on, with the entry still written against the
 old fork point (the entry is inert on main, so the change shows as undeclared until it is rewritten)."""
 from __future__ import annotations
@@ -192,6 +193,26 @@ class Replay(unittest.TestCase):
         self.check("i env wins", c2, self.p, self.p, c1, [entry(c1, "args")], True, "KIT_GUARD_BASE=first commit")
         self.check("i env wins", c2, self.p, self.p, c1, [entry(self.p, "args")], False, "entry for the merge-base is inert")
         self.check("i env ignored when unset", c2, self.p, self.p, None, [entry(c1, "args")], False, "merge-base, entry for c1 inert")
+
+    def test_j_head_behind_the_base_compares_nothing(self) -> None:
+        """KIT_GUARD_BASE is a commit HEAD is an ancestor of (a push that moved main backwards): the gate differs, but
+        there is nothing to compare, so it is green even with an entry that nothing uses."""
+        self.repo.git("checkout", "-q", "-b", "ahead")
+        x = self.repo.commit("gate change on the base", text="1")
+        self.check("j head behind the base", self.p, self.p, self.p, x, [], True, "KIT_GUARD_BASE ahead of HEAD")
+        self.check("j head behind the base", self.p, self.p, self.p, x, [entry(x)], True, "entry for the base, inert")
+        self.assertIn("behind", self.repo.verdict(self.p, self.p, self.p, x, [])[1])
+
+    def test_k_a_diverged_base_is_judged_from_the_fork_point(self) -> None:
+        """KIT_GUARD_BASE is a commit that is not an ancestor of HEAD: the gate is compared with the fork point, and the
+        entry is keyed by the fork point. An entry keyed by the base is inert, so the change reads as undeclared."""
+        self.repo.git("checkout", "-q", "-b", "other")
+        x = self.repo.commit("gate change on the other side", text="1")
+        self.repo.checkout("feature")
+        y = self.repo.commit("our gate change", args="5")
+        self.check("k diverged base", y, y, x, x, [entry(self.p, "args")], True, "entry keyed by the fork point")
+        self.check("k diverged base", y, y, x, x, [entry(x, "args")], False, "entry keyed by the base")
+        self.assertIn(f"fork point {self.p[:7]}", self.repo.verdict(y, y, x, x, [entry(self.p, "args")])[1])
 
 
 if __name__ == "__main__":

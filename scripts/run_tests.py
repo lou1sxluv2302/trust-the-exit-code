@@ -13,13 +13,19 @@
 
 The module list is what `unittest discover -s DIR` loads, packages with __init__.py included: a child process
 (`--list LIST.json`) runs discover and writes the dotted module names (a module that fails to import or skips at import
-is listed too; a child that dies or writes no list fails the whole run), so the parent never imports a test module.
+is listed too, and so is a package that defines tests in its own `__init__.py`; a child that dies or writes no list
+fails the whole run) and discover's full set of test ids, so the parent never imports a test module. The run fails
+unless the union of the ids the modules loaded equals discover's set exactly (the problem names the first missing or
+extra ids), which also catches a stdlib change that makes the lister drop a module.
 Each module then runs as `python scripts/run_tests.py --child RESULT.json --tests-dir DIR --module DOTTED.NAME`, which
 loads it with `loadTestsFromName` (an import error stays a failing test) and writes RESULT.json: every test id it
 loaded, every outcome, and a final "complete" marker. The parent fails a module that has no file or no marker, that
 loaded 0 tests, whose outcomes do not cover the loaded tests, that exited non-zero while every test passed, or that
 ran past the timeout; it never trusts an exit code alone. A child's stdout and stderr are printed as one block with a
 header after it ends, so lines such as "prose gate tool inputs: HEAD against ..." stay in CI logs.
+
+A test package named like a module the runner itself imports (`json`, `unittest`, ...) shadows it in the children and
+fails closed (a red run, never a silent pass): rename the package.
 
 CI uses strict mode so a tool that vanished from the runner (uvx, Chrome) fails the run instead of turning its tests
 into skips. A reason must match an entry of this platform exactly; a reworded skip fails until the entry is updated.
@@ -145,27 +151,30 @@ def flatten(suite) -> list:
 
 
 class ModuleLister(unittest.TestLoader):
-    """A loader that remembers every test module (not package) discover reaches, even one with no tests."""
+    """A loader that remembers every test module discover reaches, even one with no tests, and every package that
+    defines tests in its own `__init__.py` (a package with none is not a module to run)."""
 
     def __init__(self) -> None:
         super().__init__()
         self.modules: list[str] = []
 
     def loadTestsFromModule(self, module, *args, **kwargs):
-        if not hasattr(module, "__path__"):
+        suite = super().loadTestsFromModule(module, *args, **kwargs)
+        if not hasattr(module, "__path__") or suite.countTestCases():
             self.modules.append(module.__name__)
-        return super().loadTestsFromModule(module, *args, **kwargs)
+        return suite
 
 
 def list_modules(list_path: Path, tests_dir: Path) -> int:
-    """Child: write the dotted names `unittest discover -s tests_dir` loads, to list_path."""
+    """Child: write what `unittest discover -s tests_dir` loads to list_path: {"modules": dotted names, "ids": every test id}."""
     loader = ModuleLister()
     suite = loader.discover(str(tests_dir))
     names = set(loader.modules)
-    for test in flatten(suite):  # an import error or a skip at import yields a stand-in test named after the module
+    tests = flatten(suite)
+    for test in tests:  # an import error or a skip at import yields a stand-in test named after the module
         if type(test).__module__ == "unittest.loader":
             names.add(test._testMethodName)
-    list_path.write_text(json.dumps(sorted(names)), encoding="utf-8")
+    list_path.write_text(json.dumps({"modules": sorted(names), "ids": sorted({t.id() for t in tests})}), encoding="utf-8")
     return 0
 
 
@@ -224,14 +233,27 @@ def evaluate(module: str, payload: dict | None, returncode: int | None, timeout:
     return outcomes, problems
 
 
+def id_set_problems(expected: list[str], loaded: list[list[str]]) -> list[str]:
+    """Problems when the union of what the modules loaded (`loaded`, one list of test ids per module) is not exactly the
+    ids `unittest discover` gave (`expected`): a test the runner dropped or one that discover never had."""
+    got = {i for ids in loaded for i in ids}
+    want = set(expected)
+    problems = []
+    for what, ids in (("missing", sorted(want - got)), ("extra", sorted(got - want))):
+        if ids:
+            first = ", ".join(ids[:3]) + (", ..." if len(ids) > 3 else "")
+            problems.append(f"test id set differs from unittest discover: {len(ids)} {what} (first: {first})")
+    return problems
+
+
 def order_modules(modules: list[str]) -> list[str]:
     """Longest first by MEASURED_SECONDS; a module not in the table counts as longest."""
     return sorted(modules, key=lambda m: -MEASURED_SECONDS.get(m, float("inf")))
 
 
-def find_modules(tests_dir: Path, timeout: float) -> list[str]:
-    """The dotted module names `unittest discover -s tests_dir` loads, asked of a child process. Raises RuntimeError when
-    the child fails, times out or writes no list."""
+def find_modules(tests_dir: Path, timeout: float) -> tuple[list[str], list[str]]:
+    """(the dotted module names, every test id) `unittest discover -s tests_dir` loads, asked of a child process. Raises
+    RuntimeError when the child fails, times out or writes no list."""
     with tempfile.TemporaryDirectory(prefix="kit-run-tests-", ignore_cleanup_errors=True) as folder:
         list_path = Path(folder) / "modules.json"
         command = [sys.executable, str(Path(__file__).resolve()), "--list", str(list_path), "--tests-dir", str(tests_dir)]
@@ -242,12 +264,12 @@ def find_modules(tests_dir: Path, timeout: float) -> list[str]:
             raise RuntimeError(f"listing the test modules timed out after {timeout:g} s") from error
         text = (done.stdout + done.stderr).decode("utf-8", errors="replace").strip()
         try:
-            names = json.loads(list_path.read_text(encoding="utf-8"))
+            listing = json.loads(list_path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             raise RuntimeError(f"listing the test modules gave no list (exit code {done.returncode}): {text}") from error
-        if done.returncode != 0 or not isinstance(names, list):
+        if done.returncode != 0 or not isinstance(listing, dict) or not {"modules", "ids"} <= listing.keys():
             raise RuntimeError(f"listing the test modules failed (exit code {done.returncode}): {text}")
-        return names
+        return listing["modules"], listing["ids"]
 
 
 def module_label(name: str) -> str:
@@ -319,7 +341,7 @@ class Runner:
         self.print_lock = threading.Lock()
         self.live: set[subprocess.Popen] = set()
 
-    def run_module(self, module: str) -> tuple[str, list[dict], list[str], str, float, int | None]:
+    def run_module(self, module: str) -> tuple[str, list[dict], list[str], str, float, int | None, list[str] | None]:
         label = module_label(module)
         with tempfile.TemporaryDirectory(prefix="kit-run-tests-", ignore_cleanup_errors=True) as folder:
             result_path, log_path = Path(folder) / "result.json", Path(folder) / "output.txt"
@@ -347,6 +369,7 @@ class Runner:
             if not isinstance(payload, dict) or not {"loaded", "loaded_ids", "outcomes"} <= payload.keys():
                 payload = None
             outcomes, problems = evaluate(label, payload, returncode, self.timeout)
+            loaded_ids = payload["loaded_ids"] if payload is not None and payload.get("complete") is True else None
             output = log_path.read_bytes().decode("utf-8", errors="replace")
         leaked = Path(folder).exists()
         with self.print_lock:
@@ -356,7 +379,7 @@ class Runner:
             print(f"\n===== {label} ({seconds:.1f} s, {status}) =====", flush=True)
             sys.stdout.write(output if output.endswith("\n") or not output else output + "\n")
             sys.stdout.flush()
-        return label, outcomes, problems, output, seconds, returncode
+        return label, outcomes, problems, output, seconds, returncode, loaded_ids
 
     def kill_all(self) -> None:
         for process in list(self.live):
@@ -388,7 +411,8 @@ def main(argv: list[str]) -> int:
         parser.error("--jobs must be at least 1")
     timeout = args.module_timeout or default_timeout()
     try:
-        modules = order_modules(find_modules(tests_dir, timeout))
+        found, expected_ids = find_modules(tests_dir, timeout)
+        modules = order_modules(found)
     except RuntimeError as error:
         print(error, file=sys.stderr)
         return 1
@@ -411,6 +435,9 @@ def main(argv: list[str]) -> int:
     seconds = time.monotonic() - started
     outcomes = [o for _, outs, *_ in results for o in outs]
     problems = [p for _, _, probs, *_ in results for p in probs]
+    loaded = [r[6] for r in results]
+    if not problems and None not in loaded:  # a module that already failed would only add noise: its ids are missing
+        problems += id_set_problems(expected_ids, loaded)
     if args.dump:
         args.dump.write_text(json.dumps(sorted(outcomes, key=lambda o: o["id"]), indent=0), encoding="utf-8")
     counts = tally(outcomes)
