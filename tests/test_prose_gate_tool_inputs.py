@@ -67,7 +67,9 @@ from typing import NamedTuple
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import test_prose_gate_differential as differential  # noqa: E402  (helpers only; its test classes do not run from here)
+from git_base import ZEROS, choose_base  # noqa: E402
 from git_env import run_git  # noqa: E402
 
 ROOT = differential.ROOT
@@ -81,7 +83,6 @@ TOKENS = {sys.executable: "<python>", str(SCAN): "<scan.py>", UVX: "<uvx>"}
 
 # (reply name or "*", field, reason, base commit sha, 40 hex). Fields: code, order, run count, tool, args, rules, text, had_cr, label.
 INTENDED: list[tuple[str, str, str, str]] = []
-ZEROS = "0" * 40
 
 
 def git_in(repo: Path):
@@ -95,43 +96,6 @@ def git_in(repo: Path):
 
 
 git = git_in(ROOT)
-
-
-def choose_base(run, head: str, env: str | None) -> tuple[str | None, str]:
-    """(base commit, how it was chosen); the base is None when there is nothing to compare (HEAD is the pushed main).
-    Raises RuntimeError with the reason when there is no base at all."""
-    why = ""
-    env = (env or "").strip()
-    if env == ZEROS:
-        why = "KIT_GUARD_BASE is all zeros (a new branch has no earlier push): ignored; "
-    elif env:
-        try:
-            if env.startswith("-"):
-                raise RuntimeError("not a sha")
-            resolved = run("rev-parse", "--verify", "--quiet", f"{env}^{{commit}}")
-        except RuntimeError:
-            why = f"KIT_GUARD_BASE {env[:12]} is not in history (force push?): ignored; "
-        else:
-            if resolved == head:
-                return None, "KIT_GUARD_BASE is HEAD: nothing to compare"
-            return resolved, f"KIT_GUARD_BASE {resolved[:7]}"
-    errors = []
-    for main in ("main", "origin/main"):
-        try:
-            base = run("merge-base", "HEAD", main)
-        except RuntimeError as error:
-            errors.append(str(error))
-            continue
-        if base != head:
-            return base, f"{why}merge-base of HEAD and {main}"
-        try:
-            remote = run("rev-parse", "--verify", "--quiet", "origin/main^{commit}")
-        except RuntimeError as error:
-            raise RuntimeError(f"HEAD is on {main}'s line and origin/main does not exist, so there is no base: {error}") from error
-        if remote == head:
-            return None, f"{why}nothing to compare: HEAD is the pushed main"
-        return remote, f"{why}origin/main {remote[:7]}, because HEAD is on {main}'s line"
-    raise RuntimeError("no merge-base with main or origin/main (a shallow checkout needs fetch-depth: 0): " + "; ".join(errors))
 
 
 def load_guard(source: bytes | None, name: str):

@@ -1,8 +1,8 @@
-"""The one way tests run git: with the variables that point git at a repository removed from the environment.
+"""The one way tests and scripts run git: with the variables that point git at a repository removed from the environment.
 
 Why: a session or a hook (`git commit` inside a hook, a worktree) may have GIT_DIR or GIT_INDEX_FILE set, and a test that
 inherits it then writes into that repository instead of its throwaway one (a review found a replay overwriting another
-checkout's index and moving its main). tests/test_git_env.py is a line-based tripwire: it fails on a one-line subprocess call with a literal ["git", ...] list, not on a multi-line call, a list in a variable or a shell string."""
+checkout's index and moving its main). tests/test_git_env.py (it scans tests/ and scripts/) is a line-based tripwire: it fails on a one-line subprocess call with a literal ["git", ...] list, not on a multi-line call, a list in a variable or a shell string."""
 from __future__ import annotations
 
 import os

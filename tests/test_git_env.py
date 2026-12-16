@@ -1,4 +1,4 @@
-"""Every test that starts git does it through tests/git_env.py (a scrubbed environment); a copy of the helper is caught."""
+"""Every test and script that starts git does it through scripts/git_env.py (a scrubbed environment); a copy of the helper is caught."""
 from __future__ import annotations
 
 import os
@@ -8,10 +8,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import git_env  # noqa: E402
 
 TESTS = Path(__file__).resolve().parent
+SCRIPTS = TESTS.parent / "scripts"
 # a subprocess call whose command list starts with the string git: run(["git", ...]), Popen([ 'git', ...])
 UNSCRUBBED = re.compile(r"""\b(?:run|Popen|call|check_call|check_output)\(\s*\[\s*["']git["']""")
 
@@ -29,7 +30,8 @@ def unscrubbed_calls(folder: Path) -> list[str]:
 
 class GitEnvTest(unittest.TestCase):
     def test_no_test_starts_git_without_the_helper(self) -> None:
-        self.assertEqual([], unscrubbed_calls(TESTS), "start git with git_env.run_git (scrubbed environment), not subprocess")
+        for folder in (TESTS, SCRIPTS):
+            self.assertEqual([], unscrubbed_calls(folder), "start git with git_env.run_git (scrubbed environment), not subprocess")
 
     def test_the_guard_catches_a_planted_call(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
