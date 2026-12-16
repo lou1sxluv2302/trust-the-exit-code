@@ -78,6 +78,10 @@ def run_raw(tool: str, text: str) -> tuple[int, str]:
     return done.returncode, output
 
 
+class NeedsUvx(Exception):
+    """The gate wants slop-guard for this reply (its own language guess) and uvx is not installed."""
+
+
 def run_gate(project: Path, reply: str) -> tuple[int, str]:
     """`guard.py stop` on a Stop event carrying `reply`, the way Claude Code sends it. (exit code, stderr)."""
     event = {"cwd": str(project), "hook_event_name": "Stop", "stop_hook_active": False, "last_assistant_message": reply}
@@ -89,6 +93,8 @@ def run_gate(project: Path, reply: str) -> tuple[int, str]:
         return 0, err
     if done.returncode == 2 and BLOCKED in err:
         return 2, err
+    if "uvx is not on PATH" in err:
+        raise NeedsUvx("the gate ran slop-guard on this reply")
     raise RuntimeError(f"the gate failed instead of linting (exit {done.returncode}): {err[:500]}")
 
 
@@ -108,7 +114,10 @@ class ProseGateDifferentialTest(unittest.TestCase):
             return None
         text = (CORPUS / name).read_text(encoding="utf-8")
         raw = {tool: run_raw(tool, text)[0] == 1 for tool in ("vi", "en") if tool != "en" or cls.have_uvx}
-        code, err = run_gate(cls.project, text)
+        try:
+            code, err = run_gate(cls.project, text)
+        except NeedsUvx:
+            return None
         return {"raw": raw, "gate": code == 2, "gate_err": err, "text": text}
 
     @classmethod
