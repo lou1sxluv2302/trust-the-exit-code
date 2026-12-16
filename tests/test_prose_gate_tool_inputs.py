@@ -11,28 +11,41 @@ line endings, with `run_prose_tool` replaced by a recorder that fails every run 
 exit code, and per run: tool, args (this machine's python, scan.py and uvx paths replaced by tokens), the rules
 passed (None, or slop-guard's lexical rules with their full configuration, penalties included), the exact text (CRLF turned into LF, `had_cr` says whether it was there)
 and the label the block message gives it. The order of the runs is part of the record. There is no committed golden
-file: the other side is the guard at the merge-base (`git show <base>:<path>`; `HEAD~1` when the merge-base is HEAD,
-as on a push to main after a fast-forward; the test fails, never skips, when git or the base is not available).
+file: the other side is the guard at a base commit (`git show <base>:<path>`), chosen as described below.
 
 The boundary: this records the arguments of `run_prose_tool`, not what it does with them inside (the -c flag, the
 rule file's line endings, the process handling); tests/test_guard_hook.py covers those.
 
+The other side is the guard at a base commit, chosen by `choose_base`: env `KIT_GUARD_BASE` when set and in history
+(CI sets it: the pushed branch's `event.before` on a push, the pull request's base sha on a pull request; all zeros, a
+new branch, or a sha not in history, a force push, is ignored and printed). Unset, the merge-base with `main`
+(else `origin/main`); when HEAD is on main's line (a local run after a fast-forward, before the push) `origin/main`
+if it differs from HEAD; when that is HEAD too ("HEAD is the pushed main") there is nothing to compare and the
+comparison tests pass. No git or no base at all fails with the reason (CI checks out with `fetch-depth: 0`).
+
 INTENDED lists differences a change means to make, so they do not fail the test while the change is in review: entries
-of (reply or "*", field, reason, base guard blob). The blob is the git blob sha of guard.py in the comparison base the
-entry was written against:
+of (reply or "*", field, reason, base commit). The base commit is the full 40-hex sha the entry was written against:
 
-    git rev-parse $(git merge-base HEAD main):plugins/kit/skills/guardrails-bootstrap/templates/hooks/guard.py
+    git merge-base HEAD main
 
-An entry applies only while the current base's guard.py has that blob; once the change is on main the base moves on
-(a later commit, or HEAD~1 after a fast-forward), the entry is printed as expired and ignored, and never fails. An
-applying entry no difference uses fails the test. Delete expired entries when convenient. It is empty today. Needs no
-uvx and no network (the tools are replaced). About 1 s."""
+An entry applies only when it equals the chosen base. Any other entry is printed "for another base, inert" and never
+fails; an applying entry no difference uses fails the test. After the push the base moves on, so the entry is inert
+and can be deleted any time. It is empty today.
+
+The guarantee and its limit: a change to the gate that is not declared fails on the branch and, with the same base,
+on main. The base on main is the pre-push main (`event.before`), so what the branch run compared (merge-base) and
+what main compares are the same whenever main has not moved since the entry was written; if main moved (a rebase
+or merge of a stale branch) the entry's sha is no longer the base, the entry is inert, and the gate change turns
+red until the entry is rewritten against the new base. A push straight to main with no earlier branch run compares
+against `event.before`, so a gate change pushed without an entry turns main red; that is the intent.
+Needs no uvx and no network (the tools are replaced). About 1 s."""
 from __future__ import annotations
 
 import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -55,33 +68,58 @@ ORIGINAL_WHICH = shutil.which
 UVX = "UVX-STUB"
 TOKENS = {sys.executable: "<python>", str(SCAN): "<scan.py>", UVX: "<uvx>"}
 
-# (reply name or "*", field, reason, base guard blob). Fields: code, order, run count, tool, args, rules, text, had_cr, label.
+# (reply name or "*", field, reason, base commit sha, 40 hex). Fields: code, order, run count, tool, args, rules, text, had_cr, label.
 INTENDED: list[tuple[str, str, str, str]] = []
+ZEROS = "0" * 40
+Runner = "callable(*git_args) -> stdout; raises RuntimeError when git fails"
 
 
-def git(*args: str) -> str:
-    done = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True)
-    if done.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args)} failed: {done.stderr.decode('utf-8', 'replace').strip()}")
-    return done.stdout.decode("utf-8", "replace").strip()
+def git_in(repo: Path):
+    def run(*args: str) -> str:
+        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
+        if done.returncode != 0:
+            raise RuntimeError(f"git {' '.join(args)} failed: {done.stderr.decode('utf-8', 'replace').strip()}")
+        return done.stdout.decode("utf-8", "replace").strip()
+    return run
 
 
-def resolve_base() -> tuple[str, str]:
-    """(base commit, how it was chosen). Raises RuntimeError with the reason when git or the commit is not there."""
-    head = git("rev-parse", "HEAD")
+git = git_in(ROOT)
+
+
+def choose_base(run, head: str, env: str | None) -> tuple[str | None, str]:
+    """(base commit, how it was chosen); the base is None when there is nothing to compare (HEAD is the pushed main).
+    Raises RuntimeError with the reason when there is no base at all."""
+    why = ""
+    env = (env or "").strip()
+    if env == ZEROS:
+        why = "KIT_GUARD_BASE is all zeros (a new branch has no earlier push): ignored; "
+    elif env:
+        try:
+            if env.startswith("-"):
+                raise RuntimeError("not a sha")
+            resolved = run("rev-parse", "--verify", "--quiet", f"{env}^{{commit}}")
+        except RuntimeError:
+            why = f"KIT_GUARD_BASE {env[:12]} is not in history (force push?): ignored; "
+        else:
+            if resolved == head:
+                return None, "KIT_GUARD_BASE is HEAD: nothing to compare"
+            return resolved, f"KIT_GUARD_BASE {resolved[:7]}"
     errors = []
     for main in ("main", "origin/main"):
         try:
-            base = git("merge-base", "HEAD", main)
+            base = run("merge-base", "HEAD", main)
         except RuntimeError as error:
             errors.append(str(error))
             continue
         if base != head:
-            return base, f"merge-base of HEAD and {main}"
+            return base, f"{why}merge-base of HEAD and {main}"
         try:
-            return git("rev-parse", "HEAD~1"), f"HEAD~1, because the merge-base with {main} is HEAD itself"
+            remote = run("rev-parse", "--verify", "--quiet", "origin/main^{commit}")
         except RuntimeError as error:
-            raise RuntimeError(f"base is HEAD and HEAD has no parent: {error}") from error
+            raise RuntimeError(f"HEAD is on {main}'s line and origin/main does not exist, so there is no base: {error}") from error
+        if remote == head:
+            return None, f"{why}nothing to compare: HEAD is the pushed main"
+        return remote, f"{why}origin/main {remote[:7]}, because HEAD is on {main}'s line"
     raise RuntimeError("no merge-base with main or origin/main (a shallow checkout needs fetch-depth: 0): " + "; ".join(errors))
 
 
@@ -142,9 +180,9 @@ def diff_fields(old: dict, new: dict) -> set[str]:
     return fields
 
 
-def split_intended(entries, base_blob: str) -> tuple[list, list]:
-    """(entries written against this base guard blob, entries written against another one: expired)."""
-    return [e for e in entries if e[3] == base_blob], [e for e in entries if e[3] != base_blob]
+def split_intended(entries, base: str | None) -> tuple[list, list]:
+    """(entries written against this base commit, entries for another base: inert). With no base all are inert."""
+    return [e for e in entries if base is not None and e[3] == base], [e for e in entries if base is None or e[3] != base]
 
 
 def allowed(key: str, field: str, entries) -> bool:
@@ -179,28 +217,34 @@ class ProseGateToolInputsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         try:
-            cls.base, how = resolve_base()
-            cls.base_blob = git("rev-parse", f"{cls.base}:{GUARD_PATH}")
-            old_source = subprocess.run(["git", "-C", str(ROOT), "show", f"{cls.base}:{GUARD_PATH}"], capture_output=True)
-            if old_source.returncode != 0:
-                raise RuntimeError(f"git show {cls.base}:{GUARD_PATH} failed: {old_source.stderr.decode('utf-8', 'replace').strip()}")
+            head = git("rev-parse", "HEAD")
+            cls.base, how = choose_base(git, head, os.environ.get("KIT_GUARD_BASE"))
+            old_source = None
+            if cls.base is not None:
+                old_source = subprocess.run(["git", "-C", str(ROOT), "show", f"{cls.base}:{GUARD_PATH}"], capture_output=True)
+                if old_source.returncode != 0:
+                    raise RuntimeError(f"git show {cls.base}:{GUARD_PATH} failed: {old_source.stderr.decode('utf-8', 'replace').strip()}")
         except RuntimeError as error:
             raise AssertionError(f"cannot get the guard to compare with: {error}") from error
-        print(f"\nprose gate tool inputs: HEAD against {cls.base[:7]} ({how})", file=sys.stderr)
-        cls.old = load_guard(old_source.stdout, "guard_base")
+        print(f"\nprose gate tool inputs: HEAD against {cls.base and cls.base[:7]} ({how})", file=sys.stderr)
         cls.new = load_guard(None, "guard_head")
+        cls.old = load_guard(old_source.stdout, "guard_base") if old_source else None
         cls.texts = replies()
-        cls.records = [(key, mode, record(cls.old, text), record(cls.new, text)) for key, mode, text in line_endings(cls.texts)]
+        cls.records = [(key, mode, record(cls.old, text), record(cls.new, text)) for key, mode, text in line_endings(cls.texts)] \
+            if cls.old else []
+        cls.new_records = [(key, mode, record(cls.new, text)) for key, mode, text in line_endings(cls.texts)]
 
     def test_the_guard_at_head_is_compared_with_an_earlier_one(self) -> None:
-        self.assertNotEqual(self.base, git("rev-parse", "HEAD"))
         self.assertGreaterEqual(len(self.texts), len(list(CORPUS.glob("*.md"))) + 60)  # corpus plus the names variants
+        if self.base is not None:
+            self.assertNotEqual(self.base, git("rev-parse", "HEAD"))
 
     def test_recording_leaves_shutil_which_alone(self) -> None:
         record(self.new, "word " * 60)
         self.assertIs(shutil.which, ORIGINAL_WHICH)
         self.assertIs(self.new.shutil, shutil)
-        self.assertIs(self.old.shutil, shutil)
+        if self.old:
+            self.assertIs(self.old.shutil, shutil)
 
     def test_every_reply_with_vietnamese_records_a_scan_run(self) -> None:
         wanted = []
@@ -209,7 +253,7 @@ class ProseGateToolInputsTest(unittest.TestCase):
             if len(re.findall(r"\w+", stripped)) >= MIN_WORDS and differential.has_vietnamese(stripped):
                 wanted.append(key)
         self.assertGreaterEqual(len(wanted), 10, "the corpus has too few Vietnamese replies for the comparison to mean anything")
-        for module in (self.old, self.new):
+        for module in (m for m in (self.old, self.new) if m):
             for key in wanted:
                 runs = record(module, self.texts[key])["runs"]
                 self.assertTrue(any(run["tool"] == "scan.py" for run in runs), f"{key}: no scan.py run recorded: {runs}")
@@ -231,12 +275,12 @@ class ProseGateToolInputsTest(unittest.TestCase):
             fields = diff_fields(old, new)
             if fields:
                 diffs.setdefault(key, set()).update(fields)
-        applying, expired = split_intended(INTENDED, self.base_blob)
-        for reply, field, reason, blob in expired:
-            print(f"INTENDED entry ({reply}, {field}) is for guard blob {blob[:7]}, the base has {self.base_blob[:7]}: "
-                  "expired, delete when convenient", file=sys.stderr)
+        applying, inert = split_intended(INTENDED, self.base)
+        for reply, field, reason, sha in inert:
+            print(f"INTENDED entry ({reply}, {field}) is for base {sha[:7]}, the base is {self.base and self.base[:7]}: "
+                  "for another base, inert, delete any time", file=sys.stderr)
         unexpected, unused = judge(diffs, applying)
-        self.assertEqual([], unexpected, f"the gate sends different input to its tools than the guard at {self.base[:7]} "
+        self.assertEqual([], unexpected, f"the gate sends different input to its tools than the guard at {self.base and self.base[:7]} "
                          "(add an INTENDED entry with a reason if the change means it)")
         self.assertEqual([], unused, "INTENDED entries for this base that no difference uses: delete them")
 
@@ -253,16 +297,62 @@ class ProseGateToolInputsTest(unittest.TestCase):
         self.assertEqual(["a.md: args"], unexpected)
         self.assertEqual([("gone.md", "args", "stale", "B1")], unused)
 
-    def test_an_entry_for_another_base_blob_expires_instead_of_failing(self) -> None:
+    def test_an_entry_for_another_base_is_inert_instead_of_failing(self) -> None:
         entries = [("a.md", "text", "r", "B1"), ("b.md", "args", "r", "B2")]
         self.assertEqual(([entries[0]], [entries[1]]), split_intended(entries, "B1"))
         self.assertEqual(([], entries), split_intended(entries, "B3"))
+        self.assertEqual(([], entries), split_intended(entries, None))
         applying, _ = split_intended(entries, "B3")
         self.assertEqual(([], []), judge({}, applying))  # nothing applies, so nothing is unused
         self.assertEqual((["a.md: text"], []), judge({"a.md": {"text"}}, split_intended([entries[1]], "B3")[0]))
 
+    def test_intended_entries_name_a_full_commit_sha(self) -> None:
+        for entry in INTENDED:
+            self.assertRegex(entry[3], r"^[0-9a-f]{40}$", f"{entry[:2]}: the base is the full sha from `git merge-base HEAD main`")
+
+    def test_choose_base(self) -> None:
+        H, P, O, M, Z = "h" * 40, "p" * 40, "o" * 40, "m" * 40, ZEROS
+
+        def runner(**table):
+            def run(*args):
+                value = table.get(" ".join(args))
+                if value is None:
+                    raise RuntimeError(f"git {' '.join(args)} failed: unknown")
+                return value
+            return run
+        known = {"rev-parse --verify --quiet " + P + "^{commit}": P}
+        branch = runner(**{"merge-base HEAD main": M})
+        on_main = runner(**{"merge-base HEAD main": H, "rev-parse --verify --quiet origin/main^{commit}": O})
+        pushed = runner(**{"merge-base HEAD main": H, "rev-parse --verify --quiet origin/main^{commit}": H})
+        # env set and in history: it wins over everything
+        run = runner(**known, **{"merge-base HEAD main": M})
+        self.assertEqual(P, choose_base(run, H, P)[0])
+        # all zeros (new branch) and a sha not in history (force push): as if unset, and say why
+        base, how = choose_base(branch, H, Z)
+        self.assertEqual(M, base)
+        self.assertIn("all zeros", how)
+        base, how = choose_base(branch, H, "f" * 40)
+        self.assertEqual(M, base)
+        self.assertIn("not in history", how)
+        self.assertEqual(M, choose_base(branch, H, "")[0])
+        self.assertEqual(M, choose_base(branch, H, None)[0])
+        self.assertEqual(M, choose_base(branch, H, "-x")[0])  # an option, not a sha
+        # a branch falls back to origin/main when there is no local main
+        self.assertEqual(M, choose_base(runner(**{"merge-base HEAD origin/main": M}), H, None)[0])
+        # HEAD on main's line: origin/main when it differs; nothing to compare when it is HEAD; no origin/main: fail
+        self.assertEqual(O, choose_base(on_main, H, None)[0])
+        self.assertEqual((None, "nothing to compare: HEAD is the pushed main"), choose_base(pushed, H, None))
+        self.assertEqual(O, choose_base(on_main, H, Z)[0])
+        with self.assertRaises(RuntimeError):
+            choose_base(runner(**{"merge-base HEAD main": H}), H, None)
+        # an env value that is HEAD (a re-run of the pushed commit) has nothing to compare either
+        self.assertIsNone(choose_base(runner(**{"rev-parse --verify --quiet " + H + "^{commit}": H}), H, H)[0])
+        # no git history at all: fail with the reason
+        with self.assertRaisesRegex(RuntimeError, "fetch-depth"):
+            choose_base(runner(), H, None)
+
     def test_the_record_carries_the_rule_configuration(self) -> None:
-        lexical = [run["rules"] for _, _, _, new in self.records for run in new["runs"] if run["rules"] is not None]
+        lexical = [run["rules"] for _, _, new in self.new_records for run in new["runs"] if run["rules"] is not None]
         self.assertTrue(lexical, "no reply in the corpus makes a lexical slop-guard run")
         for rules in lexical:
             self.assertTrue(all(isinstance(config, dict) and config for _, config in rules), rules)
