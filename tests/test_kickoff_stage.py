@@ -9,11 +9,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from git_env import run_git, scrub_process_environment  # noqa: E402
+
+scrub_process_environment()  # the hook and the script under test run git themselves
+
 STAGE = Path(__file__).resolve().parents[1] / "plugins/kit/skills/kickoff/stage.py"
 
 
 def git(cwd: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)
+    run_git(*args, cwd=cwd, capture_output=True, text=True, check=True)
 
 
 class StageTest(unittest.TestCase):

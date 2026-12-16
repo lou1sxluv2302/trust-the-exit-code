@@ -1,0 +1,30 @@
+"""The one way tests run git: with the variables that point git at a repository removed from the environment.
+
+Why: a session or a hook (`git commit` inside a hook, a worktree) may have GIT_DIR or GIT_INDEX_FILE set, and a test that
+inherits it then writes into that repository instead of its throwaway one (a review found a replay overwriting another
+checkout's index and moving its main). tests/test_git_env.py fails when a test file starts git any other way."""
+from __future__ import annotations
+
+import os
+import subprocess
+
+REPOSITORY_LOCATING = (
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES",
+)
+
+
+def scrubbed_env(env: dict | None = None) -> dict:
+    """`env` (default: the process environment) without the repository-locating variables; PATH and the rest stay."""
+    return {key: value for key, value in (os.environ if env is None else env).items() if key not in REPOSITORY_LOCATING}
+
+
+def run_git(*args: str, cwd=None, **kwargs) -> subprocess.CompletedProcess:
+    """`git *args` with a scrubbed environment; other keyword arguments go to subprocess.run."""
+    return subprocess.run(["git", *args], cwd=cwd, env=scrubbed_env(kwargs.pop("env", None)), **kwargs)
+
+
+def scrub_process_environment() -> None:
+    """Also drop them from this process, for tests that start a hook or script which runs git itself."""
+    for key in REPOSITORY_LOCATING:
+        os.environ.pop(key, None)

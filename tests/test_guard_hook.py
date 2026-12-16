@@ -19,6 +19,10 @@ SETTINGS = Path(__file__).resolve().parents[1] / "plugins/kit/skills/guardrails-
 # A session running these tests may have it set; the hook must not pick it up by accident.
 os.environ.pop("CLAUDE_PROJECT_DIR", None)
 GUARD = Path(__file__).resolve().parents[1] / "plugins/kit/skills/guardrails-bootstrap/templates/hooks/guard.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from git_env import run_git, scrub_process_environment  # noqa: E402
+
+scrub_process_environment()  # the hook and the script under test run git themselves
 
 
 def load_guard():
@@ -92,7 +96,7 @@ class GuardHookTest(unittest.TestCase):
 
 
 def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+    return run_git(*args, cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
 
 
 class ReviewGateTest(unittest.TestCase):

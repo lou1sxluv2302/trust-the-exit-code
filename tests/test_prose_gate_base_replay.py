@@ -1,7 +1,7 @@
 """Replays how the base of tests/test_prose_gate_tool_inputs.py is chosen and how INTENDED entries are judged, on
 throwaway git repos with a stand-in guard file (`guard.txt`: `text=..`, `args=..`; the field that differs is the "field"
-of a difference). The real `choose_base`, `split_intended` and `judge` run; only the record of the gate is replaced by
-the file's lines.
+of a difference). The real `compare` (the whole verdict flow of the real test: `choose_base`, `split_intended`, the records'
+diff, `judge`) runs; only the record of the gate is replaced by the file's lines.
 
 Why: review round 2 found two ways a declared gate change went red or an old entry came back to life, and neither
 shows on the branch. Each way of getting a change onto main is replayed here, and for each the verdict is taken on the
@@ -15,7 +15,6 @@ old fork point (the entry is inert on main, so the change shows as undeclared un
 from __future__ import annotations
 
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -61,21 +60,14 @@ class Repo:
         self.git("checkout", "-q", "--detach", head)
         self.git("update-ref", "refs/heads/main", main)
         self.git("update-ref", "refs/remotes/origin/main", origin)
-        global CURRENT
-        CURRENT = self
-        base, how = inputs.choose_base(self.git, head, env)
-        if base is None:
-            return True, how
-        old, new = self.guard_at(base), self.guard_at(head)
-        diffs = {KEY: {field for field in old.keys() | new.keys() if old.get(field) != new.get(field)}}
-        if not diffs[KEY]:
-            diffs = {}
-        applying, _inert = inputs.split_intended(entries, base)
-        unexpected, unused = inputs.judge(diffs, applying)
-        return (not unexpected and not unused), f"{how}; unexpected {unexpected}, unused {[u[:2] for u in unused]}"
 
+        def record_at(base: str | None) -> dict:
+            """The stand-in record of the gate: one run whose fields are the lines of guard.txt at `base` (None: HEAD)."""
+            values = self.guard_at(head if base is None else base)
+            return {(KEY, "lf"): {"code": 0, "runs": [dict(sorted(values.items()))]}}
 
-CURRENT: Repo | None = None  # the repo being judged; a blob-keyed split_intended (the red run of this test) reads it
+        v = inputs.compare(self.git, head, env, entries, record_at)
+        return (not v.unexpected and not v.unused), f"{v.how}; unexpected {v.unexpected}, unused {[u[:2] for u in v.unused]}"
 
 
 def entry(base: str, field: str = "text"):
@@ -191,6 +183,15 @@ class Replay(unittest.TestCase):
         b = self.repo.commit("unrelated")
         self.check("h unused entry", b, self.p, self.p, None, [entry(self.p)], False, "branch, merge-base")
         self.check("h entry for another base", b, self.p, self.p, None, [entry("a" * 40)], True, "branch, merge-base")
+
+    def test_i_the_env_base_wins_over_the_merge_base(self) -> None:
+        """KIT_GUARD_BASE is a different commit from the merge-base: the entry written against it applies, the one
+        against the merge-base is inert. A flow that ignored the env would judge against the merge-base and go red."""
+        c1 = self.repo.commit("gate change 1", text="1")
+        c2 = self.repo.commit("gate change 2", args="2")
+        self.check("i env wins", c2, self.p, self.p, c1, [entry(c1, "args")], True, "KIT_GUARD_BASE=first commit")
+        self.check("i env wins", c2, self.p, self.p, c1, [entry(self.p, "args")], False, "entry for the merge-base is inert")
+        self.check("i env ignored when unset", c2, self.p, self.p, None, [entry(c1, "args")], False, "merge-base, entry for c1 inert")
 
 
 if __name__ == "__main__":

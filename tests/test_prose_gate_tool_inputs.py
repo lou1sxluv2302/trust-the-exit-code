@@ -24,20 +24,30 @@ if it differs from HEAD; when that is HEAD too ("HEAD is the pushed main") there
 comparison tests pass. No git or no base at all fails with the reason (CI checks out with `fetch-depth: 0`).
 
 INTENDED lists differences a change means to make, so they do not fail the test while the change is in review: entries
-of (reply or "*", field, reason, base commit). The base commit is the full 40-hex sha the entry was written against:
+of (reply or "*", field, reason, base commit). The base commit is the full 40-hex sha of the base the comparison will
+use, which is not always `git merge-base HEAD main`:
 
-    git merge-base HEAD main
+- the owner's flow (branch, fast-forward to main, push): `git merge-base HEAD main` equals the pushed `event.before`
+  as long as main did not move since the branch forked;
+- a pull request: the PR base, the current main tip (`git rev-parse origin/main` after a fetch), which differs from the
+  merge-base once main moved;
+- main moved after the entry was written: rewrite the key.
 
 An entry applies only when it equals the chosen base. Any other entry is printed "for another base, inert" and never
 fails; an applying entry no difference uses fails the test. After the push the base moves on, so the entry is inert
 and can be deleted any time. It is empty today.
 
-The guarantee and its limit: a change to the gate that is not declared fails on the branch and, with the same base,
-on main. The base on main is the pre-push main (`event.before`), so what the branch run compared (merge-base) and
-what main compares are the same whenever main has not moved since the entry was written; if main moved (a rebase
-or merge of a stale branch) the entry's sha is no longer the base, the entry is inert, and the gate change turns
-red until the entry is rewritten against the new base. A push straight to main with no earlier branch run compares
-against `event.before`, so a gate change pushed without an entry turns main red; that is the intent.
+The guarantee and its limits: a change to the gate that is not declared fails on the branch and, with the same base,
+on main. The base on main is the pre-push main (`event.before`), so what the branch run compared and what main
+compares are the same whenever main has not moved since the entry was written; if it moved (a rebase or merge of a
+stale branch) the entry's sha is no longer the base, the entry is inert, and the gate change turns red until the entry
+is rewritten against the new base. A push straight to main with no earlier branch run compares against
+`event.before`, so a gate change pushed without an entry turns main red; that is the intent. Three things compare
+nothing and so pass: a force push to main (`event.before` is not in history: ignored, then the merge-base of main with
+itself is HEAD and `origin/main` is HEAD too), a local `KIT_GUARD_BASE` that resolves to HEAD (`HEAD`, `@`, the branch
+name), and HEAD being the pushed main. An entry for (reply or `*`, field) covers every change to that field on that
+base, not one change: keep entries narrow (name the reply) and delete them after the push.
+The verdict flow is `compare`, one function that the real test and the replay in test_prose_gate_base_replay.py share.
 Needs no uvx and no network (the tools are replaced). About 1 s."""
 from __future__ import annotations
 
@@ -48,16 +58,17 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import types
 import unittest
 from pathlib import Path
+from typing import NamedTuple
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_prose_gate_differential as differential  # noqa: E402  (helpers only; its test classes do not run from here)
+from git_env import run_git  # noqa: E402
 
 ROOT = differential.ROOT
 GUARD_PATH = "plugins/kit/skills/guardrails-bootstrap/templates/hooks/guard.py"
@@ -71,12 +82,12 @@ TOKENS = {sys.executable: "<python>", str(SCAN): "<scan.py>", UVX: "<uvx>"}
 # (reply name or "*", field, reason, base commit sha, 40 hex). Fields: code, order, run count, tool, args, rules, text, had_cr, label.
 INTENDED: list[tuple[str, str, str, str]] = []
 ZEROS = "0" * 40
-Runner = "callable(*git_args) -> stdout; raises RuntimeError when git fails"
 
 
 def git_in(repo: Path):
+    """callable(*git_args) -> stdout, run with `git -C repo` in a scrubbed environment; raises RuntimeError when git fails."""
     def run(*args: str) -> str:
-        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
+        done = run_git("-C", str(repo), *args, capture_output=True)
         if done.returncode != 0:
             raise RuntimeError(f"git {' '.join(args)} failed: {done.stderr.decode('utf-8', 'replace').strip()}")
         return done.stdout.decode("utf-8", "replace").strip()
@@ -197,6 +208,33 @@ def judge(diffs: dict[str, set[str]], entries) -> tuple[list[str], list[tuple]]:
     return unexpected, unused
 
 
+class Verdict(NamedTuple):
+    base: str | None
+    how: str
+    inert: list
+    unexpected: list
+    unused: list
+
+
+def compare(run, head: str, env: str | None, entries, record_at) -> Verdict:
+    """The whole verdict: choose the base from `env` and git (`run`), split `entries` into the ones for that base and the
+    inert, record every reply with the guard at the base (`record_at(base)`) and at HEAD (`record_at(None)`), diff the
+    records and judge. `record_at(ref)` returns {(reply, line endings): record}. The real test and the replay in
+    test_prose_gate_base_replay.py both call this, so they cannot drift."""
+    base, how = choose_base(run, head, env)
+    applying, inert = split_intended(entries, base)
+    if base is None:
+        return Verdict(base, how, inert, [], [])
+    old, new = record_at(base), record_at(None)
+    diffs: dict[str, set[str]] = {}
+    for (key, _mode), record_new in new.items():
+        fields = diff_fields(old[(key, _mode)], record_new)
+        if fields:
+            diffs.setdefault(key, set()).update(fields)
+    unexpected, unused = judge(diffs, applying)
+    return Verdict(base, how, inert, unexpected, unused)
+
+
 def replies() -> dict[str, str]:
     texts = {path.name: path.read_text(encoding="utf-8") for path in sorted(CORPUS.glob("*.md"))}
     for name in differential.VietnameseNamesInEnglishSlopTest.cases:
@@ -216,22 +254,25 @@ def line_endings(texts: dict[str, str]):
 class ProseGateToolInputsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        cls.new = load_guard(None, "guard_head")
+        cls.old = None
+        cls.texts = replies()
+
+        def record_at(base: str | None) -> dict:
+            module = cls.new
+            if base is not None:
+                done = run_git("-C", str(ROOT), "show", f"{base}:{GUARD_PATH}", capture_output=True)
+                if done.returncode != 0:
+                    raise RuntimeError(f"git show {base}:{GUARD_PATH} failed: {done.stderr.decode('utf-8', 'replace').strip()}")
+                module = cls.old = load_guard(done.stdout, "guard_base")
+            return {(key, mode): record(module, text) for key, mode, text in line_endings(cls.texts)}
+
         try:
-            head = git("rev-parse", "HEAD")
-            cls.base, how = choose_base(git, head, os.environ.get("KIT_GUARD_BASE"))
-            old_source = None
-            if cls.base is not None:
-                old_source = subprocess.run(["git", "-C", str(ROOT), "show", f"{cls.base}:{GUARD_PATH}"], capture_output=True)
-                if old_source.returncode != 0:
-                    raise RuntimeError(f"git show {cls.base}:{GUARD_PATH} failed: {old_source.stderr.decode('utf-8', 'replace').strip()}")
+            cls.verdict = compare(git, git("rev-parse", "HEAD"), os.environ.get("KIT_GUARD_BASE"), INTENDED, record_at)
         except RuntimeError as error:
             raise AssertionError(f"cannot get the guard to compare with: {error}") from error
-        print(f"\nprose gate tool inputs: HEAD against {cls.base and cls.base[:7]} ({how})", file=sys.stderr)
-        cls.new = load_guard(None, "guard_head")
-        cls.old = load_guard(old_source.stdout, "guard_base") if old_source else None
-        cls.texts = replies()
-        cls.records = [(key, mode, record(cls.old, text), record(cls.new, text)) for key, mode, text in line_endings(cls.texts)] \
-            if cls.old else []
+        cls.base = cls.verdict.base
+        print(f"\nprose gate tool inputs: HEAD against {cls.base and cls.base[:7]} ({cls.verdict.how})", file=sys.stderr)
         cls.new_records = [(key, mode, record(cls.new, text)) for key, mode, text in line_endings(cls.texts)]
 
     def test_the_guard_at_head_is_compared_with_an_earlier_one(self) -> None:
@@ -270,19 +311,13 @@ class ProseGateToolInputsTest(unittest.TestCase):
         self.assertEqual("A plain English sentence that is long enough.\n" * 12, crlf["text"].rstrip("\n") + "\n")
 
     def test_no_difference_outside_the_intended_list(self) -> None:
-        diffs = {}
-        for key, mode, old, new in self.records:
-            fields = diff_fields(old, new)
-            if fields:
-                diffs.setdefault(key, set()).update(fields)
-        applying, inert = split_intended(INTENDED, self.base)
-        for reply, field, reason, sha in inert:
+        verdict = self.verdict
+        for reply, field, reason, sha in verdict.inert:
             print(f"INTENDED entry ({reply}, {field}) is for base {sha[:7]}, the base is {self.base and self.base[:7]}: "
                   "for another base, inert, delete any time", file=sys.stderr)
-        unexpected, unused = judge(diffs, applying)
-        self.assertEqual([], unexpected, f"the gate sends different input to its tools than the guard at {self.base and self.base[:7]} "
+        self.assertEqual([], verdict.unexpected, f"the gate sends different input to its tools than the guard at {self.base and self.base[:7]} "
                          "(add an INTENDED entry with a reason if the change means it)")
-        self.assertEqual([], unused, "INTENDED entries for this base that no difference uses: delete them")
+        self.assertEqual([], verdict.unused, "INTENDED entries for this base that no difference uses: delete them")
 
     def test_every_difference_is_found_and_every_stale_entry_fails(self) -> None:
         run = {"tool": "uvx", "args": ["a"], "rules": None, "text": "t", "had_cr": False, "label": "l", "timeout": 90}
