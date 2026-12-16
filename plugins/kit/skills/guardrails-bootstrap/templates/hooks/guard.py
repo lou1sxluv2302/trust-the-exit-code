@@ -96,6 +96,7 @@ import tempfile
 import time
 import unicodedata
 from pathlib import Path
+from typing import NamedTuple
 
 KNOWN_KEYS = {"protected", "lint", "review_gate", "prose_lint"}
 PROSE_DEFAULTS = {"min_words": 40, "vi_max": 30, "en_min": 80, "timeout_s": 90}
@@ -566,7 +567,24 @@ LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 TAG = re.compile(r"</?[A-Za-z][\w-]*(?:\s[^<>\n]*)?/?>")
 
 
-def split_paragraphs(text: str) -> list[tuple[str, bool]]:
+class Paragraph(NamedTuple):
+    text: str
+    broken: bool  # a blank line or a left-out block came before it
+
+
+class Run(NamedTuple):
+    """One lint run: a tool on a text. `lexical` limits slop-guard to LEXICAL_RULES; `label` heads its hits in the block message."""
+    tool: str  # "vi" (scan.py) or "en" (slop-guard)
+    text: str
+    lexical: bool
+    label: str
+
+
+def word_count(paragraphs: list[Paragraph]) -> int:
+    return sum(len(re.findall(r"\w+", paragraph.text)) for paragraph in paragraphs)
+
+
+def split_paragraphs(text: str) -> list[Paragraph]:
     """The reply's paragraphs minus what kit:prose-lint leaves out: fenced code, tables, headings, quotes, inline
     code, URLs, HTML tags and the markers of list items, each with whether a blank line or a left-out block comes
     before it. Every list item starts a paragraph; a blank line ends one, except before an indented line that
@@ -606,19 +624,19 @@ def split_paragraphs(text: str) -> list[tuple[str, bool]]:
         prose = re.sub(r"`[^`\n]*`", " ", "\n".join(lines))
         prose = TAG.sub(" ", re.sub(r"https?://\S+", " ", prose))
         if prose.strip():
-            cleaned.append((unicodedata.normalize("NFC", prose), broken or dropped))
+            cleaned.append(Paragraph(unicodedata.normalize("NFC", prose), broken or dropped))
         dropped = not prose.strip()
     return cleaned
 
 
-def join_paragraphs(paragraphs: list[tuple[str, bool]]) -> str:
+def join_paragraphs(paragraphs: list[Paragraph]) -> str:
     """Rebuild text from split_paragraphs: a blank line where the reply had a break, a newline between adjacent list
     items or lines (slop-guard scores paragraph lengths, and each list item as its own paragraph read as too uniform)."""
     return "".join(("\n\n" if broken else "\n") * (i > 0) + prose for i, (prose, broken) in enumerate(paragraphs))
 
 
 def free_paragraphs(text: str) -> list[str]:
-    return [prose for prose, _ in split_paragraphs(text)]
+    return [paragraph.text for paragraph in split_paragraphs(text)]
 
 
 def free_prose(text: str) -> str:
@@ -734,7 +752,7 @@ def prose_gate(ctx: Context, event: dict) -> int:
                              "prose gate needs a Claude Code version that sends it",
                              f"Update Claude Code, or remove prose_lint from {ctx.shown} to turn the gate off")
     paragraphs = split_paragraphs(message)
-    if sum(len(re.findall(r"\w+", p)) for p, _ in paragraphs) < settings["min_words"]:
+    if word_count(paragraphs) < settings["min_words"]:
         return 0
     # slop-guard lints the whole reply, whatever its language, so no guess takes text away from it; on a reply with
     # Vietnamese it runs only its lexical rules, and then also with all its rules on the paragraphs that read as
@@ -744,27 +762,28 @@ def prose_gate(ctx: Context, event: dict) -> int:
     # A fence with no blank line around it still joins the paragraphs on both sides into one, and that one is not alone.
     prose = join_paragraphs(paragraphs)
     vietnamese_in_it = has_vietnamese(prose)
-    runs: list[tuple[str, str, bool]] = [("en", prose, vietnamese_in_it)]  # (tool, text, lexical rules only)
-    if vietnamese_in_it:
-        runs.insert(0, ("vi", prose, False))
-    votes = {"vi": [], "en": []}
+    votes: dict[str, list[Paragraph]] = {"vi": [], "en": []}
     previous = None
-    for paragraph, broken in paragraphs:
-        voted = language_of(paragraph)
+    for paragraph in paragraphs:
+        voted = language_of(paragraph.text)
         if voted in votes:
-            votes[voted].append((paragraph, broken or previous != voted))
+            votes[voted].append(Paragraph(paragraph.text, paragraph.broken or previous != voted))
         previous = voted
-    vietnamese = votes["vi"]
+    vietnamese, english = votes["vi"], votes["en"]
+    runs: list[Run] = []
+    if vietnamese_in_it:
+        runs.append(Run("vi", prose, False, "scan.py on the whole reply"))
     if vietnamese and (len(vietnamese) < len(paragraphs) or not vietnamese_in_it):
-        runs.insert(1 if vietnamese_in_it else 0, ("vi", join_paragraphs(vietnamese), False))
-    english = votes["en"]
-    if vietnamese_in_it and english and sum(len(re.findall(r"\w+", p)) for p, _ in english) >= settings["min_words"]:
-        runs.append(("en", join_paragraphs(english), False))
+        runs.append(Run("vi", join_paragraphs(vietnamese), False, "scan.py on the Vietnamese paragraphs alone"))
+    runs.append(Run("en", prose, vietnamese_in_it, "slop-guard, lexical rules only, on the whole reply" if vietnamese_in_it
+                    else "slop-guard on the whole reply"))
+    if vietnamese_in_it and english and word_count(english) >= settings["min_words"]:
+        runs.append(Run("en", join_paragraphs(english), False, "slop-guard on the English paragraphs alone"))
     deadline = time.monotonic() + settings["timeout_s"]
     failures = []
-    for language, text, lexical in runs:
+    for run in runs:
         rules = None
-        if language == "vi":
+        if run.tool == "vi":
             scan = ctx.config["prose_lint"].get("scan")
             where = Path(scan) if scan else None
             if where is not None and not where.is_absolute():
@@ -781,13 +800,13 @@ def prose_gate(ctx: Context, event: dict) -> int:
                 return prose_failure("uvx is not on PATH, and slop-guard runs through it",
                                      f"Install uv (https://docs.astral.sh/uv/), or remove prose_lint from {ctx.shown} to turn the gate off")
             args = [uvx, "--from", SLOP_GUARD, "sg", "-v", "-t", str(settings["en_min"])]
-            rules = LEXICAL_RULES if lexical else None
-        outcome = run_prose_tool(args, text, deadline, settings["timeout_s"], ctx, rules)
+            rules = LEXICAL_RULES if run.lexical else None
+        outcome = run_prose_tool(args, run.text, deadline, settings["timeout_s"], ctx, rules)
         if isinstance(outcome, int):
             return outcome
         code, output = outcome
         if code != 0:
-            failures.append(output)
+            failures.append(f"[{run.label}]\n{output}")
     if not failures:
         return 0
     print("Prose lint (kit:prose-lint) failed on your last reply:\n" + "\n".join(failures) + "\n"

@@ -681,6 +681,15 @@ class ProseLintTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, "the Vietnamese paragraph alone scores 60; the reply as a whole 14")
         self.assertIn("Điểm", self.err(result))
 
+    def test_block_message_labels_each_run(self) -> None:
+        err = self.err(self.stop(EN_LONG_VI_PARA)).replace("\r\n", "\n")
+        self.assertIn("[scan.py on the Vietnamese paragraphs alone]\n", err)
+
+    @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
+    def test_block_message_labels_slop_guard_hits(self) -> None:
+        err = self.err(self.stop(EN_SLOP_FEW_FUNCTION_WORDS, path=os.environ.get("PATH", ""))).replace("\r\n", "\n")
+        self.assertIn("[slop-guard on the whole reply]\n", err)
+
     def test_d_timeout_is_one_budget_for_all_tools(self) -> None:
         slow = self.project / "slow_scan.py"
         slow.write_text("import time\ntime.sleep(3)\n", encoding="utf-8")
