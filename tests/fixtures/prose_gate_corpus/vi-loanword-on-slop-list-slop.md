@@ -1,0 +1,1 @@
+Mô hình mới robust hơn với nhiễu: trên tập kiểm tra có thêm nhiễu Gauss, độ chính xác chỉ giảm từ 91% xuống 89%, còn bản cũ giảm xuống 74%. Mình đã chạy lại ba lần với ba seed khác nhau, kết quả lệch nhau không quá một điểm. Bảng số liệu và lệnh chạy mình để trong thư mục báo cáo, bạn xem rồi cho ý kiến nhé.

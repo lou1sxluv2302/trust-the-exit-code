@@ -32,6 +32,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / "plugins/kit/skills/guardrails-bootstrap/templates/hooks/guard.py"
@@ -41,6 +42,7 @@ MANIFEST = json.loads((CORPUS / "manifest.json").read_text(encoding="utf-8"))
 
 SLOP_GUARD = "slop-guard==0.5.0"  # the version the gate runs
 EN_MIN, VI_MAX, MIN_WORDS = 80, 30, 40  # the gate's defaults
+MIN_ONLY_EN_RUN = 15  # variants only the gate's full-rule run on English paragraphs can catch (5 corpus cases times 3 placements, measured 2026-12-16)
 BLOCKED = "failed on your last reply"  # the gate's stderr when a lint hit blocks the Stop
 HIT = {"en": re.compile(r"\d+/100 \["), "vi": re.compile(r"Điểm \d+/100")}  # each tool's line in the gate's stderr
 
@@ -223,45 +225,81 @@ for _name in sorted(MANIFEST):
 
 
 NAMES = ["Nguyễn Đức", "Trần Hương", "Phạm Việt", "Lê Minh", "Võ Thảo", "Đặng Quang"]
+VIETNAMESE_LETTERS = set("ăâđêôơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ")  # Vietnamese-only letters, lower case
 PLAIN_LINE = re.compile(r"^(?![\s|#>`~]|[-*+]\s|\d+[.)]\s).*?[.!?](?=\s|$)")  # a prose line, up to its first sentence end
 
 
-def with_names(text: str, count: int) -> str | None:
-    """`text` with `count` Vietnamese names woven into its first sentence (", with A, B and C" before the full stop of the
-    first plain prose line); None when no line qualifies."""
-    names = NAMES[:count]
-    listed = names[0] if count == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+def has_vietnamese(text: str, percent: int = 3) -> bool:
+    """The gate's test for a reply with Vietnamese, written again: 3% of the letters are Vietnamese-only."""
+    letters = [ch for ch in text if ch.isalpha()]
+    return bool(letters) and sum(ch.lower() in VIETNAMESE_LETTERS for ch in letters) * 100 >= len(letters) * percent
+
+
+def names_list(count: int) -> str:
+    names = [NAMES[i % len(NAMES)] for i in range(count)]
+    return names[0] if count == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def with_names(text: str, count: int, where: str) -> str | None:
+    """`text` with `count` Vietnamese names added: where "sentence", ", with A, B and C" before the full stop of the first
+    plain prose line (None when no line qualifies); where "item", a closing list item "- Reviewed by A, B and C"; where "paragraph", a closing paragraph "Thanks to A, B and C."."""
+    if where == "paragraph":
+        return text.rstrip("\n") + f"\n\nThanks to {names_list(count)}.\n"
+    if where == "item":
+        return text.rstrip("\n") + f"\n- Reviewed by {names_list(count)}\n"
     lines = text.split("\n")
     for i, line in enumerate(lines):
         found = PLAIN_LINE.match(line)
         if found:
-            lines[i] = line[:found.end() - 1] + f", with {listed}" + line[found.end() - 1:]
+            lines[i] = line[:found.end() - 1] + f", with {names_list(count)}" + line[found.end() - 1:]
             return "\n".join(lines)
     return None
 
 
+def weave_until_vietnamese(text: str, where: str) -> str | None:
+    """The variant of `text` with the fewest names (one more at a time, up to 60) that has Vietnamese by the gate's test on
+    what it keeps, so the English paragraphs stay English and only the gate's full-rule run on them can see structure."""
+    for count in range(1, 61):
+        woven = with_names(text, count, where)
+        if woven is None:
+            return None
+        if has_vietnamese(reference_strip(woven), 4):  # over the gate's 3%, so its own stripping cannot land under it
+            return woven
+    return None
+
+
+class VariantResult(NamedTuple):
+    has_vietnamese: bool  # the names tipped the reply into Vietnamese mode
+    lexical_blocks: bool  # slop-guard's lexical rules alone block the stripped text: the gate's whole-reply run catches it
+    full_blocks: bool  # all of slop-guard's rules block the text and its stripped form
+    gate_blocks: bool  # on slop-guard's hit: scan.py also blocks an English reply, which says nothing about slop-guard
+    gate_err: str
+
+
 class VietnameseNamesInEnglishSlopTest(unittest.TestCase):
-    """Property: Vietnamese names must not switch slop-guard's structural rules off for an English reply. For every
-    English corpus case (manifest langs ["en"], slop ["en"]: 31 replies), 1 to 6 names woven into the first sentence;
-    wherever the raw full-rule slop-guard still blocks the text (and so does its stripped form, at least min_words),
-    the gate must block too. The gate runs six names at a time over 186 variants; about 1 to 2 minutes warm."""
-    results: dict[tuple[str, int], tuple[bool, bool, str] | None]
+    """Property: Vietnamese names must not switch slop-guard's structural rules off for an English reply. Every English
+    corpus case (manifest langs ["en"], slop ["en"]) gets the fewest names that put the reply over the gate's 3% test,
+    woven into its first sentence and again as a closing list item (for a list-only reply the first has no place).
+    Wherever the raw full-rule slop-guard blocks the variant and its stripped form (at least min_words), the gate must
+    block it. Variants that have Vietnamese, pass the lexical rules and fail the full ones can only be caught by the
+    gate's full-rule run on its English paragraphs: MIN_ONLY_EN_RUN of them must exist, so removing that run turns
+    this class red. The gate runs once per variant, four slop-guard runs on four threads; about 35 s warm (measured)."""
+    results: dict[tuple[str, str], VariantResult | None]
     cases = [n for n, e in sorted(MANIFEST.items()) if e["langs"] == ["en"] and e["slop"] == ["en"]]
-    skipped = 0
 
     @classmethod
-    def measure(cls, key: tuple[str, int]):
-        name, count = key
-        text = with_names((CORPUS / name).read_text(encoding="utf-8"), count)
+    def measure(cls, key: tuple[str, str]) -> VariantResult | None:
+        name, where = key
+        text = weave_until_vietnamese((CORPUS / name).read_text(encoding="utf-8"), where)
         if text is None:
             return None
         stripped = reference_strip(text)
         if len(re.findall(r"\w+", stripped)) < MIN_WORDS:
             return None
-        if run_raw("en", text)[0] != 1 or run_raw("en", stripped)[0] != 1:
-            return None  # the names moved the raw tool's verdict, or the slop sat in what the gate strips
+        full = run_raw("en", text)[0] == 1 and run_raw("en", stripped)[0] == 1  # else the names moved the verdict, or the slop sat in what the gate strips
+        lexical = run_raw("en", stripped, lexical=True)[0] == 1
         code, err = run_gate(cls.project, text)
-        return code == 2, True, err
+        return VariantResult(True, lexical, full, code == 2 and bool(HIT["en"].search(err)), err)
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -272,28 +310,38 @@ class VietnameseNamesInEnglishSlopTest(unittest.TestCase):
         (cls.project / ".claude").mkdir()
         (cls.project / ".claude/guardrails.json").write_text(
             json.dumps({"prose_lint": {"scan": str(SCAN), "timeout_s": 110}}), encoding="utf-8")
-        keys = [(n, c) for n in cls.cases for c in range(1, len(NAMES) + 1)]
+        keys = [(n, w) for n in cls.cases for w in ("sentence", "item", "paragraph")]
         with ThreadPoolExecutor(max_workers=4) as pool:
             cls.results = dict(zip(keys, pool.map(cls.measure, keys)))
 
     @classmethod
+    def only_en_run(cls) -> list[tuple[str, str]]:
+        return [k for k, r in cls.results.items() if r and r.full_blocks and not r.lexical_blocks]
+
+    @classmethod
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
-        checked = sum(r is not None for r in cls.results.values())
-        print(f"\nvietnamese names in English slop: {checked} of {len(cls.results)} variants checked "
-              "(the rest: raw slop-guard passes them, or fewer than min_words are left)", file=sys.stderr)
+        built = [r for r in cls.results.values() if r]
+        print(f"\nvietnamese names in English slop: {len(built)} of {len(cls.results)} variants built, "
+              f"{sum(r.full_blocks for r in built)} blocked by the raw full rules, "
+              f"{len(cls.only_en_run())} blocked by them and not by the lexical rules (only the English-paragraph run catches these)",
+              file=sys.stderr)
 
     def test_the_corpus_has_english_cases(self) -> None:
         self.assertGreaterEqual(len(self.cases), 25)
-        self.assertGreaterEqual(sum(r is not None for r in self.results.values()), 100)
+
+    def test_enough_variants_only_the_english_paragraph_run_can_catch(self) -> None:
+        self.assertGreaterEqual(len(self.only_en_run()), MIN_ONLY_EN_RUN)
 
 
 def make_names_case(name: str):
     def case(self: VietnameseNamesInEnglishSlopTest) -> None:
-        for count in range(1, len(NAMES) + 1):
-            result = self.results[(name, count)]
-            if result is not None:
-                self.assertTrue(result[0], f"{name} with {count} Vietnamese name(s): raw slop-guard blocks it, the gate passes it")
+        for where in ("sentence", "item", "paragraph"):
+            result = self.results[(name, where)]
+            if result is not None and result.full_blocks:
+                with self.subTest(name=name, names_in=where):
+                    self.assertTrue(
+                        result.gate_blocks, f"{name} with names in a {where}: raw slop-guard blocks it, the gate passes it")
     case.__name__ = "test_names_" + re.sub(r"\W", "_", name[:-3])
     return case
 

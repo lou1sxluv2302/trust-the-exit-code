@@ -564,6 +564,22 @@
    "vi"
   ]
  },
+ "vi-listing-english-commit-subjects.md": {
+  "langs": [
+   "vi",
+   "en"
+  ],
+  "slop": []
+ },
+ "vi-loanword-on-slop-list-slop.md": {
+  "langs": [
+   "vi",
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
  "vi-numbered-clean.md": {
   "langs": [
    "vi"
