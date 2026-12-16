@@ -132,10 +132,10 @@ Some forked skills are **user-invoked** flows that need you in the loop (`grill-
 
 ## Developing the kit
 
-See [CLAUDE.md](CLAUDE.md). The kit checks itself, and every rule in the checker has a test that must fail:
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the rules a change must pass, and [CLAUDE.md](CLAUDE.md) for every rule with its enforcer. The kit checks itself, and every rule in the checker has a test that must fail:
 
 ```bash
-python scripts/check_kit.py && python -m unittest discover -s tests && python scripts/check_svg.py
+python scripts/check_kit.py && python scripts/check_version_bump.py && python scripts/check_commit_trailers.py && python scripts/run_tests.py && python scripts/check_svg.py
 ```
 
 ## License
