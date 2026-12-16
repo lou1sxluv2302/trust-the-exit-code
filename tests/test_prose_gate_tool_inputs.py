@@ -280,6 +280,15 @@ class ProseGateToolInputsTest(unittest.TestCase):
         if self.base is not None:
             self.assertNotEqual(self.base, git("rev-parse", "HEAD"))
 
+    def test_setup_reads_kit_guard_base_from_the_environment(self) -> None:
+        # The call site, not only compare(): CI's event.before reaches the comparison through os.environ.
+        parent = git("rev-parse", "HEAD~1")
+        probe = type("Probe", (ProseGateToolInputsTest,), {})
+        with mock.patch.dict(os.environ, {"KIT_GUARD_BASE": parent}):
+            probe.setUpClass()
+        self.assertEqual(probe.base, parent)
+        self.assertTrue(probe.verdict.how.startswith("KIT_GUARD_BASE"), probe.verdict.how)
+
     def test_recording_leaves_shutil_which_alone(self) -> None:
         record(self.new, "word " * 60)
         self.assertIs(shutil.which, ORIGINAL_WHICH)
