@@ -7,10 +7,15 @@ legitimately leaves out is stripped (fenced code, tables, headings, quotes, inli
 that falls under min_words after that. The reference strip below is written on its own, simply, and does not call
 guard.py's: sharing the stripping code would make the test agree with the gate by construction.
 
+slop-guard's reference for a reply the manifest lists with "vi" is its lexical rules only (LEXICAL below, typed here
+from slop-guard's packaged rule file, not taken from guard.py): the gate runs only those on a reply with Vietnamese,
+because the structural rules block clean Vietnamese dev replies. An English-only reply keeps the full default rules.
+
 A tool applies only to the languages the manifest lists for a reply: the gate never routes text to a tool by design
 (slop-guard scores a Vietnamese reply 6 and scan.py an English one 75, and kit:prose-lint says to pick the lint by
 language), so a cross-language raw hit is not a gate failure. The reverse direction (the gate blocks, no raw tool
-does) is printed, not asserted.
+does) is printed, not asserted, except for a reply the manifest lists as Vietnamese only with no slop: the gate must
+not block it (entries that list both languages are accepted false blocks, Vietnamese quoting English).
 
 Needs `uvx` for the English cases; they skip with the reason when it is missing. Vietnamese cases need only Python.
 The raw tools and the gate run for real on every run, nothing is cached. About 2 to 3 minutes warm."""
@@ -38,6 +43,15 @@ EN_MIN, VI_MAX, MIN_WORDS = 80, 30, 40  # the gate's defaults
 BLOCKED = "failed on your last reply"  # the gate's stderr when a lint hit blocks the Stop
 HIT = {"en": re.compile(r"\d+/100 \["), "vi": re.compile(r"Điểm \d+/100")}  # each tool's line in the gate's stderr
 
+LEXICAL = [  # slop-guard 0.5.0 rules that match fixed words or phrases, as lines of its JSONL rule file
+    '{"config": {"context_window_chars": 60, "penalty": -2}, "rule_type": "slop_guard.rules.word.slop_word.SlopWordRule"}',
+    '{"config": {"context_window_chars": 60, "penalty": -3}, "rule_type": "slop_guard.rules.sentence.slop_phrase.SlopPhraseRule"}',
+    '{"config": {"context_window_chars": 60, "sentence_opener_penalty": -2, "tone_penalty": -3}, "rule_type": "slop_guard.rules.sentence.tone_marker.ToneMarkerRule"}',
+    '{"config": {"context_window_chars": 60, "penalty": -2}, "rule_type": "slop_guard.rules.sentence.weasel_phrase.WeaselPhraseRule"}',
+    '{"config": {"context_window_chars": 60, "penalty": -10}, "rule_type": "slop_guard.rules.sentence.ai_disclosure.AIDisclosureRule"}',
+    '{"config": {"context_window_chars": 60, "penalty": -5}, "rule_type": "slop_guard.rules.sentence.placeholder.PlaceholderRule"}',
+]
+
 KNOWN_DRIFT: dict[str, str] = {}  # cases where the invariant fails today: name -> the drift; the case stays so the fix turns it green
 
 
@@ -60,15 +74,20 @@ def reference_strip(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip() + "\n"
 
 
-def run_raw(tool: str, text: str) -> tuple[int, str]:
-    """The raw tool, exactly as kit:prose-lint runs it, on `text` in a UTF-8 file. (exit code, its output)."""
+def run_raw(tool: str, text: str, lexical: bool = False) -> tuple[int, str]:
+    """The raw tool, as kit:prose-lint runs it, on `text` in a UTF-8 file; slop-guard with only the LEXICAL rules when
+    `lexical`. (exit code, its output)."""
     with tempfile.TemporaryDirectory() as folder:
         target = Path(folder) / "reply.txt"
         target.write_text(text, encoding="utf-8", newline="\n")
         if tool == "vi":
             args = [sys.executable, "-I", str(SCAN), "--max", str(VI_MAX), str(target)]
         else:
-            args = [shutil.which("uvx"), "--from", SLOP_GUARD, "sg", "-v", "-t", str(EN_MIN), str(target)]
+            rules = []
+            if lexical:
+                (Path(folder) / "rules.jsonl").write_text("\n".join(LEXICAL) + "\n", encoding="utf-8")
+                rules = ["-c", str(Path(folder) / "rules.jsonl")]
+            args = [shutil.which("uvx"), "--from", SLOP_GUARD, "sg", "-v", "-t", str(EN_MIN), *rules, str(target)]
         env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
         done = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, env=env, timeout=300)
     output = done.stdout.decode("utf-8", errors="replace") + done.stderr.decode("utf-8", errors="replace")
@@ -112,7 +131,8 @@ class ProseGateDifferentialTest(unittest.TestCase):
         if "en" in wanted and not cls.have_uvx:
             return None
         text = (CORPUS / name).read_text(encoding="utf-8")
-        raw = {tool: run_raw(tool, text)[0] == 1 for tool in ("vi", "en") if tool != "en" or cls.have_uvx}
+        lexical = "vi" in MANIFEST[name]["langs"]
+        raw = {tool: run_raw(tool, text, lexical and tool == "en")[0] == 1 for tool in ("vi", "en") if tool != "en" or cls.have_uvx}
         try:
             code, err = run_gate(cls.project, text)
         except NeedsUvx:
@@ -174,6 +194,8 @@ def make_case(name: str):
         if result is None:
             self.skipTest(f"uvx is not installed, so slop-guard cannot run on {name}")
         entry = MANIFEST[name]
+        if entry["langs"] == ["vi"] and not entry["slop"]:
+            self.assertFalse(result["gate"], f"{name} is clean Vietnamese, but the gate blocks it:\n{result['gate_err']}")
         for tool in entry["slop"]:  # the corpus must not rot into all-clean
             self.assertTrue(result["raw"][tool], f"{name} is marked slop for {tool} but the raw {tool} tool passes it")
         for tool in entry["langs"]:
@@ -185,7 +207,7 @@ def make_case(name: str):
             if len(re.findall(r"\w+", stripped)) < MIN_WORDS:
                 self.exempt.append((name, tool, "under min_words after the strip"))
                 continue  # the gate rightly lets it pass
-            if not run_raw(tool, stripped)[0] == 1:
+            if not run_raw(tool, stripped, tool == "en" and "vi" in entry["langs"])[0] == 1:
                 self.exempt.append((name, tool, "the stripped text passes the raw tool"))
                 continue  # the slop sat in what the gate strips
             self.fail(f"{name}: the raw {tool} tool blocks the reply and its stripped text, but the gate "

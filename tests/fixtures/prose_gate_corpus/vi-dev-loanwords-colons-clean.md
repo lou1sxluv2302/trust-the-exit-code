@@ -1,0 +1,1 @@
+Mình đã sửa hook trong nhánh này: guard đọc event bằng UTF-8, test mới chạy trên Windows và macOS đều qua. Mình chưa push, bạn xem diff rồi merge giúp nhé. Lệnh check chạy hết khoảng hai phút, có một test bị skip vì máy thiếu uvx, còn lại đều xanh. Nếu cần mình sẽ thêm commit sửa README sau.

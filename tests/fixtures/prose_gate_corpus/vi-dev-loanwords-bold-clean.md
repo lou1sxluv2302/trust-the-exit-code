@@ -1,0 +1,1 @@
+Phần **cần bạn quyết** là có giữ ngưỡng năm từ hay không. Mình đã thử với corpus hiện có, kết quả khớp, nhưng corpus chưa có câu trả lời tiếng Việt nào dùng nhiều từ kỹ thuật như commit, merge, push, branch, review. Nếu bạn đồng ý, mình sẽ thêm vài mẫu như vậy rồi chạy lại differential test.

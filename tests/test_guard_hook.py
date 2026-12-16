@@ -322,9 +322,13 @@ if "SLOW3" in text:
     time.sleep(3)
 if "HANG" in text:
     time.sleep(8)
+if "NOSCORE" in text:
+    print("Traceback: unknown rule")
+    sys.exit(1)
 if "CRASH" in text:
     sys.exit(3)
 if "groundbreaking" in text:
+    print("x.md: 5/100 [saturated] (60 words)")
     print("Cut 'groundbreaking'")
     sys.exit(1)
 sys.exit(0)
@@ -693,12 +697,54 @@ class ProseLintTest(unittest.TestCase):
         self.assertEqual(guard.foreign_words("Toàn ZEBRA"), ["zebra"])
         self.assertEqual(guard.foreign_words("the"), [], "toneless 'the' is also the Vietnamese syllable thé/thế: it cannot decide a reply")
 
-    def test_english_needs_five_distinct_foreign_words(self) -> None:
+    def test_has_vietnamese_counts_vietnamese_only_letters(self) -> None:
         guard = load_guard()
-        self.assertEqual(guard.languages_of("Chạy lint trên macos và windows cho cả hook này."), ["vi"])
-        self.assertEqual(guard.languages_of("Phần này an toàn, giữa tôi và anh. " + "seamless robust holistic leverage synergy"),
-                         ["vi", "en"])
-        self.assertEqual(guard.languages_of("seamless robust holistic leverage synergy"), ["en"])
+        self.assertTrue(guard.has_vietnamese("Chạy lint trên macos và windows cho cả hook này."))
+        self.assertFalse(guard.has_vietnamese("seamless robust holistic leverage synergy"))
+        self.assertFalse(guard.has_vietnamese("1234 ... ---"))
+        self.assertFalse(guard.has_vietnamese(FR[:40]), "an accented French letter is not Vietnamese-only")
+
+    def slop_guard_log(self) -> str:
+        log = self.stubs / "stub_sg.py.log"
+        return log.read_text(encoding="utf-8") if log.exists() else ""
+
+    def test_slop_guard_runs_on_every_reply_lexical_only_when_it_has_vietnamese(self) -> None:
+        vietnamese = self.stop(VI_GOOD)
+        self.assertEqual(vietnamese.returncode, 0, self.err(vietnamese))
+        self.assertRegex(self.slop_guard_log(), r"sg -v -t 80 -c \S+rules\.jsonl \S+reply\.txt")
+        (self.stubs / "stub_sg.py.log").unlink()
+        english = self.stop(EN_GOOD)
+        self.assertEqual(english.returncode, 0, self.err(english))
+        self.assertNotIn(" -c ", self.slop_guard_log(), "an English reply gets slop-guard's full default rules")
+        (self.stubs / "stub_sg.py.log").unlink()
+        seamless = self.stop("seamless " * 50)
+        self.assertEqual(seamless.returncode, 0, self.err(seamless))
+        self.assertIn("sg -v -t 80 ", self.slop_guard_log(), "no foreign-word count decides whether slop-guard runs")
+
+    def test_vietnamese_reply_needs_uvx_for_the_lexical_run(self) -> None:
+        result = self.stop(VI_GOOD, path=self.path(uvx=False))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("uvx", self.err(result))
+
+    def test_a_slop_guard_exit_1_without_a_score_is_a_failure_not_a_hit(self) -> None:
+        result = self.stop(VI_GOOD + " NOSCORE")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("without a score", self.err(result))
+        self.assertNotIn("failed on your last reply", self.err(result))
+
+    @unittest.skipUnless(shutil.which("uvx"), "uvx is not installed")
+    def test_real_slop_guard_accepts_the_lexical_rules_and_scores_them(self) -> None:
+        vi_slop = ("Mình đã sửa lỗi đọc tệp cấu hình trong hook và chạy lại bộ kiểm thử trên nhánh này, kết quả đều xanh. "
+                   "Cách làm này seamless, robust và groundbreaking, một giải pháp holistic giúp team leverage tối đa "
+                   "synergy giữa các module, rất transformative cho cả quy trình phát triển của đội.")
+        blocked = self.stop(vi_slop, path=os.environ.get("PATH", ""))
+        self.assertEqual(blocked.returncode, 2, self.err(blocked))
+        self.assertRegex(self.err(blocked), r"\d+/100 \[")
+        structural = ("Mình đã sửa lỗi commit: hook đọc sai tệp. Kết quả: test xanh. Nguyên nhân: merge cũ. "
+                      "Cách sửa: push lại nhánh. Việc còn lại: review. Lý do: **an toàn** và **gọn**. "
+                      "Ghi chú: chạy lại lint. Kiểm tra: **hook** và **test** đã chạy trên cả hai hệ điều hành.")
+        passed = self.stop(structural, path=os.environ.get("PATH", ""))
+        self.assertNotRegex(self.err(passed), r"\d+/100 \[", "colons and bold are structural, not lexical")
 
     def test_non_ascii_event_round_trips_utf8(self) -> None:
         folder = self.project.parent / "dự-án"

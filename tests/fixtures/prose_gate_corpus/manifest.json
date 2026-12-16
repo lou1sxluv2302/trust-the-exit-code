@@ -356,6 +356,15 @@
    "en"
   ]
  },
+ "mixed-vi-four-english-slop-words-slop.md": {
+  "langs": [
+   "en",
+   "vi"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
  "mixed-vi-long-english-quote-slop.md": {
   "langs": [
    "vi",
@@ -363,6 +372,15 @@
   ],
   "slop": [
    "vi"
+  ]
+ },
+ "mixed-vi-one-english-slop-word-slop.md": {
+  "langs": [
+   "en",
+   "vi"
+  ],
+  "slop": [
+   "en"
   ]
  },
  "mixed-vi-quoting-english-clean.md": {
@@ -405,6 +423,18 @@
   "slop": [
    "vi"
   ]
+ },
+ "vi-dev-loanwords-bold-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-dev-loanwords-colons-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
  },
  "vi-fence-adjacent-clean.md": {
   "langs": [

@@ -58,18 +58,19 @@ is not a commit is reported, never silently ignored.
 
 Prose gate: with "prose_lint" on, Stop lints the main agent's last reply (event field
 last_assistant_message) with the tool for its language, as kit:prose-lint says: Vietnamese with the
-viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). Each tool lints
-the whole reply when its language is in it (a reply whose letters are at least 3% Vietnamese-only goes to scan.py, so an English reply with a long
-Vietnamese quote goes to both), and
-scan.py also lints the Vietnamese paragraphs alone, so an English quote cannot dilute their score; the reply is
-blocked if any run fails. A Vietnamese paragraph quoting English can be blocked by slop-guard (a known false block).
+viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). slop-guard lints every reply
+that reaches min_words. A reply whose letters are at least 3% Vietnamese-only also goes to scan.py (and scan.py
+lints the Vietnamese paragraphs alone, so an English quote cannot dilute their score); slop-guard then runs only its
+lexical rules (fixed words and phrases, LEXICAL_RULES), because its structural rules (colons, bold, bullets, rhythm)
+block clean Vietnamese. Any other reply gets all of slop-guard's rules. The reply is blocked if any run fails. A
+Vietnamese paragraph quoting English slop can be blocked by slop-guard (a known false block).
 Fenced code, tables, headings, quotes, inline code, URLs, HTML tags and list markers are stripped first; leading
 labels and indented text stay (a label is often the tell itself; indented text is mostly list continuation). A
-reply left with fewer than min_words (40) words, or in a language without a lint, is not linted. A failing lint exits 2 with the tool's hit
+reply left with fewer than min_words (40) words is not linted. A failing lint exits 2 with the tool's hit
 list; the second Stop in a row (stop_hook_active) is let through, so one rewrite, or a kept hit named with its
 reason, ends the turn. That also means the reply sent after the review gate blocked is not linted: the gate
 blocks first, the next Stop is the second one and passes both gates. Subagent events (SubagentStop, or an event with agent_id) are never linted. A
-missing or wrong scan path, no uvx, a tool crash or timeout, or an event without last_assistant_message is
+missing or wrong scan path, no uvx, a tool crash, a slop-guard rule that no longer exists, or a timeout, or an event without last_assistant_message is
 reported (exit 2), never passed. Keys (all optional): scan (the absolute path of scan.py, or relative to the
 project root; the only way the hook finds it), vi_max (30), en_min (80), min_words (40), timeout_s (90, at most 110: the Stop hook times out at 120). timeout_s is one
 budget for all the tools of a Stop; a tool still running when it runs out is killed with its child processes.
@@ -98,6 +99,20 @@ KNOWN_KEYS = {"protected", "lint", "review_gate", "prose_lint"}
 PROSE_DEFAULTS = {"min_words": 40, "vi_max": 30, "en_min": 80, "timeout_s": 90}
 PROSE_RANGES = {"min_words": (1, 10**6), "vi_max": (0, 100), "en_min": (0, 100), "timeout_s": (1, 110)}  # 110: under the 120 s Stop hook timeout
 SLOP_GUARD = "slop-guard==0.5.0"
+# The rules of slop-guard 0.5.0 that match fixed words or phrases, as its own JSONL lines (the packaged default.jsonl
+# values), run alone on a reply with Vietnamese in it: the rest are structural or statistical (colon, em dash, bullet,
+# bold, blockquote and rule counts, sentence and paragraph rhythm, contrast and setup patterns, phrase reuse) and read
+# clean Vietnamese dev replies as slop. Kept: slop_word and slop_phrase (the word and phrase lists), tone_marker (meta
+# phrases such as "let me know if", openers such as "Certainly,"), weasel_phrase, ai_disclosure and placeholder
+# (bracketed "[insert ...]", a fixed pattern). A name slop-guard no longer knows makes sg fail, which is reported.
+LEXICAL_RULES = [
+    ("word.slop_word.SlopWordRule", {"context_window_chars": 60, "penalty": -2}),
+    ("sentence.slop_phrase.SlopPhraseRule", {"context_window_chars": 60, "penalty": -3}),
+    ("sentence.tone_marker.ToneMarkerRule", {"context_window_chars": 60, "sentence_opener_penalty": -2, "tone_penalty": -3}),
+    ("sentence.weasel_phrase.WeaselPhraseRule", {"context_window_chars": 60, "penalty": -2}),
+    ("sentence.ai_disclosure.AIDisclosureRule", {"context_window_chars": 60, "penalty": -10}),
+    ("sentence.placeholder.PlaceholderRule", {"context_window_chars": 60, "penalty": -5}),
+]
 
 
 class ConfigError(Exception):
@@ -543,7 +558,6 @@ VIETNAMESE_ONLY = set("ăâđêôơưẠạẢảÃãẤấẦầẨẩẪẫẬ
 # Vietnamese syllable, so a word with one is foreign, and so is one with a cluster or coda such as "st", "ml" or "nd".
 SYLLABLE = re.compile(r"(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?"
                       r"(?:[aeiouy]{0,2}[aeiy](?:ch|nh)|[aeiouy]{1,3}(?:ng|[cmnpt])?)")
-ENGLISH_MIN = 5  # distinct foreign words that make a reply English: the corpus has clean Vietnamese with 3 (names, tools) and English from 12
 MARKS = re.compile(r"[\u0300-\u036f]")
 FENCE = re.compile(r"^\s*(```|~~~)")
 LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
@@ -622,15 +636,10 @@ def foreign_words(text: str) -> list[str]:
     return found
 
 
-def languages_of(prose: str) -> list[str]:
-    """Every language in `prose` that has a lint: "vi" and/or "en". Each tool then lints the whole text."""
+def has_vietnamese(prose: str) -> bool:
+    """Whether at least 3% of the letters are Vietnamese-only (ă â đ ê ô ơ ư and tone marks on vowels)."""
     letters = [ch for ch in prose if ch.isalpha()]
-    found = []
-    if letters and sum(ch in VIETNAMESE_ONLY for ch in letters) * 100 >= len(letters) * 3:
-        found.append("vi")
-    if len(set(foreign_words(prose))) >= ENGLISH_MIN:
-        found.append("en")
-    return found
+    return bool(letters) and sum(ch in VIETNAMESE_ONLY for ch in letters) * 100 >= len(letters) * 3
 
 
 def language_of(paragraph: str) -> str:
@@ -665,12 +674,15 @@ def kill_tree(process: subprocess.Popen) -> None:
         pass
 
 
-def run_prose_tool(args: list[str], text: str, deadline: float, timeout: int, ctx: Context) -> tuple[int, str] | int:
+def run_prose_tool(args: list[str], text: str, deadline: float, timeout: int, ctx: Context,
+                   rules: list[tuple[str, dict]] | None = None) -> tuple[int, str] | int:
     """Run a lint tool on `text` (a UTF-8 temp file, last argument) until `deadline` (time.monotonic), which every
     tool of one Stop shares: timeout_s is the budget for the whole gate. (exit code, output), or 2 after reporting.
 
     The tool gets its own process group and its output goes to a file, not a pipe: on a timeout the whole tree is
-    killed and nothing waits on a pipe that a surviving grandchild still holds open."""
+    killed and nothing waits on a pipe that a surviving grandchild still holds open.
+
+    `rules` (slop-guard only) become a JSONL rule configuration in the temp folder, passed with -c."""
     off = f"Fix that, or remove prose_lint from {ctx.shown} to turn the gate off"
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     folder = Path(tempfile.mkdtemp(prefix="kit-prose-"))
@@ -678,6 +690,11 @@ def run_prose_tool(args: list[str], text: str, deadline: float, timeout: int, ct
         target = folder / "reply.txt"
         target.write_text(text, encoding="utf-8", newline="\n")
         log = folder / "output.txt"
+        if rules is not None:
+            config = folder / "rules.jsonl"
+            config.write_text("".join(json.dumps({"config": values, "rule_type": f"slop_guard.rules.{name}"}) + "\n"
+                                      for name, values in rules), encoding="utf-8", newline="\n")
+            args = [*args, "-c", str(config)]
         group = ({"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)} if os.name == "nt"
                  else {"start_new_session": True})
         with log.open("wb") as sink:
@@ -696,6 +713,8 @@ def run_prose_tool(args: list[str], text: str, deadline: float, timeout: int, ct
         output = log.read_bytes().decode("utf-8", errors="replace").strip()
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+    if process.returncode == 1 and not re.search(r"\d+/100", output):
+        return prose_failure(f"the lint tool exited 1 without a score (a crash, or a lexical rule slop-guard no longer has): {output[-600:]}", off)  # a score below the threshold prints one
     if process.returncode not in (0, 1):
         return prose_failure(f"the lint tool failed (exit {process.returncode}): {output[:600]}", off)
     return process.returncode, output
@@ -715,23 +734,28 @@ def prose_gate(ctx: Context, event: dict) -> int:
     paragraphs = split_paragraphs(message)
     if sum(len(re.findall(r"\w+", p)) for p, _ in paragraphs) < settings["min_words"]:
         return 0
-    # Each tool lints the whole reply when its language is in it, so no guess takes text away from a tool. The
-    # Vietnamese paragraphs are also scanned alone, so an English paragraph cannot dilute their score; runs only add blocks.
+    # slop-guard lints the whole reply, whatever its language, so no guess takes text away from it; on a reply with
+    # Vietnamese it runs only its lexical rules. scan.py lints the whole reply when it has Vietnamese, and the
+    # Vietnamese paragraphs alone too, so an English paragraph cannot dilute their score; runs only add blocks.
     # A fence with no blank line around it still joins the paragraphs on both sides into one, and that one is not alone.
     prose = join_paragraphs(paragraphs)
-    runs = [(language, prose) for language in languages_of(prose)]
-    previous = None
-    vietnamese = []
-    for paragraph, broken in paragraphs:
-        is_vi = language_of(paragraph) == "vi"
-        if is_vi:
-            vietnamese.append((paragraph, broken or not previous))
-        previous = is_vi
-    if vietnamese and len(vietnamese) < len(paragraphs):
-        runs.insert(1 if runs and runs[0][0] == "vi" else 0, ("vi", join_paragraphs(vietnamese)))
+    vietnamese_in_it = has_vietnamese(prose)
+    runs = [("en", prose)]
+    if vietnamese_in_it:
+        runs.insert(0, ("vi", prose))
+        previous = None
+        vietnamese = []
+        for paragraph, broken in paragraphs:
+            is_vi = language_of(paragraph) == "vi"
+            if is_vi:
+                vietnamese.append((paragraph, broken or not previous))
+            previous = is_vi
+        if vietnamese and len(vietnamese) < len(paragraphs):
+            runs.insert(1, ("vi", join_paragraphs(vietnamese)))
     deadline = time.monotonic() + settings["timeout_s"]
     failures = []
     for language, text in runs:
+        rules = None
         if language == "vi":
             scan = ctx.config["prose_lint"].get("scan")
             where = Path(scan) if scan else None
@@ -746,10 +770,11 @@ def prose_gate(ctx: Context, event: dict) -> int:
         else:
             uvx = shutil.which("uvx")
             if not uvx:
-                return prose_failure("uvx is not on PATH, and the English lint (slop-guard) runs through it",
+                return prose_failure("uvx is not on PATH, and slop-guard runs through it",
                                      f"Install uv (https://docs.astral.sh/uv/), or remove prose_lint from {ctx.shown} to turn the gate off")
             args = [uvx, "--from", SLOP_GUARD, "sg", "-v", "-t", str(settings["en_min"])]
-        outcome = run_prose_tool(args, text, deadline, settings["timeout_s"], ctx)
+            rules = LEXICAL_RULES if vietnamese_in_it else None
+        outcome = run_prose_tool(args, text, deadline, settings["timeout_s"], ctx, rules)
         if isinstance(outcome, int):
             return outcome
         code, output = outcome

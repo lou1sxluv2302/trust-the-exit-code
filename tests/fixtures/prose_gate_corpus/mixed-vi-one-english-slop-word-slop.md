@@ -1,0 +1,1 @@
+Mình đã xem kỹ phần thay đổi trong nhánh này và thấy cách làm mới seamless hơn hẳn so với bản trước, phần kiểm tra chạy nhanh hơn, ít lỗi hơn. Giải pháp này chắc chắn, giúp nhóm dùng được công cụ có sẵn và tạo sự phối hợp giữa hai bên. Bạn chỉ cần chạy lại lệnh kiểm tra rồi gửi cho mình xem kết quả là xong.
