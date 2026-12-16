@@ -1,0 +1,1 @@
+Test vẫn đỏ. Thông báo lỗi là: AssertionError: the value is not equal to the expected one, and it was raised in test_guard_hook at line 412 by the check for exit code. Mình nghĩ nguyên nhân là hàm kill_tree chưa đợi tiến trình con thoát hẳn trước khi xoá thư mục tạm, nên mình sẽ thêm một vòng chờ ngắn rồi chạy lại.

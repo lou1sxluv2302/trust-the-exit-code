@@ -1,0 +1,1 @@
+Tóm lại, đây không chỉ là lỗi mà còn là bước tiến: "the file is in the cache and the path to it is not the one that was set by the user at the start of the run, so it is read twice and the second read is the one that wins". Đừng ngần ngại liên hệ nếu cần hỗ trợ thêm.

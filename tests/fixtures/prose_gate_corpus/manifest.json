@@ -1,0 +1,592 @@
+{
+ "en-bullets-bold-labels-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-bullets-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-bullets-indented-continuation-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-bullets-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-fence-adjacent-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-fence-adjacent-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-fence-blank-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-fence-blank-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-fence-mid-paragraph-balance-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-fence-mid-paragraph-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-fence-mid-paragraph-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-heading-adjacent-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-heading-adjacent-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-heading-blank-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-heading-blank-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-heading-mid-paragraph-balance-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-heading-mid-paragraph-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-heading-mid-paragraph-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-label-kicker-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-label-summary-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-label-summary-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-labels-are-the-tell-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-numbered-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-numbered-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-plain-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-plain-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-slop-few-function-words.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-slop-just-above-min-words.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-slop-just-below-min-words.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-slop-only-in-blockquote.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-slop-only-in-fence.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-slop-only-in-inline-code.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-slop-only-in-table.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-table-adjacent-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-table-adjacent-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-table-blank-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-table-blank-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-table-mid-paragraph-balance-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-table-mid-paragraph-clean.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": []
+ },
+ "en-table-mid-paragraph-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "mixed-en-naming-vietnamese-people-clean.md": {
+  "langs": [
+   "en",
+   "vi"
+  ],
+  "slop": []
+ },
+ "mixed-en-naming-vietnamese-people-slop.md": {
+  "langs": [
+   "en",
+   "vi"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "mixed-two-paragraphs-clean-en-slop-vi.md": {
+  "langs": [
+   "en",
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "mixed-two-paragraphs-slop-en-clean-vi.md": {
+  "langs": [
+   "en",
+   "vi"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "mixed-vi-long-english-quote-slop.md": {
+  "langs": [
+   "vi",
+   "en"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "mixed-vi-quoting-english-clean.md": {
+  "langs": [
+   "vi",
+   "en"
+  ],
+  "slop": []
+ },
+ "mixed-vi-quoting-english-slop.md": {
+  "langs": [
+   "vi",
+   "en"
+  ],
+  "slop": []
+ },
+ "mixed-vi-quoting-error-clean.md": {
+  "langs": [
+   "vi",
+   "en"
+  ],
+  "slop": []
+ },
+ "vi-bullets-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-bullets-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-fence-adjacent-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-fence-adjacent-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-fence-blank-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-fence-blank-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-fence-mid-paragraph-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-fence-mid-paragraph-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-heading-adjacent-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-heading-adjacent-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-heading-blank-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-heading-blank-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-heading-mid-paragraph-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-heading-mid-paragraph-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-label-nhan-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-label-tom-lai-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-label-tom-lai-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-labels-are-the-tell-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-numbered-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-numbered-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-plain-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-plain-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-slop-above-min-only-with-list-markers.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-slop-just-above-min-words.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-slop-just-below-min-words.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-slop-only-in-blockquote.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-slop-only-in-fence.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-table-adjacent-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-table-adjacent-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-table-blank-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-table-blank-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ },
+ "vi-table-mid-paragraph-clean.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": []
+ },
+ "vi-table-mid-paragraph-slop.md": {
+  "langs": [
+   "vi"
+  ],
+  "slop": [
+   "vi"
+  ]
+ }
+}
