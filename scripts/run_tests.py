@@ -1,19 +1,40 @@
 #!/usr/bin/env python3
-"""Run `unittest discover -s tests`, list every skip with its reason, and in strict mode fail on a skip nobody expected.
+"""Run every tests/test_*.py module in its own process, several at once, and merge the results into one verdict.
 
-    python scripts/run_tests.py            same exit code as `python -m unittest discover -s tests`
-    python scripts/run_tests.py --strict   also exit 1 when a skip reason is not in ALLOWED_SKIPS
+    python scripts/run_tests.py                 modules in parallel (--jobs defaults to min(cpu count, modules))
+    python scripts/run_tests.py --jobs 1        serial, same results
+    python scripts/run_tests.py --strict        also exit 1 when a skip reason is not in ALLOWED_SKIPS
     KIT_STRICT_SKIPS=1 python scripts/run_tests.py   the same as --strict (CI sets it in check.yml); 0 or unset is off,
                                                      any other value exits 2
+    --module-timeout S   kill a module (and every process it started) after S seconds and fail it (default TIMEOUT_FACTOR
+                         times the longest entry of MEASURED_SECONDS)
+    --dump FILE          write the merged outcomes (id, kind, reason) as JSON, sorted by id
+    --tests-dir DIR      run the test_*.py files of another folder (the runner's own red-run tests use it)
+
+Each module runs as `python scripts/run_tests.py --child RESULT.json --tests-dir DIR --module FILE`, which loads it with
+`unittest discover -s DIR -p FILE` (an import error stays a failing test) and writes RESULT.json: every test id it
+loaded, every outcome, and a final "complete" marker. The parent fails a module that has no file or no marker, that
+loaded 0 tests, whose outcomes do not cover the loaded tests, that exited non-zero while every test passed, or that
+ran past the timeout; it never trusts an exit code alone. A child's stdout and stderr are printed as one block with a
+header after it ends, so lines such as "prose gate tool inputs: HEAD against ..." stay in CI logs.
 
 CI uses strict mode so a tool that vanished from the runner (uvx, Chrome) fails the run instead of turning its tests
 into skips. A reason must match an entry of this platform exactly; a reworded skip fails until the entry is updated.
 """
 from __future__ import annotations
 
+import argparse
+import json
 import os
+import re
+import signal
+import subprocess
 import sys
+import tempfile
+import threading
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +55,22 @@ ALLOWED_SKIPS = {
     },
 }
 
+# Serial seconds per module, measured on the owner's Windows machine 2026-12-16 (median of 3). Used only to start the
+# longest modules first and to size the default timeout; a module missing here starts first (assumed long).
+MEASURED_SECONDS = {
+    "test_prose_gate_differential": 59.6,
+    "test_guard_hook": 59.2,
+    "test_frontmatter_yaml": 16.8,
+    "test_prose_gate_base_replay": 11.0,
+    "test_check_svg": 5.8,
+    "test_kickoff_stage": 3.8,
+    "test_check_kit": 2.8,
+}
+TIMEOUT_FACTOR = 3
+
+PASS, FAIL, ERROR, SKIP, XFAIL, XPASS = "pass", "fail", "error", "skip", "expected_failure", "unexpected_success"
+BAD_KINDS = {FAIL, ERROR, XPASS}
+
 
 def allowed_skips(platform: str = sys.platform) -> set[str]:
     return ALLOWED_SKIPS.get(platform, set())
@@ -52,24 +89,276 @@ def strict_mode(argv: list[str], environ: dict[str, str]) -> bool:
     return "--strict" in argv or value == "1"
 
 
+# ---------------------------------------------------------------- the child: run one module, write its result
+
+class RecordingResult(unittest.TextTestResult):
+    """TextTestResult that also remembers one outcome per test id (the worst one, when subtests disagree)."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.records: dict[str, dict] = {}
+
+    def _record(self, test, kind: str, reason: str = "") -> None:
+        key = test.id() if hasattr(test, "id") else str(test)
+        old = self.records.get(key)
+        if old is None or (old["kind"] not in BAD_KINDS and kind in BAD_KINDS):
+            self.records[key] = {"id": key, "kind": kind, "reason": reason}
+
+    def addSuccess(self, test) -> None:
+        super().addSuccess(test)
+        self._record(test, PASS)
+
+    def addFailure(self, test, err) -> None:
+        super().addFailure(test, err)
+        self._record(test, FAIL)
+
+    def addError(self, test, err) -> None:
+        super().addError(test, err)
+        self._record(test, ERROR)
+
+    def addSkip(self, test, reason) -> None:
+        super().addSkip(test, reason)
+        self._record(test, SKIP, reason)
+
+    def addExpectedFailure(self, test, err) -> None:
+        super().addExpectedFailure(test, err)
+        self._record(test, XFAIL)
+
+    def addUnexpectedSuccess(self, test) -> None:
+        super().addUnexpectedSuccess(test)
+        self._record(test, XPASS)
+
+    def addSubTest(self, test, subtest, err) -> None:
+        super().addSubTest(test, subtest, err)
+        if err is not None:
+            self._record(test, FAIL if issubclass(err[0], test.failureException) else ERROR)
+
+
+def flatten(suite) -> list:
+    out = []
+    for item in suite:
+        out.extend(flatten(item) if isinstance(item, unittest.TestSuite) else [item])
+    return out
+
+
+def run_child(result_path: Path, tests_dir: Path, module_file: str) -> int:
+    suite = unittest.TestLoader().discover(str(tests_dir), pattern=module_file)
+    loaded = [test.id() for test in flatten(suite)]
+    runner = unittest.TextTestRunner(verbosity=1, resultclass=RecordingResult)
+    result = runner.run(suite)
+    payload = {"module": module_file, "loaded": suite.countTestCases(), "loaded_ids": loaded,
+               "outcomes": list(result.records.values()), "complete": True}
+    result_path.write_text(json.dumps(payload), encoding="utf-8")
+    return 0 if result.wasSuccessful() else 1
+
+
+# ---------------------------------------------------------------- the parent: decide from what the children wrote
+
+CLASS_LEVEL = re.compile(r"^(?:setUpClass|setUpModule|tearDownClass|tearDownModule) \((.+)\)$")
+
+
+def class_level_prefixes(outcomes: list[dict]) -> list[str]:
+    """Names (class or module) of outcomes recorded for setUpClass / setUpModule, which stand for every test they cover."""
+    return [m.group(1) + "." for o in outcomes if (m := CLASS_LEVEL.match(o["id"]))]
+
+
+def evaluate(module: str, payload: dict | None, returncode: int | None, timeout: float | None = None) -> tuple[list[dict], list[str]]:
+    """(outcomes, problems) for one module. `payload` is its parsed result file (None: missing or unreadable);
+    `returncode` None means it was killed after `timeout` seconds."""
+    problems: list[str] = []
+    if returncode is None:
+        problems.append(f"{module}: timed out after {timeout:g} s, killed with its child processes")
+    if payload is None or payload.get("complete") is not True:
+        if returncode is not None:
+            problems.append(f"{module}: no complete result file (exit code {returncode}): the process ended before it reported")
+        return (payload or {}).get("outcomes", []) if isinstance(payload, dict) else [], problems
+    outcomes = payload["outcomes"]
+    if payload["loaded"] == 0:
+        problems.append(f"{module}: loaded 0 tests")
+    seen = {o["id"] for o in outcomes}
+    prefixes = class_level_prefixes(outcomes)
+    missing = [i for i in payload["loaded_ids"] if i not in seen and not any(i.startswith(p) for p in prefixes)]
+    if missing:
+        problems.append(f"{module}: {len(missing)} of {payload['loaded']} loaded tests have no outcome (first: {missing[0]})")
+    if returncode not in (0, None) and not any(o["kind"] in BAD_KINDS for o in outcomes):
+        problems.append(f"{module}: exit code {returncode} although every test passed")
+    return outcomes, problems
+
+
+def order_modules(modules: list[str]) -> list[str]:
+    """Longest first by MEASURED_SECONDS; a module not in the table counts as longest."""
+    return sorted(modules, key=lambda m: -MEASURED_SECONDS.get(m, float("inf")))
+
+
+def find_modules(tests_dir: Path) -> list[str]:
+    """The files `unittest discover -s tests_dir` would import (default pattern test*.py)."""
+    return sorted(p.name for p in tests_dir.glob("test*.py") if p.is_file())
+
+
+def default_jobs(modules: int) -> int:
+    return max(1, min(os.cpu_count() or 1, modules))
+
+
+def default_timeout() -> float:
+    return TIMEOUT_FACTOR * max(MEASURED_SECONDS.values())
+
+
+def tally(all_outcomes: list[dict]) -> dict[str, int]:
+    counts = {k: 0 for k in (PASS, FAIL, ERROR, SKIP, XFAIL, XPASS)}
+    for outcome in all_outcomes:
+        counts[outcome["kind"]] += 1
+    return counts
+
+
+def summary_line(ran: int, seconds: float, counts: dict[str, int], module_problems: int) -> str:
+    """`Ran N tests in Xs`, a blank line, then OK or FAILED in unittest's wording (module_problems is ours)."""
+    parts = []
+    if counts[FAIL] + counts[XPASS] + counts[ERROR] + module_problems:
+        verdict = "FAILED"
+        if counts[FAIL]:
+            parts.append(f"failures={counts[FAIL]}")
+        if counts[ERROR]:
+            parts.append(f"errors={counts[ERROR]}")
+        if module_problems:
+            parts.append(f"module_problems={module_problems}")
+    else:
+        verdict = "OK"
+    if counts[SKIP]:
+        parts.append(f"skipped={counts[SKIP]}")
+    if counts[XFAIL]:
+        parts.append(f"expected failures={counts[XFAIL]}")
+    if counts[XPASS]:
+        parts.append(f"unexpected successes={counts[XPASS]}")
+    tail = f" ({', '.join(parts)})" if parts else ""
+    return f"Ran {ran} test{'' if ran == 1 else 's'} in {seconds:.3f}s\n\n{verdict}{tail}"
+
+
+# ---------------------------------------------------------------- processes
+
+def kill_tree(process: subprocess.Popen) -> None:
+    """Stop the process and everything it started."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, timeout=10)
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        process.kill()
+    except OSError:
+        pass
+
+
+class Runner:
+    def __init__(self, tests_dir: Path, timeout: float) -> None:
+        self.tests_dir, self.timeout = tests_dir, timeout
+        self.print_lock = threading.Lock()
+        self.live: set[subprocess.Popen] = set()
+
+    def run_module(self, module_file: str) -> tuple[str, list[dict], list[str], str, float, int | None]:
+        with tempfile.TemporaryDirectory(prefix="kit-run-tests-") as folder:
+            result_path, log_path = Path(folder) / "result.json", Path(folder) / "output.txt"
+            command = [sys.executable, str(Path(__file__).resolve()), "--child", str(result_path),
+                       "--tests-dir", str(self.tests_dir), "--module", module_file]
+            env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+            started = time.monotonic()
+            with open(log_path, "wb") as log:  # a file, not a pipe: a surviving grandchild cannot keep us waiting
+                process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                           env=env, start_new_session=(os.name != "nt"))
+                self.live.add(process)
+                try:
+                    returncode: int | None = process.wait(timeout=self.timeout)
+                except subprocess.TimeoutExpired:
+                    kill_tree(process)
+                    process.wait()
+                    returncode = None
+                finally:
+                    self.live.discard(process)
+            seconds = time.monotonic() - started
+            try:
+                payload = json.loads(result_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                payload = None
+            if not isinstance(payload, dict) or not {"loaded", "loaded_ids", "outcomes"} <= payload.keys():
+                payload = None
+            outcomes, problems = evaluate(module_file, payload, returncode, self.timeout)
+            output = log_path.read_bytes().decode("utf-8", errors="replace")
+        with self.print_lock:
+            status = "timed out" if returncode is None else f"exit {returncode}"
+            print(f"\n===== {module_file} ({seconds:.1f} s, {status}) =====", flush=True)
+            sys.stdout.write(output if output.endswith("\n") or not output else output + "\n")
+            sys.stdout.flush()
+        return module_file, outcomes, problems, output, seconds, returncode
+
+    def kill_all(self) -> None:
+        for process in list(self.live):
+            kill_tree(process)
+
+
 def main(argv: list[str]) -> int:
     try:
         strict = strict_mode(argv, dict(os.environ))
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
-    suite = unittest.TestLoader().discover(str(ROOT / "tests"))
-    result = unittest.TextTestRunner(verbosity=1).run(suite)
-    code = 0 if result.wasSuccessful() else 1
-    for test, reason in result.skipped:
-        print(f"SKIPPED {test}: {reason}", file=sys.stderr)
+    parser = argparse.ArgumentParser(description="Run test modules in parallel processes and merge the results.")
+    parser.add_argument("--strict", action="store_true", help="fail on a skip not in ALLOWED_SKIPS")
+    parser.add_argument("--jobs", type=int, help="modules at once (default min(cpu count, modules); 1 = serial)")
+    parser.add_argument("--module-timeout", type=float, help=f"seconds before a module is killed (default {default_timeout():g})")
+    parser.add_argument("--dump", type=Path, help="write the merged outcomes (id, kind, reason) to this JSON file")
+    parser.add_argument("--tests-dir", type=Path, default=ROOT / "tests")
+    parser.add_argument("--child", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--module", help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    tests_dir = args.tests_dir.resolve()
+    if args.child:
+        return run_child(args.child, tests_dir, args.module)
+    if args.jobs is not None and args.jobs < 1:
+        parser.error("--jobs must be at least 1")
+    modules = order_modules([m[:-3] for m in find_modules(tests_dir)])
+    if not modules:
+        print(f"No test modules (test*.py) in {tests_dir}", file=sys.stderr)
+        return 1
+    jobs = args.jobs or default_jobs(len(modules))
+    timeout = args.module_timeout or default_timeout()
+    runner = Runner(tests_dir, timeout)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    started = time.monotonic()
+    results = []
+    print(f"Running {len(modules)} test modules, {min(jobs, len(modules))} at once, timeout {timeout:g} s each", flush=True)
+    try:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            results = list(pool.map(runner.run_module, [m + ".py" for m in modules]))
+    except KeyboardInterrupt:
+        runner.kill_all()
+        raise
+    seconds = time.monotonic() - started
+    outcomes = [o for _, outs, *_ in results for o in outs]
+    problems = [p for _, _, probs, *_ in results for p in probs]
+    if args.dump:
+        args.dump.write_text(json.dumps(sorted(outcomes, key=lambda o: o["id"]), indent=0), encoding="utf-8")
+    counts = tally(outcomes)
+    ran = len(outcomes)
+    code = 1 if (counts[FAIL] or counts[ERROR] or counts[XPASS] or problems) else 0
+    print("\n" + "=" * 70)
+    for problem in problems:
+        print(f"MODULE PROBLEM {problem}", file=sys.stderr)
+    for outcome in outcomes:
+        if outcome["kind"] == SKIP:
+            print(f"SKIPPED {outcome['id']}: {outcome['reason']}", file=sys.stderr)
+        elif outcome["kind"] in BAD_KINDS:
+            print(f"{outcome['kind'].upper().replace('_', ' ')} {outcome['id']}", file=sys.stderr)
     if strict:
-        bad = unexpected_skips(result.skipped, allowed_skips())
+        skipped = [(o["id"], o["reason"]) for o in outcomes if o["kind"] == SKIP]
+        bad = unexpected_skips(skipped, allowed_skips())
         for test, reason in bad:
             print(f"UNEXPECTED SKIP {test}: {reason}", file=sys.stderr)
         if bad:
             print(f"{len(bad)} skip(s) not in ALLOWED_SKIPS[{sys.platform!r}] (scripts/run_tests.py): CI must not skip these", file=sys.stderr)
             code = 1
+    print(summary_line(ran, seconds, counts, len(problems)), file=sys.stderr)
     return code
 
 

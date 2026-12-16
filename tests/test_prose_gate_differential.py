@@ -35,6 +35,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+from git_env import scrubbed_env  # noqa: E402
 GUARD = ROOT / "plugins/kit/skills/guardrails-bootstrap/templates/hooks/guard.py"
 SCAN = ROOT / "plugins/kit/skills/viet-nhu-nguoi/scripts/scan.py"
 CORPUS = ROOT / "tests/fixtures/prose_gate_corpus"
@@ -106,7 +108,7 @@ class NeedsUvx(Exception):
 def run_gate(project: Path, reply: str) -> tuple[int, str]:
     """`guard.py stop` on a Stop event carrying `reply`, the way Claude Code sends it. (exit code, stderr)."""
     event = {"cwd": str(project), "hook_event_name": "Stop", "stop_hook_active": False, "last_assistant_message": reply}
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    env = {k: v for k, v in scrubbed_env().items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}  # the gate runs git
     done = subprocess.run([sys.executable, str(GUARD), "stop"], input=json.dumps(event, ensure_ascii=False).encode("utf-8"),
                           capture_output=True, env=env, timeout=300)
     err = done.stderr.decode("utf-8", errors="replace")
