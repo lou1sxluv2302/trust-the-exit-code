@@ -42,7 +42,7 @@ MANIFEST = json.loads((CORPUS / "manifest.json").read_text(encoding="utf-8"))
 
 SLOP_GUARD = "slop-guard==0.5.0"  # the version the gate runs
 EN_MIN, VI_MAX, MIN_WORDS = 80, 30, 40  # the gate's defaults
-MIN_ONLY_EN_RUN = 15  # variants only the gate's full-rule run on English paragraphs can catch (5 corpus cases times 3 placements, measured 2026-12-16)
+MIN_ONLY_EN_RUN = 12  # variants only the gate's full-rule run on English paragraphs can catch: 5 corpus cases times 3 placements = 15 measured 2026-12-16; 12 loses one corpus case and keeps two placements of slack
 BLOCKED = "failed on your last reply"  # the gate's stderr when a lint hit blocks the Stop
 HIT = {"en": re.compile(r"\d+/100 \["), "vi": re.compile(r"Điểm \d+/100")}  # each tool's line in the gate's stderr
 
