@@ -286,6 +286,19 @@ VI_QUOTING_ERROR = ("Test vẫn đỏ. Thông báo lỗi là: AssertionError: th
                     "in test_guard_hook at line 412 by the check for exit code. Mình nghĩ nguyên nhân là hàm kill_tree chưa đợi "
                     "tiến trình con thoát hẳn trước khi xoá thư mục tạm, nên mình sẽ thêm một vòng chờ ngắn rồi chạy lại.")
 # the Haiku reply from the 2026-12-15 review: its Vietnamese part scores 33 alone, the mixed text 27
+EN_LONG_VI_PARA = (  # review of adc1aae: under 3% Vietnamese letters, so only the paragraph vote can find the Vietnamese
+    "I changed the loader. It reads the config file once now and keeps the parsed result for the rest of the run, where "
+    "the old code read it again for every block, which is why the large fixture took four seconds. The fixture now takes "
+    "under two. The tests for the empty file and the broken header still pass.\n\n"
+    "I left the review gate alone. The timeout stays at 90 seconds. One thing I could not check is the cold download of "
+    "the linter, because it is already cached on this machine and I had no clean one to try.\n\n"
+    "On the second machine the suite ran in 41 seconds, against 58 before the change. Two tests were skipped there "
+    "because uv was missing, and I wrote down which ones in the log. Memory stayed flat during the run, around 120 MB, "
+    "so the cache does not grow with the number of blocks. I also tried a file with a thousand empty blocks and it "
+    "loaded in half a second.\n\n"
+    "Your colleague asked for a short note in Vietnamese, so here it is:\n\n"
+    "Câu hỏi hay! Điều thú vị nhất là: hệ thống không chỉ nhanh hơn mà còn ổn định hơn. Hãy cùng tìm hiểu. "
+    "Nếu bạn muốn, mình có thể phân tích sâu hơn.")
 VI_PLUS_ENGLISH_QUOTE = (
     "Đây là đoạn giới thiệu khoảng 90 chữ:\n\n"
     "Hãy cùng khám phá bản cập nhật mới nhất của ứng dụng ghi chú. Lần này, chúng tôi không chỉ là một bản sửa lỗi mà còn "
@@ -660,6 +673,13 @@ class ProseLintTest(unittest.TestCase):
         result = self.stop(VI_PLUS_ENGLISH_QUOTE)
         self.assertEqual(result.returncode, 2, "the Vietnamese part alone scores 33; the English quote diluted it to 27")
         self.assertIn("đừng ngần ngại", self.err(result))
+
+    def test_c_vietnamese_paragraph_in_an_english_reply_is_scored_alone(self) -> None:
+        guard = load_guard()
+        self.assertFalse(guard.has_vietnamese(guard.free_prose(EN_LONG_VI_PARA)), "the premise: under 3% Vietnamese letters")
+        result = self.stop(EN_LONG_VI_PARA)
+        self.assertEqual(result.returncode, 2, "the Vietnamese paragraph alone scores 60; the reply as a whole 14")
+        self.assertIn("Điểm", self.err(result))
 
     def test_d_timeout_is_one_budget_for_all_tools(self) -> None:
         slow = self.project / "slow_scan.py"

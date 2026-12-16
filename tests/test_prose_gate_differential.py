@@ -8,8 +8,9 @@ that falls under min_words after that. The reference strip below is written on i
 guard.py's: sharing the stripping code would make the test agree with the gate by construction.
 
 slop-guard's reference for a reply the manifest lists with "vi" is its lexical rules only (LEXICAL below, typed here
-from slop-guard's packaged rule file, not taken from guard.py): the gate runs only those on a reply with Vietnamese,
-because the structural rules block clean Vietnamese dev replies. An English-only reply keeps the full default rules.
+from slop-guard's packaged rule file, not taken from guard.py): the gate runs only those on the whole of a reply with Vietnamese,
+because the structural rules block clean Vietnamese dev replies. An English reply, even one naming Vietnamese people, is
+listed ["en"] and keeps the full default rules as its reference: the gate also runs them on its English paragraphs alone.
 
 A tool applies only to the languages the manifest lists for a reply: the gate never routes text to a tool by design
 (slop-guard scores a Vietnamese reply 6 and scan.py an English one 75, and kit:prose-lint says to pick the lint by
@@ -18,7 +19,7 @@ does) is printed, not asserted, except for a reply the manifest lists as Vietnam
 not block it (entries that list both languages are accepted false blocks, Vietnamese quoting English).
 
 Needs `uvx` for the English cases; they skip with the reason when it is missing. Vietnamese cases need only Python.
-The raw tools and the gate run for real on every run, nothing is cached. About 2 to 3 minutes warm."""
+The raw tools and the gate run for real on every run, nothing is cached. About 20 s warm, plus about 40 s for the names property below."""
 from __future__ import annotations
 
 import json
@@ -219,6 +220,87 @@ def make_case(name: str):
 for _name in sorted(MANIFEST):
     _case = make_case(_name)
     setattr(ProseGateDifferentialTest, _case.__name__, _case)
+
+
+NAMES = ["Nguyễn Đức", "Trần Hương", "Phạm Việt", "Lê Minh", "Võ Thảo", "Đặng Quang"]
+PLAIN_LINE = re.compile(r"^(?![\s|#>`~]|[-*+]\s|\d+[.)]\s).*?[.!?](?=\s|$)")  # a prose line, up to its first sentence end
+
+
+def with_names(text: str, count: int) -> str | None:
+    """`text` with `count` Vietnamese names woven into its first sentence (", with A, B and C" before the full stop of the
+    first plain prose line); None when no line qualifies."""
+    names = NAMES[:count]
+    listed = names[0] if count == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        found = PLAIN_LINE.match(line)
+        if found:
+            lines[i] = line[:found.end() - 1] + f", with {listed}" + line[found.end() - 1:]
+            return "\n".join(lines)
+    return None
+
+
+class VietnameseNamesInEnglishSlopTest(unittest.TestCase):
+    """Property: Vietnamese names must not switch slop-guard's structural rules off for an English reply. For every
+    English corpus case (manifest langs ["en"], slop ["en"]: 31 replies), 1 to 6 names woven into the first sentence;
+    wherever the raw full-rule slop-guard still blocks the text (and so does its stripped form, at least min_words),
+    the gate must block too. The gate runs six names at a time over 186 variants; about 1 to 2 minutes warm."""
+    results: dict[tuple[str, int], tuple[bool, bool, str] | None]
+    cases = [n for n, e in sorted(MANIFEST.items()) if e["langs"] == ["en"] and e["slop"] == ["en"]]
+    skipped = 0
+
+    @classmethod
+    def measure(cls, key: tuple[str, int]):
+        name, count = key
+        text = with_names((CORPUS / name).read_text(encoding="utf-8"), count)
+        if text is None:
+            return None
+        stripped = reference_strip(text)
+        if len(re.findall(r"\w+", stripped)) < MIN_WORDS:
+            return None
+        if run_raw("en", text)[0] != 1 or run_raw("en", stripped)[0] != 1:
+            return None  # the names moved the raw tool's verdict, or the slop sat in what the gate strips
+        code, err = run_gate(cls.project, text)
+        return code == 2, True, err
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        if not shutil.which("uvx"):
+            raise unittest.SkipTest("uvx is not installed, so slop-guard cannot run")
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.project = Path(cls._tmp.name)
+        (cls.project / ".claude").mkdir()
+        (cls.project / ".claude/guardrails.json").write_text(
+            json.dumps({"prose_lint": {"scan": str(SCAN), "timeout_s": 110}}), encoding="utf-8")
+        keys = [(n, c) for n in cls.cases for c in range(1, len(NAMES) + 1)]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            cls.results = dict(zip(keys, pool.map(cls.measure, keys)))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+        checked = sum(r is not None for r in cls.results.values())
+        print(f"\nvietnamese names in English slop: {checked} of {len(cls.results)} variants checked "
+              "(the rest: raw slop-guard passes them, or fewer than min_words are left)", file=sys.stderr)
+
+    def test_the_corpus_has_english_cases(self) -> None:
+        self.assertGreaterEqual(len(self.cases), 25)
+        self.assertGreaterEqual(sum(r is not None for r in self.results.values()), 100)
+
+
+def make_names_case(name: str):
+    def case(self: VietnameseNamesInEnglishSlopTest) -> None:
+        for count in range(1, len(NAMES) + 1):
+            result = self.results[(name, count)]
+            if result is not None:
+                self.assertTrue(result[0], f"{name} with {count} Vietnamese name(s): raw slop-guard blocks it, the gate passes it")
+    case.__name__ = "test_names_" + re.sub(r"\W", "_", name[:-3])
+    return case
+
+
+for _name in VietnameseNamesInEnglishSlopTest.cases:
+    _case = make_names_case(_name)
+    setattr(VietnameseNamesInEnglishSlopTest, _case.__name__, _case)
 
 if __name__ == "__main__":
     unittest.main()

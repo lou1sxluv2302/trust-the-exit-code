@@ -313,17 +313,31 @@
    "en"
   ]
  },
+ "mixed-en-five-vietnamese-names-structural-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
  "mixed-en-naming-vietnamese-people-clean.md": {
   "langs": [
-   "en",
-   "vi"
+   "en"
   ],
   "slop": []
  },
  "mixed-en-naming-vietnamese-people-slop.md": {
   "langs": [
-   "en",
-   "vi"
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "mixed-en-three-vietnamese-names-structural-slop.md": {
+  "langs": [
+   "en"
   ],
   "slop": [
    "en"

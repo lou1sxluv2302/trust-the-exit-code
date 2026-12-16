@@ -59,10 +59,12 @@ is not a commit is reported, never silently ignored.
 Prose gate: with "prose_lint" on, Stop lints the main agent's last reply (event field
 last_assistant_message) with the tool for its language, as kit:prose-lint says: Vietnamese with the
 viet-nhu-nguoi scan.py, English with `uvx --from slop-guard==0.5.0 sg` (needs uv). slop-guard lints every reply
-that reaches min_words. A reply whose letters are at least 3% Vietnamese-only also goes to scan.py (and scan.py
-lints the Vietnamese paragraphs alone, so an English quote cannot dilute their score); slop-guard then runs only its
-lexical rules (fixed words and phrases, LEXICAL_RULES), because its structural rules (colons, bold, bullets, rhythm)
-block clean Vietnamese. Any other reply gets all of slop-guard's rules. The reply is blocked if any run fails. A
+that reaches min_words. scan.py lints the Vietnamese paragraphs of every reply alone, so an English quote cannot
+dilute their score. A reply whose letters are at least 3% Vietnamese-only also goes to scan.py whole; slop-guard then
+runs only its lexical rules on the whole (fixed words and phrases, LEXICAL_RULES), because its structural rules
+(colons, bold, bullets, rhythm) block clean Vietnamese, and all its rules on the paragraphs that read as English,
+alone, once they reach min_words (a few Vietnamese names must not switch the structural rules off). Any other reply
+gets all of slop-guard's rules. The reply is blocked if any run fails. A
 Vietnamese paragraph quoting English slop can be blocked by slop-guard (a known false block).
 Fenced code, tables, headings, quotes, inline code, URLs, HTML tags and list markers are stripped first; leading
 labels and indented text stay (a label is often the tell itself; indented text is mostly list continuation). A
@@ -735,26 +737,32 @@ def prose_gate(ctx: Context, event: dict) -> int:
     if sum(len(re.findall(r"\w+", p)) for p, _ in paragraphs) < settings["min_words"]:
         return 0
     # slop-guard lints the whole reply, whatever its language, so no guess takes text away from it; on a reply with
-    # Vietnamese it runs only its lexical rules. scan.py lints the whole reply when it has Vietnamese, and the
-    # Vietnamese paragraphs alone too, so an English paragraph cannot dilute their score; runs only add blocks.
+    # Vietnamese it runs only its lexical rules, and then also with all its rules on the paragraphs that read as
+    # English, alone (a few Vietnamese names in an English reply must not switch its structural rules off). scan.py
+    # lints the whole reply when it has Vietnamese, and, on every reply, the Vietnamese paragraphs alone, so an
+    # English paragraph cannot dilute their score; runs only add blocks.
     # A fence with no blank line around it still joins the paragraphs on both sides into one, and that one is not alone.
     prose = join_paragraphs(paragraphs)
     vietnamese_in_it = has_vietnamese(prose)
-    runs = [("en", prose)]
+    runs: list[tuple[str, str, bool]] = [("en", prose, vietnamese_in_it)]  # (tool, text, lexical rules only)
     if vietnamese_in_it:
-        runs.insert(0, ("vi", prose))
-        previous = None
-        vietnamese = []
-        for paragraph, broken in paragraphs:
-            is_vi = language_of(paragraph) == "vi"
-            if is_vi:
-                vietnamese.append((paragraph, broken or not previous))
-            previous = is_vi
-        if vietnamese and len(vietnamese) < len(paragraphs):
-            runs.insert(1, ("vi", join_paragraphs(vietnamese)))
+        runs.insert(0, ("vi", prose, False))
+    votes = {"vi": [], "en": []}
+    previous = None
+    for paragraph, broken in paragraphs:
+        voted = language_of(paragraph)
+        if voted in votes:
+            votes[voted].append((paragraph, broken or previous != voted))
+        previous = voted
+    vietnamese = votes["vi"]
+    if vietnamese and (len(vietnamese) < len(paragraphs) or not vietnamese_in_it):
+        runs.insert(1 if vietnamese_in_it else 0, ("vi", join_paragraphs(vietnamese), False))
+    english = votes["en"]
+    if vietnamese_in_it and english and sum(len(re.findall(r"\w+", p)) for p, _ in english) >= settings["min_words"]:
+        runs.append(("en", join_paragraphs(english), False))
     deadline = time.monotonic() + settings["timeout_s"]
     failures = []
-    for language, text in runs:
+    for language, text, lexical in runs:
         rules = None
         if language == "vi":
             scan = ctx.config["prose_lint"].get("scan")
@@ -773,7 +781,7 @@ def prose_gate(ctx: Context, event: dict) -> int:
                 return prose_failure("uvx is not on PATH, and slop-guard runs through it",
                                      f"Install uv (https://docs.astral.sh/uv/), or remove prose_lint from {ctx.shown} to turn the gate off")
             args = [uvx, "--from", SLOP_GUARD, "sg", "-v", "-t", str(settings["en_min"])]
-            rules = LEXICAL_RULES if vietnamese_in_it else None
+            rules = LEXICAL_RULES if lexical else None
         outcome = run_prose_tool(args, text, deadline, settings["timeout_s"], ctx, rules)
         if isinstance(outcome, int):
             return outcome

@@ -1,0 +1,1 @@
+Status after the call with Nguyễn Đức, Trần Hương and Phạm Việt: the parser fix landed. It is not a rewrite. It is a cleanup. The old path stays. The new path is faster. The risk is small. The gain is real. Ship it today, then watch the logs: errors, latency, memory. That is the plan: simple, safe, done.
