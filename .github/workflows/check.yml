@@ -23,7 +23,9 @@ jobs:
         env:
           KIT_LEAKED_TERMS: ${{ secrets.KIT_LEAKED_TERMS }}
       - run: python scripts/check_version_bump.py  # plugins/kit changed since KIT_GUARD_BASE: plugin.json version must go up (a push with no valid base fails)
+      - run: python scripts/check_commit_trailers.py  # no commit in KIT_GUARD_BASE..HEAD carries a Claude attribution line (a push with no valid base fails)
       - run: python scripts/check_svg.py
+      - run: python -m pip install pyyaml==6.0.3 && python scripts/fuzz_if_reader_changed.py  # frontmatter fuzz (about 2 minutes) only when check_kit.py or gen_frontmatter_fixture.py changed since KIT_GUARD_BASE, or there is no base
       - run: python scripts/run_tests.py
         env:
           KIT_STRICT_SKIPS: "1"  # a skip not in the platform allowlist fails the run
