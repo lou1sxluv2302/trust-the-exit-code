@@ -18,4 +18,6 @@ jobs:
         env:
           KIT_LEAKED_TERMS: ${{ secrets.KIT_LEAKED_TERMS }}
       - run: python scripts/check_svg.py
-      - run: python -m unittest discover -s tests
+      - run: python scripts/run_tests.py
+        env:
+          KIT_STRICT_SKIPS: "1"  # a skip not in the platform allowlist fails the run

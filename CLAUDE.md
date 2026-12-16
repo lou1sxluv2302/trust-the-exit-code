@@ -3,7 +3,7 @@
 Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents and skills that push verification from agent judgment down to deterministic checks. Only `plugins/kit/` is installed into other projects; everything else here is for developing the kit.
 
 ## Commands
-- Check everything: `python scripts/check_kit.py && python -m unittest discover -s tests && python scripts/check_svg.py` (CI runs the same)
+- Check everything: `python scripts/check_kit.py && python -m unittest discover -s tests && python scripts/check_svg.py` (CI runs the same checks, with the tests through `scripts/run_tests.py` in strict mode: `KIT_STRICT_SKIPS=1 python scripts/run_tests.py` is the local equivalent of the CI test step)
 - Validate manifests: `claude plugin validate plugins/kit --strict` and `claude plugin validate . --strict`
 - Refresh the frontmatter fixture after editing its case list (needs PyYAML, nothing else does): `python scripts/gen_frontmatter_fixture.py`; try another reader with `KIT_CHECK_PATH=<check_kit.py> python -m unittest tests.test_frontmatter_yaml`
 - Upstream drift: `python scripts/sync_upstream.py diff [--source <repo> --ref main] [--show]`
@@ -23,6 +23,7 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 | `orchestrate`, `improve-codebase-architecture`, `pr`, `to-questionnaire` (SKILL.md itself) and `report-writer` reference `kit:prose-lint`, the one source of the prose lint for people-facing text (the forks carry it as a local addition) | check_kit `check_prose_lint` |
 | Every agent is in the coordinator's `Agent(...)` allowlist (whole entries) and listed in README.md, README.vi.md and both `docs/workflow*.svg` (whole-token match) | check_kit `check_roster` |
 | No agent combines `memory` with `isolation: worktree` (memory lands in the discarded worktree) | check_kit |
+| In CI a skipped test whose reason is not in `ALLOWED_SKIPS` (the Windows-only skips seen on ubuntu) fails the run, so a vanished uvx or Chrome cannot turn tests into silent skips; locally the exit code is plain unittest's | `scripts/run_tests.py` (`KIT_STRICT_SKIPS=1` in check.yml), `tests/test_run_tests.py` |
 | No terms from the project the kit came from | check_kit `check_leaks`; the terms live only in the gitignored `.leaked-terms` and the `KIT_LEAKED_TERMS` CI secret, never in the repo (without them the check warns and skips) |
 | No em dash in kit-written files (forked files exempt) | check_kit |
 | Forked skills listed in `upstream.json` with a pinned sha | check_kit |

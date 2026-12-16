@@ -18,7 +18,7 @@ language), so a cross-language raw hit is not a gate failure. The reverse direct
 does) is printed, not asserted, except for a reply the manifest lists as Vietnamese only with no slop: the gate must
 not block it (entries that list both languages are accepted false blocks, Vietnamese quoting English).
 
-Needs `uvx` for the English cases; they skip with the reason when it is missing. Vietnamese cases need only Python.
+Needs `uvx` for the English cases; they skip with the reason when it is missing (CI runs `scripts/run_tests.py --strict`, which fails the run on that skip). Vietnamese cases need only Python.
 The raw tools and the gate run for real on every run, nothing is cached. About 20 s warm, plus about 40 s for the names property below."""
 from __future__ import annotations
 
@@ -269,7 +269,6 @@ def weave_until_vietnamese(text: str, where: str) -> str | None:
 
 
 class VariantResult(NamedTuple):
-    has_vietnamese: bool  # the names tipped the reply into Vietnamese mode
     lexical_blocks: bool  # slop-guard's lexical rules alone block the stripped text: the gate's whole-reply run catches it
     full_blocks: bool  # all of slop-guard's rules block the text and its stripped form
     gate_blocks: bool  # on slop-guard's hit: scan.py also blocks an English reply, which says nothing about slop-guard
@@ -279,7 +278,7 @@ class VariantResult(NamedTuple):
 class VietnameseNamesInEnglishSlopTest(unittest.TestCase):
     """Property: Vietnamese names must not switch slop-guard's structural rules off for an English reply. Every English
     corpus case (manifest langs ["en"], slop ["en"]) gets the fewest names that put the reply over the gate's 3% test,
-    woven into its first sentence and again as a closing list item (for a list-only reply the first has no place).
+    woven into its first sentence, added as a closing list item and added as a closing paragraph (for a list-only reply the first has no place).
     Wherever the raw full-rule slop-guard blocks the variant and its stripped form (at least min_words), the gate must
     block it. Variants that have Vietnamese, pass the lexical rules and fail the full ones can only be caught by the
     gate's full-rule run on its English paragraphs: MIN_ONLY_EN_RUN of them must exist, so removing that run turns
@@ -299,7 +298,7 @@ class VietnameseNamesInEnglishSlopTest(unittest.TestCase):
         full = run_raw("en", text)[0] == 1 and run_raw("en", stripped)[0] == 1  # else the names moved the verdict, or the slop sat in what the gate strips
         lexical = run_raw("en", stripped, lexical=True)[0] == 1
         code, err = run_gate(cls.project, text)
-        return VariantResult(True, lexical, full, code == 2 and bool(HIT["en"].search(err)), err)
+        return VariantResult(lexical, full, code == 2 and bool(HIT["en"].search(err)), err)
 
     @classmethod
     def setUpClass(cls) -> None:
