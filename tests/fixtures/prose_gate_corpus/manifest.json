@@ -19,6 +19,14 @@
    "en"
   ]
  },
+ "en-bullets-no-function-words-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
  "en-bullets-slop.md": {
   "langs": [
    "en"
@@ -105,6 +113,14 @@
    "en"
   ]
  },
+ "en-heading-first-balance-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
  "en-heading-mid-paragraph-balance-slop.md": {
   "langs": [
    "en"
@@ -150,6 +166,14 @@
   ]
  },
  "en-labels-are-the-tell-slop.md": {
+  "langs": [
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
+ "en-no-function-words-slop.md": {
   "langs": [
    "en"
   ],
@@ -323,6 +347,15 @@
    "en"
   ]
  },
+ "mixed-vi-english-buzzwords-slop.md": {
+  "langs": [
+   "vi",
+   "en"
+  ],
+  "slop": [
+   "en"
+  ]
+ },
  "mixed-vi-long-english-quote-slop.md": {
   "langs": [
    "vi",
@@ -350,6 +383,12 @@
   "langs": [
    "vi",
    "en"
+  ],
+  "slop": []
+ },
+ "vi-an-toan-clean.md": {
+  "langs": [
+   "vi"
   ],
   "slop": []
  },
