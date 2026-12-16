@@ -24,6 +24,17 @@ def run_git(*args: str, cwd=None, **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=cwd, env=scrubbed_env(kwargs.pop("env", None)), **kwargs)
 
 
+def git_runner(repo):
+    """callable(*git_args) -> stripped stdout, run with `git -C repo` in a scrubbed environment; raises RuntimeError
+    (with git's stderr) when git exits non-zero. `choose_base` and `effective_base` take this as `run`."""
+    def run(*args: str) -> str:
+        done = run_git("-C", str(repo), *args, capture_output=True)
+        if done.returncode != 0:
+            raise RuntimeError(f"git {' '.join(args)} failed: {done.stderr.decode('utf-8', 'replace').strip()}")
+        return done.stdout.decode("utf-8", "replace").strip()
+    return run
+
+
 def scrub_process_environment() -> None:
     """Also drop them from this process, for tests that start a hook or script which runs git itself."""
     for key in REPOSITORY_LOCATING:

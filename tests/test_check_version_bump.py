@@ -81,6 +81,38 @@ class VersionBumpTest(unittest.TestCase):
         self.repo.commit("down")
         self.assertFalse(self.repo.check(self.base)[0])
 
+    def test_head_behind_the_base_has_nothing_to_compare(self) -> None:
+        self.repo.write("plugins/kit/skills/a/SKILL.md", "a\n")
+        ahead = self.repo.commit("change on the base's side, no bump")
+        self.repo.git("checkout", "-q", "--detach", self.base)
+        ok, message = self.repo.check(ahead)
+        self.assertTrue(ok, message)
+        self.assertIn(f"HEAD is behind {ahead[:7]}", message)
+
+    def test_a_diverged_base_is_compared_from_the_fork_point(self) -> None:
+        self.repo.git("checkout", "-q", "-b", "other")
+        self.repo.write("plugins/kit/skills/other/SKILL.md", "o\n")
+        other = self.repo.commit("other side changes the kit without a bump")
+        self.repo.git("checkout", "-q", "main")
+        self.repo.write("scripts/x.py", "x\n")
+        self.repo.commit("our side: outside the kit")
+        ok, message = self.repo.check(other)
+        self.assertTrue(ok, message)  # the other side's kit change is not ours
+        self.assertIn(f"fork point {self.base[:7]}", message)
+
+    def test_a_diverged_base_still_fails_for_our_own_unbumped_change(self) -> None:
+        self.repo.git("checkout", "-q", "-b", "other")
+        self.repo.write("plugins/kit/skills/other/SKILL.md", "o\n")
+        self.repo.set_version("0.3.10")
+        other = self.repo.commit("other side bumps")
+        self.repo.git("checkout", "-q", "main")
+        self.repo.write("plugins/kit/skills/mine/SKILL.md", "m\n")
+        self.repo.commit("ours, no bump")
+        ok, message = self.repo.check(other)
+        self.assertFalse(ok)
+        self.assertIn("plugins/kit/skills/mine/SKILL.md", message)
+        self.assertNotIn("other/SKILL.md", message)
+
     def test_numeric_not_textual_compare(self) -> None:
         self.repo.set_version("0.3.10")
         self.repo.commit("up")

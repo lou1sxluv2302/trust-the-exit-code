@@ -69,8 +69,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import test_prose_gate_differential as differential  # noqa: E402  (helpers only; its test classes do not run from here)
-from git_base import ZEROS, choose_base  # noqa: E402
-from git_env import run_git  # noqa: E402
+from git_base import ZEROS, choose_base, effective_base  # noqa: E402
+from git_env import git_runner, run_git  # noqa: E402
 
 ROOT = differential.ROOT
 GUARD_PATH = "plugins/kit/skills/guardrails-bootstrap/templates/hooks/guard.py"
@@ -85,17 +85,7 @@ TOKENS = {sys.executable: "<python>", str(SCAN): "<scan.py>", UVX: "<uvx>"}
 INTENDED: list[tuple[str, str, str, str]] = []
 
 
-def git_in(repo: Path):
-    """callable(*git_args) -> stdout, run with `git -C repo` in a scrubbed environment; raises RuntimeError when git fails."""
-    def run(*args: str) -> str:
-        done = run_git("-C", str(repo), *args, capture_output=True)
-        if done.returncode != 0:
-            raise RuntimeError(f"git {' '.join(args)} failed: {done.stderr.decode('utf-8', 'replace').strip()}")
-        return done.stdout.decode("utf-8", "replace").strip()
-    return run
-
-
-git = git_in(ROOT)
+git = git_runner(ROOT)
 
 
 def load_guard(source: bytes | None, name: str):
@@ -186,6 +176,9 @@ def compare(run, head: str, env: str | None, entries, record_at) -> Verdict:
     records and judge. `record_at(ref)` returns {(reply, line endings): record}. The real test and the replay in
     test_prose_gate_base_replay.py both call this, so they cannot drift."""
     base, how = choose_base(run, head, env)
+    if base is not None:
+        base, note = effective_base(run, head, base)
+        how = f"{how}; {note}" if note and base is not None else (note or how)
     applying, inert = split_intended(entries, base)
     if base is None:
         return Verdict(base, how, inert, [], [])

@@ -152,11 +152,17 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual(run_tests.summary_line(4, 2.0, {**zero, "fail": 1, "error": 1, "skip": 2}, 1),
                          "Ran 4 tests in 2.000s\n\nFAILED (failures=1, errors=1, module_problems=1, skipped=2)")
 
+    def test_a_refused_skip_alone_makes_the_verdict_failed_not_ok(self) -> None:
+        zero = {k: 0 for k in ("pass", "fail", "error", "skip", "expected_failure", "unexpected_success")}
+        self.assertEqual(run_tests.summary_line(2, 1.0, {**zero, "pass": 1, "skip": 1}, 0, 1),
+                         "Ran 2 tests in 1.000s\n\nFAILED (unexpected_skips=1, skipped=1)")
+
 
 def run_runner(files: dict[str, str], *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
     """The runner on a throwaway tests folder holding `files`."""
     with tempfile.TemporaryDirectory() as folder:
         for name, text in files.items():
+            (Path(folder) / name).parent.mkdir(parents=True, exist_ok=True)
             (Path(folder) / name).write_text(textwrap.dedent(text), encoding="utf-8")
         base = {k: v for k, v in os.environ.items() if k != "KIT_STRICT_SKIPS"}
         return subprocess.run([sys.executable, str(RUNNER), "--tests-dir", folder, *args], capture_output=True,
@@ -225,6 +231,55 @@ class RunnerEndToEndTest(unittest.TestCase):
         """
         self.assertFails({"test_x.py": text}, "--strict", message="UNEXPECTED SKIP setUpClass (test_x.T): tool missing")
         self.assertEqual(run_runner({"test_x.py": text}).returncode, 0)
+
+    def test_strict_failure_prints_failed_never_ok(self) -> None:
+        text = "import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('odd reason')\n    def test_a(self): pass\n"
+        done = run_runner({"test_x.py": text}, "--strict")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("FAILED (unexpected_skips=1, skipped=1)", done.stderr)
+        self.assertNotIn("\nOK", done.stderr)
+
+    def test_a_test_in_a_package_runs_and_its_failure_is_reported(self) -> None:
+        files = {"test_top.py": GOOD, "sub/__init__.py": "", "sub/test_nested.py": GOOD.replace("def test_b(self): pass", "def test_b(self): self.fail('nested')")}
+        done = run_runner(files)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("FAIL sub.test_nested.T.test_b", done.stderr)
+        self.assertIn("Ran 4 tests", done.stderr)
+
+    def test_two_modules_with_one_basename_in_different_packages_both_run(self) -> None:
+        files = {"a/__init__.py": "", "a/test_same.py": GOOD, "b/__init__.py": "", "b/test_same.py": GOOD}
+        done = run_runner(files)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("Ran 4 tests", done.stderr)
+        self.assertIn("===== a/test_same.py", done.stdout)
+        self.assertIn("===== b/test_same.py", done.stdout)
+
+    def test_a_folder_without_init_is_not_discovered_like_unittest(self) -> None:
+        done = run_runner({"test_top.py": GOOD, "plain/test_hidden.py": GOOD.replace("pass", "self.fail('x')")})
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("Ran 2 tests", done.stderr)
+
+    def test_a_failed_import_in_a_package_is_a_failing_test(self) -> None:
+        done = run_runner({"sub/__init__.py": "", "sub/test_bad.py": "import nonexistent_module_for_the_runner_test\n"})
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("ERROR", done.stderr)
+
+    def test_a_dying_lister_fails_the_run(self) -> None:
+        done = run_runner({"test_x.py": GOOD, "sub/__init__.py": "import os; os._exit(0)\n", "sub/test_y.py": GOOD})
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("listing the test modules", done.stderr)
+
+    def test_a_leaked_grandchild_does_not_stop_the_summary(self) -> None:
+        text = """
+            import subprocess, sys, unittest
+            class T(unittest.TestCase):
+                def test_spawn(self):
+                    subprocess.Popen([sys.executable, "-c", "import time; time.sleep(8)"])
+        """
+        done = run_runner({"test_g.py": text, "test_h.py": GOOD})
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)  # every test passed: a leaked process is a note, not a result
+        self.assertIn("Ran 3 tests", done.stderr)
+        self.assertIn("OK", done.stderr)
 
     def test_bad_strict_value_exits_2_before_running_anything(self) -> None:
         done = run_runner({"test_x.py": GOOD}, env={"KIT_STRICT_SKIPS": "yes"})

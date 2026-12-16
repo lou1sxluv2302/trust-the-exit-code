@@ -29,7 +29,7 @@ KEY = "r"
 class Repo:
     def __init__(self, folder: Path) -> None:
         self.path = folder
-        self.git = inputs.git_in(folder)
+        self.git = inputs.git_runner(folder)
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.email", "t@example.com")
         self.git("config", "user.name", "t")

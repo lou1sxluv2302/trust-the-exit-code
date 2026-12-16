@@ -1,4 +1,4 @@
-"""Which commit a check compares HEAD with: `choose_base`, shared by tests/test_prose_gate_tool_inputs.py and scripts/check_version_bump.py so the two cannot drift."""
+"""Which commit a check compares HEAD with: `choose_base` and `effective_base`, shared by tests/test_prose_gate_tool_inputs.py and scripts/check_version_bump.py so the two cannot drift."""
 from __future__ import annotations
 
 ZEROS = "0" * 40
@@ -39,3 +39,17 @@ def choose_base(run, head: str, env: str | None) -> tuple[str | None, str]:
             return None, f"{why}nothing to compare: HEAD is the pushed main"
         return remote, f"{why}origin/main {remote[:7]}, because HEAD is on {main}'s line"
     raise RuntimeError("no merge-base with main or origin/main (a shallow checkout needs fetch-depth: 0): " + "; ".join(errors))
+
+
+def effective_base(run, head: str, base: str) -> tuple[str | None, str]:
+    """The commit to compare HEAD with, given a base from `choose_base`: `git merge-base base HEAD`. A base that is an ancestor
+    of HEAD stays itself; a diverged base becomes the fork point (a diff against the base itself would show the other
+    side's changes as ours); a base that is a descendant of HEAD (HEAD is behind it) becomes HEAD, so it returns
+    (None, "nothing to compare: HEAD is behind <base>"). The second item is a note for the message, empty when nothing changed.
+    Raises RuntimeError when git fails (no common history)."""
+    fork = run("merge-base", base, head)
+    if fork == head:
+        return None, f"nothing to compare: HEAD is behind {base[:7]}"
+    if fork == base:
+        return base, ""
+    return fork, f"fork point {fork[:7]} of HEAD and {base[:7]}"
