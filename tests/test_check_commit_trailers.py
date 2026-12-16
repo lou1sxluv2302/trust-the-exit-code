@@ -81,6 +81,17 @@ class TrailersTest(unittest.TestCase):
         ok, message = self.repo.check(self.base)
         self.assertTrue(ok, message)
 
+    def test_human_named_claude_and_quoted_phrase_pass(self) -> None:
+        self.repo.commit("feat: pair\n\nCo-Authored-By: Claude Dupont <claude.dupont@example.fr>\nCo-Authored-By: Jane <jane@claudeworks.io>")
+        self.repo.commit("fix(trailers): also match `Generated with [Claude Code]` lines")
+        ok, message = self.repo.check(self.base)
+        self.assertTrue(ok, message)
+
+    def test_bare_claude_and_model_names_fail(self) -> None:
+        for line in ("Co-Authored-By: Claude <x@example.com>", "Co-Authored-By: Claude Sonnet 5.5 <a@b.c>", "Co-Authored-By:Claude Code"):
+            with self.subTest(line=line):
+                self.assertTrue(cct.offending_lines(line), line)
+
     def test_offending_commit_older_than_head_fails(self) -> None:
         sha = self.repo.commit("feat: old\n\nClaude-Session: x")
         self.repo.commit("feat: newer")

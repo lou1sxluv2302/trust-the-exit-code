@@ -5,7 +5,7 @@ Needs PyYAML (pip install pyyaml); nothing else does: the test only reads the co
 
 Usage: python scripts/gen_frontmatter_fixture.py          rewrite the fixture
        python scripts/gen_frontmatter_fixture.py --check  exit 1 if the fixture is stale
-       python scripts/gen_frontmatter_fixture.py --fuzz N [--seed S] [--reader check_kit.py]   dev-only property check, not in CI
+       python scripts/gen_frontmatter_fixture.py --fuzz N [--seed S] [--reader check_kit.py]   property check (CI: scripts/fuzz_if_reader_changed.py)
 
 --fuzz writes N random one-file kits and holds check_kit to this: apply its rules to PyYAML's own reading
 of the file (the same data written back in a form check_kit surely reads), and every ERROR that gives must

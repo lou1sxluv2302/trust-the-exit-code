@@ -20,9 +20,13 @@ from git_env import git_runner  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PATTERNS = (
-    re.compile(r"^\s*co-authored-by:.*(claude|anthropic)", re.IGNORECASE),
+    # an anthropic.com address, or a name that is "Claude" alone or followed by a model or product word
+    # (a human named Claude Dupont passes)
+    re.compile(r"^\s*co-authored-by:.*@anthropic\.com", re.IGNORECASE),
+    re.compile(r"^\s*co-authored-by:\s*claude(\s+(opus|sonnet|haiku|fable|code)\b|\s*<|\s*$)", re.IGNORECASE),
     re.compile(r"^\s*claude-session:", re.IGNORECASE),
-    re.compile(r"generated with \[claude code\]", re.IGNORECASE),
+    # at the start of a line (after an optional emoji), so a subject that quotes the phrase passes
+    re.compile(r"^\s*(\W\s*)?generated with \[claude code\]", re.IGNORECASE),
 )
 FIX = "reword the commit (git rebase -i, or git commit --amend for the last one) before pushing"
 
