@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SETTINGS = Path(__file__).resolve().parents[1] / "plugins/kit/skills/guardrails-bootstrap/templates/settings.json"
@@ -1715,6 +1716,232 @@ class NeverCrashesTest(unittest.TestCase):
                 self.assertIn(code, (0, 2), f"seed={seed} iteration={number} mode={mode} event={event!r} -> {code}\n{message}")
 
 
+class UsageLogTest(unittest.TestCase):
+    """`guard.py usage` appends one JSON line per Skill or Agent call to <git common dir>/kit-usage.jsonl when
+    guardrails.json has "usage_log": true; `usage-report` counts them."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self._tmp.name) / "repo"
+        self.project.mkdir()
+        git(self.project, "init", "-q", "-b", "main")
+        (self.project / ".claude").mkdir()
+        self.write_config({"usage_log": True})
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write_config(self, config: dict) -> None:
+        (self.project / ".claude/guardrails.json").write_text(json.dumps(config), encoding="utf-8")
+
+    @property
+    def log(self) -> Path:
+        return Path(git(self.project, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "kit-usage.jsonl"
+
+    def call(self, tool: str, name: str | None, **extra: str) -> subprocess.CompletedProcess:
+        """The payloads observed with Claude Code 2.1.353: Skill has tool_input.skill, Agent has tool_input.subagent_type."""
+        tool_input = {"skill": name} if tool == "Skill" else {"description": "d", "prompt": "p", "subagent_type": name}
+        event = {"cwd": str(self.project), "session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": tool,
+                 "tool_input": tool_input, "tool_use_id": "toolu_1", **extra}
+        return subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event), capture_output=True, text=True)
+
+    def report(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(GUARD), "usage-report", *args], cwd=self.project, capture_output=True,
+                              text=True, encoding="utf-8")
+
+    def lines(self) -> list[dict]:
+        text = self.log.read_text(encoding="utf-8")
+        self.assertTrue(text.endswith("\n"))
+        return [json.loads(line) for line in text.splitlines()]
+
+    def test_template_wires_usage_for_skill_and_agent(self) -> None:
+        entries = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+        found = [e for e in entries if e["matcher"] == "Skill|Agent"]
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["hooks"], [{"type": "command", "command": 'python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py usage'}])
+
+    def test_off_by_default_writes_nothing(self) -> None:
+        for config in ({}, {"usage_log": False}):
+            self.write_config(config)
+            result = self.call("Skill", "kit:tdd")
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+            self.assertFalse(self.log.exists())
+
+    def test_invalid_type_is_exit_1_and_never_blocks(self) -> None:
+        for bad in ("yes", 1, {}, None):
+            self.write_config({"usage_log": bad})
+            result = self.call("Skill", "kit:tdd")
+            self.assertEqual(result.returncode, 1, bad)
+            self.assertIn("usage_log", result.stderr)
+            self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+            self.assertFalse(self.log.exists())
+
+    def test_any_invalid_config_is_exit_1_in_usage_but_2_elsewhere(self) -> None:
+        self.write_config({"lint": ["ruff"]})
+        self.assertEqual(self.call("Skill", "kit:tdd").returncode, 1)
+        event = {"cwd": str(self.project), "tool_name": "Edit", "tool_input": {"file_path": str(self.project / "a.py")}}
+        result = subprocess.run([sys.executable, str(GUARD), "pre"], input=json.dumps(event), capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+
+    def test_non_string_tool_name_or_cwd_writes_nothing_exit_1(self) -> None:
+        for event in ({"tool_name": 5, "tool_input": {}}, {"tool_name": None}, {"tool_name": ["Skill"]},
+                      {"tool_name": "Skill", "cwd": 7}, {"tool_name": "Skill", "cwd": ["x"]}):
+            event = {"cwd": str(self.project), **event}
+            result = subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event), capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1, event)
+            self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+            self.assertFalse(self.log.exists())
+
+    def test_hostile_names_round_trip_and_report_exits_0(self) -> None:
+        names = ["a\u2028b", "a\u0085b", "a\x00b", "\ud800", "x\ud83dy", "a\r\nb", "\u00e9\u1ec7", "z" * 100000, "", "a\x0bb\x0cc\x1c"]
+        for number, name in enumerate(names):
+            self.write_config({"usage_log": True})
+            event = {"cwd": str(self.project), "session_id": "s\u2028", "tool_name": "Agent", "agent_id": "q\u0085",
+                     "tool_input": {"subagent_type": name}}
+            result = subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event).encode("utf-8", "surrogatepass"),
+                                    capture_output=True)
+            self.assertEqual(result.returncode, 0, (name[:20], result.stderr))
+        data = self.log.read_bytes()
+        data.decode("ascii")  # plain ASCII: no separator any reader could split on
+        self.assertEqual(len(data.split(b"\n")), len(names) + 1)
+        self.assertEqual([json.loads(line)["name"] for line in data.decode("ascii").split("\n")[:-1]], names)
+        self.assertEqual(self.report().returncode, 0)
+
+    def test_parallel_calls_lose_and_tear_nothing(self) -> None:
+        total, width = 60, 6
+        event = lambda i: json.dumps({"cwd": str(self.project), "session_id": f"s{i}", "tool_name": "Agent",
+                                      "tool_input": {"subagent_type": "kit:" + "x" * (i % 7) * 40 + str(i)},
+                                      "agent_id": "a" * (i % 5 * 30)}).encode()
+        def one(i: int) -> int:
+            return subprocess.run([sys.executable, str(GUARD), "usage"], input=event(i), capture_output=True).returncode
+        with ThreadPoolExecutor(width) as pool:
+            codes = list(pool.map(one, range(total)))
+        self.assertEqual(set(codes), {0})
+        lines = self.log.read_text(encoding="utf-8").split("\n")
+        self.assertEqual(lines.pop(), "")
+        self.assertEqual(sorted(json.loads(line)["session_id"] for line in lines), sorted(f"s{i}" for i in range(total)))
+        self.assertEqual(self.report().returncode, 0)
+
+    def test_a_lock_held_too_long_is_exit_1_and_nothing_torn(self) -> None:
+        guard = load_guard()
+        lock = self.log.with_suffix(".lock")
+        lock.parent.mkdir(exist_ok=True)
+        with lock.open("a+b") as held:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(held.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(held.fileno(), fcntl.LOCK_EX)
+            started = time.monotonic()
+            result = self.call("Skill", "kit:tdd")
+            waited = time.monotonic() - started
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+        self.assertIn("lock", result.stderr)
+        self.assertFalse(self.log.exists())
+        self.assertGreaterEqual(guard.LOCK_WAIT_S, 1)
+        self.assertGreaterEqual(waited, 1.5)
+
+    def test_skill_call_is_one_json_line(self) -> None:
+        result = self.call("Skill", "kit:tdd")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        (entry,) = self.lines()
+        self.assertEqual({k: entry[k] for k in ("tool", "name", "session_id")}, {"tool": "Skill", "name": "kit:tdd", "session_id": "s1"})
+        self.assertNotIn("agent_id", entry)
+        self.assertRegex(entry["ts"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|\+00:00)$")
+
+    def test_agent_call_logs_subagent_type(self) -> None:
+        self.call("Agent", "Explore")
+        (entry,) = self.lines()
+        self.assertEqual((entry["tool"], entry["name"]), ("Agent", "Explore"))
+
+    def test_subagent_call_carries_agent_id(self) -> None:
+        self.call("Skill", "kit:tdd", agent_id="a7354ec2df058da5f", agent_type="general-purpose")
+        (entry,) = self.lines()
+        self.assertEqual(entry["agent_id"], "a7354ec2df058da5f")
+
+    def test_two_calls_two_lines(self) -> None:
+        self.call("Skill", "kit:tdd")
+        self.call("Agent", "kit:builder")
+        self.assertEqual([(e["tool"], e["name"]) for e in self.lines()], [("Skill", "kit:tdd"), ("Agent", "kit:builder")])
+
+    def test_works_from_a_subfolder_and_a_worktree_shares_the_log(self) -> None:
+        git(self.project, "config", "user.email", "t@example.com")
+        git(self.project, "config", "user.name", "t")
+        git(self.project, "add", ".claude/guardrails.json")
+        git(self.project, "commit", "-q", "-m", "x")
+        tree = Path(self._tmp.name) / "tree"
+        git(self.project, "worktree", "add", "-q", "--detach", str(tree))
+        event = {"cwd": str(tree), "session_id": "s2", "tool_name": "Skill", "tool_input": {"skill": "a"}}
+        subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event), capture_output=True, text=True)
+        self.assertEqual([e["session_id"] for e in self.lines()], ["s2"])
+
+    def test_write_failure_is_exit_1_with_one_line(self) -> None:
+        self.log.mkdir()  # a directory where the file should be
+        result = self.call("Skill", "kit:tdd")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+        self.assertIn("kit-usage.jsonl", result.stderr)
+
+    def test_no_git_dir_is_exit_1(self) -> None:
+        with tempfile.TemporaryDirectory() as bare:
+            (Path(bare) / ".claude").mkdir()
+            (Path(bare) / ".claude/guardrails.json").write_text('{"usage_log": true}', encoding="utf-8")
+            event = {"cwd": bare, "session_id": "s", "tool_name": "Skill", "tool_input": {"skill": "a"}}
+            env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(bare).parent)}
+            result = subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event), capture_output=True, text=True, env=env)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+
+    def test_unreadable_event_is_exit_1_not_2(self) -> None:
+        result = subprocess.run([sys.executable, str(GUARD), "usage"], input="not json", capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+
+    def test_report_counts_descending(self) -> None:
+        for name in ("a", "b", "b", "c", "c", "c"):
+            self.call("Skill", name)
+        self.call("Agent", "b")
+        result = self.report()
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual([line.split("\t") for line in result.stdout.splitlines()],
+                         [["3", "Skill", "c"], ["2", "Skill", "b"], ["1", "Agent", "b"], ["1", "Skill", "a"]])
+
+    def test_report_since_filters_by_date(self) -> None:
+        self.log.write_text(
+            '{"ts":"2026-01-01T00:00:00+00:00","tool":"Skill","name":"old","session_id":"s"}\n'
+            '{"ts":"2026-06-01T00:00:00+00:00","tool":"Skill","name":"new","session_id":"s"}\n', encoding="utf-8")
+        result = self.report("--since", "2026-03-01")
+        self.assertEqual(result.stdout.splitlines(), ["1\tSkill\tnew"])
+        self.assertEqual(self.report("--since", "March").returncode, 1)
+
+    def test_report_without_a_log_is_a_note(self) -> None:
+        result = self.report()
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(len(result.stdout.strip().splitlines()), 1)
+        self.assertIn("kit-usage.jsonl", result.stdout)
+
+    def test_report_reads_a_bom_and_skips_blank_lines(self) -> None:
+        record = '{"ts":"2026-06-01T00:00:00+00:00","tool":"Skill","name":"a","session_id":"s"}\n'
+        self.log.write_bytes(b"\xef\xbb\xbf" + record.encode() + b"\n  \n" + record.encode() + b"\r\n\n")
+        result = self.report()
+        self.assertEqual((result.returncode, result.stdout.splitlines()), (0, ["2\tSkill\ta"]))
+
+    def test_report_does_not_split_on_unicode_line_separators(self) -> None:
+        self.log.write_text('{"ts":"2026-06-01T00:00:00+00:00","tool":"Skill","name":"a\u2028b","session_id":"s"}\n', encoding="utf-8")
+        result = self.report()
+        self.assertEqual((result.returncode, result.stdout.split("\n")), (0, ["1\tSkill\ta\u2028b", ""]))
+
+    def test_report_names_the_malformed_line(self) -> None:
+        self.call("Skill", "a")
+        with self.log.open("a", encoding="utf-8") as handle:
+            handle.write("{broken\n")
+        self.call("Skill", "b")
+        result = self.report()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("line 2", result.stderr)
+
+
 class EntryPointTest(unittest.TestCase):
     """An exception nobody foresaw still blocks: exit 1 would let the tool call through."""
 
@@ -1743,6 +1970,66 @@ class EntryPointTest(unittest.TestCase):
         finally:
             sys.stderr = stderr
         self.assertEqual(code, 1)
+
+
+class ClosedStreamTest(unittest.TestCase):
+    """A closed stdin, stdout or stderr (Python then has sys.stdin/stdout/stderr = None) must not turn a block into
+    exit 1 (fail-open) or make `usage` exit 2. The child sets the stream to None the way Python does for a closed
+    fd, then runs guard.py as __main__, so it behaves the same on Windows and POSIX (a real `>&-` was checked by hand)."""
+
+    LAUNCHER = ("import runpy, sys\n"
+                "guard, mode, closed = sys.argv[1:4]\n"
+                "for name in closed.split(','):\n"
+                "    setattr(sys, name, None)\n"
+                "sys.argv = ['guard.py', mode]\n"
+                "runpy.run_path(guard, run_name='__main__')\n")
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self._tmp.name)
+        git(self.project, "init", "-q")
+        (self.project / ".claude").mkdir()
+        (self.project / ".claude/guardrails.json").write_text(
+            json.dumps({"protected": ["data/**"], "usage_log": True}), encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def run_guard(self, mode: str, closed: str, event: dict | None) -> subprocess.CompletedProcess:
+        stdin = None if "stdin" in closed else json.dumps(event)
+        return subprocess.run([sys.executable, "-c", self.LAUNCHER, str(GUARD), mode, closed], input=stdin,
+                              capture_output=True, text=True, cwd=self.project)
+
+    def event(self, mode: str) -> dict:
+        if mode == "usage":
+            return {"cwd": str(self.project), "tool_name": "Skill", "tool_input": {"skill": "kit:tdd"}}
+        return {"cwd": str(self.project), "tool_input": {"file_path": str(self.project / "data/x.csv")}}
+
+    def test_protected_path_still_blocks_with_stdout_or_stderr_closed(self) -> None:
+        for closed in ("stdout", "stderr", "stdout,stderr"):
+            with self.subTest(closed=closed):
+                result = self.run_guard("pre", closed, self.event("pre"))
+                self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_post_and_stop_never_exit_1_with_stdout_or_stderr_closed(self) -> None:
+        for mode in ("post", "stop"):
+            for closed in ("stdout", "stderr"):
+                with self.subTest(mode=mode, closed=closed):
+                    result = self.run_guard(mode, closed, self.event(mode))
+                    self.assertIn(result.returncode, (0, 2), result.stderr)
+
+    def test_closed_stdin_is_an_unreadable_event(self) -> None:
+        for mode in ("pre", "post", "stop"):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.run_guard(mode, "stdin", None).returncode, 2)
+        result = self.run_guard("usage", "stdin", None)
+        self.assertEqual(result.returncode, 1, result.stderr)
+
+    def test_usage_never_exits_2_with_any_stream_closed(self) -> None:
+        for closed in ("stdin", "stdout", "stderr", "stdin,stdout,stderr"):
+            with self.subTest(closed=closed):
+                result = self.run_guard("usage", closed, self.event("usage"))
+                self.assertIn(result.returncode, (0, 1), result.stderr)
 
 
 class WorktreeLayoutTest(unittest.TestCase):

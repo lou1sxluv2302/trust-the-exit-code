@@ -4,13 +4,15 @@ Wire it in .claude/settings.json (see settings.json next to this file). The path
 $CLAUDE_PROJECT_DIR because hooks run in the session's current directory, which moves with `cd`:
   PreToolUse  (Edit|Write|MultiEdit|NotebookEdit): python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py pre
   PostToolUse (Edit|Write|MultiEdit):              python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py post
+  PreToolUse  (Skill|Agent):                       python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py usage
   Stop:                                            python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py stop
 
 Config: <project root>/.claude/guardrails.json
   {"protected": ["data/**", ".env*"],                 # list of globs; edits here are blocked
    "lint": {"*.py": "ruff check {file}", "*.ts": "npx eslint {file}"},  # run after each edit
    "review_gate": {"base": "main"},                    # opt-in: no stopping with unreviewed commits
-   "prose_lint": {"scan": "/abs/path/to/viet-nhu-nguoi/scripts/scan.py"}}  # opt-in: lint long replies
+   "prose_lint": {"scan": "/abs/path/to/viet-nhu-nguoi/scripts/scan.py"},  # opt-in: lint long replies
+   "usage_log": true}                                  # opt-in: log every Skill and Agent call
 Keys starting with "_" (for example "_comment") are ignored; any other unknown key is an error.
 
 Project context: the project root is `git rev-parse --show-toplevel` run from the event's cwd (so a
@@ -78,6 +80,15 @@ project root; the only way the hook finds it), vi_max (30), en_min (80), min_wor
 budget for all the tools of a Stop; a tool still running when it runs out is killed with its child processes.
 The review gate message comes first when both fail.
 
+Usage log: with "usage_log": true, `guard.py usage` (PreToolUse on Skill|Agent) appends one line of JSON to
+<git common dir>/kit-usage.jsonl (inside .git, never committed, shared by worktrees): ts (UTC, ISO 8601), tool ("Skill" or
+"Agent"), name (tool_input.skill, or tool_input.subagent_type; null when an Agent call names none), session_id, and agent_id
+when the call came from a subagent. It never blocks: any failure (a bad event, an invalid config, a write that fails, a log
+lock not taken within 2 s) is one line on stderr and exit 1 (visible, the call goes on); it is never exit 2, unlike the other
+modes. Appends take an exclusive lock (a sibling kit-usage.lock) and write each record, plain ASCII, in one call, so parallel
+calls never tear a line. `guard.py usage-report [--since YYYY-MM-DD]` prints "count<TAB>tool<TAB>name", most used first; it
+skips blank lines, and a line of the log that is not a record is named by its number (exit 1).
+
 Scope: "protected" stops Claude's file-editing tools only. A shell command (Bash/PowerShell) can
 still write there; deny those with permission rules or keep the data outside the repo.
 """
@@ -95,10 +106,11 @@ import sys
 import tempfile
 import time
 import unicodedata
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-KNOWN_KEYS = {"protected", "lint", "review_gate", "prose_lint"}
+KNOWN_KEYS = {"protected", "lint", "review_gate", "prose_lint", "usage_log"}
 PROSE_DEFAULTS = {"min_words": 40, "vi_max": 30, "en_min": 80, "timeout_s": 90}
 PROSE_RANGES = {"min_words": (1, 10**6), "vi_max": (0, 100), "en_min": (0, 100), "timeout_s": (1, 110)}  # 110: under the 120 s Stop hook timeout
 SLOP_GUARD = "slop-guard==0.5.0"
@@ -218,6 +230,8 @@ def validate(config: object) -> dict:
                               "Remove the key to turn the gate off")
     if "prose_lint" in config:
         validate_prose_lint(config["prose_lint"])
+    if "usage_log" in config and not isinstance(config["usage_log"], bool):
+        raise ConfigError(f"usage_log must be true or false, got {config['usage_log']!r}. Remove the key to turn the log off")
     return config
 
 
@@ -456,10 +470,19 @@ def is_config_file(file_path: str, ctx: Context) -> bool:
     return bool(ctx.path) and any(inside == [ctx.path.name] for inside in placements(file_path, ctx.path.parent))
 
 
-def report(ctx: Context, error: ConfigError) -> int:
+def report(ctx: Context, error: ConfigError, code: int = 2) -> int:
     print(f"Guardrails: cannot use {ctx.shown}: {error}. Fix the file (editing it is always allowed), "
           "or tell the owner the guardrails are off.", file=sys.stderr)
-    return 2
+    return code
+
+
+def event_cwd(event: dict) -> str | None:
+    cwd = event.get("cwd")
+    if cwd is not None and not isinstance(cwd, str):
+        raise EventError(f"cwd must be a string, got {cwd!r}")
+    if cwd and "\x00" in cwd:
+        raise EventError("cwd contains a NUL byte")
+    return cwd
 
 
 def pre(event: dict, session: Context) -> int:
@@ -820,10 +843,130 @@ def stop(ctx: Context, event: dict) -> int:
     return review_gate(ctx) or prose_gate(ctx, event)
 
 
+USAGE_LOG = "kit-usage.jsonl"
+
+
+def usage_log_path(root: Path) -> Path | None:
+    common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(common) / USAGE_LOG if common else None
+
+
+LOCK_WAIT_S = 2.0
+
+
+def locked_append(log: Path, data: bytes) -> None:
+    """Append data with one write while holding an exclusive lock on a sibling file, so records of parallel calls
+    neither interleave nor tear (a plain append is not atomic across processes on Windows). A lock not taken within
+    LOCK_WAIT_S raises TimeoutError."""
+    with log.with_suffix(".lock").open("a+b") as lock:
+        deadline = time.monotonic() + LOCK_WAIT_S
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"could not lock {log.with_suffix('.lock').name} within {LOCK_WAIT_S:g} s") from None
+                time.sleep(0.01)
+        try:
+            with log.open("ab", buffering=0) as handle:
+                handle.write(data)
+        finally:
+            if os.name == "nt":
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def usage(argv_event: bytes) -> int:
+    """Append one record for a Skill or Agent call. Never exit 2, whatever goes wrong (bad event, bad config, failed
+    write): the log is a convenience and must not stop the call."""
+    try:
+        event = json.loads(argv_event.decode("utf-8") or "{}")
+        if not isinstance(event, dict):
+            raise ValueError("expected a JSON object")
+        cwd = event_cwd(event)
+        root = find_root(Path(cwd or "."))
+        ctx = Context(root, find_config(root))
+        try:
+            ctx.load()
+        except ConfigError as error:
+            return report(ctx, error, code=1)
+        if not ctx.config.get("usage_log"):
+            return 0
+        tool = event.get("tool_name")
+        if not isinstance(tool, str):
+            raise EventError(f"tool_name must be a string, got {tool!r}")
+        tool_input = event.get("tool_input")
+        tool_input = tool_input if isinstance(tool_input, dict) else {}
+        name = tool_input.get("skill" if tool == "Skill" else "subagent_type")
+        record = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tool": tool,
+                  "name": name if isinstance(name, str) else None, "session_id": event.get("session_id")}
+        if isinstance(event.get("agent_id"), str):
+            record["agent_id"] = event["agent_id"]
+        log = usage_log_path(root)
+        if log is None:
+            raise OSError(f"{root} is not in a git repository, so there is no place for {USAGE_LOG}")
+        # ASCII only: U+2028, U+0085 and lone surrogates stay escapes, so a line is always one line to any reader.
+        locked_append(log, (json.dumps(record, separators=(",", ":"), ensure_ascii=True) + "\n").encode("ascii"))
+        return 0
+    except Exception as error:  # noqa: BLE001 - visible but non-blocking, whatever went wrong
+        print(f"Guardrails usage log: not written ({type(error).__name__}: {str(error)[:200]})", file=sys.stderr)
+        return 1
+
+
+def usage_report(args: list[str]) -> int:
+    since = None
+    if args:
+        if len(args) != 2 or args[0] != "--since" or not re.fullmatch(r"\d{4}-\d\d-\d\d", args[1]):
+            print("usage: guard.py usage-report [--since YYYY-MM-DD]", file=sys.stderr)
+            return 1
+        since = args[1]
+    log = usage_log_path(find_root(Path(".")))
+    if log is None:
+        print("usage-report: not in a git repository, so there is no log.", file=sys.stderr)
+        return 1
+    if not log.is_file():
+        print(f"No usage log yet ({log.as_posix()}); set \"usage_log\": true in .claude/guardrails.json to start one.")
+        return 0
+    counts: dict[tuple[str, str], int] = {}
+    for number, line in enumerate(log.read_bytes().decode("utf-8-sig", errors="replace").split("\n"), 1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+            ts, tool, name = record["ts"], record["tool"], record["name"]
+            if not isinstance(ts, str) or not isinstance(tool, str) or not (name is None or isinstance(name, str)):
+                raise ValueError("ts and tool must be strings, name a string or null")
+        except (ValueError, KeyError, TypeError) as error:
+            print(f"usage-report: {log.as_posix()} line {number} is not a usage record ({error})", file=sys.stderr)
+            return 1
+        if since is None or ts[:10] >= since:
+            key = (tool, name if name is not None else "(none)")
+            counts[key] = counts.get(key, 0) + 1
+    for (tool, name), count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
+        print(f"{count}\t{tool}\t{name}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     mode = argv[1] if len(argv) > 1 else ""
+    if mode == "usage-report":
+        return usage_report(argv[2:])
+    if mode == "usage":
+        try:
+            data = sys.stdin.buffer.read()
+        except Exception as error:  # noqa: BLE001 - a closed stdin (None) or a failed read: usage never exits 2
+            print(f"Guardrails usage log: cannot read the event ({type(error).__name__}); not written.", file=sys.stderr)
+            return 1
+        return usage(data)
     if mode not in ("pre", "post", "stop"):
-        print(f"usage: guard.py pre|post|stop (got {mode!r})", file=sys.stderr)
+        print(f"usage: guard.py pre|post|stop|usage|usage-report (got {mode!r})", file=sys.stderr)
         return 1
     try:
         # Claude Code sends UTF-8; sys.stdin would decode with the locale (cp1252 on Windows) and garble
@@ -837,11 +980,7 @@ def main(argv: list[str]) -> int:
     if mode == "stop" and event.get("stop_hook_active"):
         return 0
     try:
-        cwd = event.get("cwd")
-        if cwd is not None and not isinstance(cwd, str):
-            raise EventError(f"cwd must be a string, got {cwd!r}")
-        if cwd and "\x00" in cwd:
-            raise EventError("cwd contains a NUL byte")
+        cwd = event_cwd(event)
         file_path = target_of(event, "file_path", "notebook_path") if mode != "stop" else None
         if mode != "stop" and not file_path:
             keys = sorted(str(key)[:40] for key in event)[:20]
@@ -886,7 +1025,17 @@ def run(argv: list[str]) -> int:
         return 2
 
 
+def configure_streams() -> None:
+    """Messages name paths; in a Windows locale (cp1252) printing a non-ASCII name would raise, and usage-report
+    prints names from the log. A closed stream is None, and anything else that cannot be reconfigured is left as it
+    is: this runs before run()'s fail-closed wrapper, so it must never raise."""
+    for stream in (sys.stderr, sys.stdout):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001 - None (closed fd) or a stream without reconfigure
+            pass
+
+
 if __name__ == "__main__":
-    # Messages name paths; in a Windows locale (cp1252) printing a non-ASCII name would raise.
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    configure_streams()
     sys.exit(run(sys.argv))
