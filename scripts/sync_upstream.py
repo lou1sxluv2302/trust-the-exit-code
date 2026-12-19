@@ -2,6 +2,7 @@
 
   python scripts/sync_upstream.py vendor [--source REPO] [--ref SHA]   copy upstream skills into plugins/kit/skills (overwrites!)
   python scripts/sync_upstream.py diff   [--source REPO] [--ref REF]   list forked files that differ from upstream at REF (default: pinned sha)
+                                                                       [--exit-code]: exit 1 when any file differs, 0 when none, 2 when upstream could not be fetched
 
 Every source in upstream.json with a "skills" map is vendored; --source picks one (needed with --ref).
 
@@ -98,6 +99,7 @@ def vendor(repo: str, cfg: dict, ref: str) -> int:
 
 
 def diff(repo: str, cfg: dict, ref: str, show: bool) -> int:
+    """Print the files that differ; return how many."""
     names = set(cfg["skills"])
     root = fetch(repo, ref)
     changed = 0
@@ -117,7 +119,7 @@ def diff(repo: str, cfg: dict, ref: str, show: bool) -> int:
                     a.decode("utf-8").splitlines(True), b.decode("utf-8").splitlines(True),
                     f"upstream/{name}/{rel}", f"kit/{name}/{rel}"))
     print(f"sync_upstream: {changed} file(s) differ from {repo}@{ref[:12]}")
-    return 0
+    return changed
 
 
 def main() -> int:
@@ -127,6 +129,8 @@ def main() -> int:
     parser.add_argument("--source", help="one repo from upstream.json (default: every vendored source)")
     parser.add_argument("--ref", help="upstream sha or branch (default: pinned sha in upstream.json); needs --source")
     parser.add_argument("--show", action="store_true", help="print unified diffs (diff mode)")
+    parser.add_argument("--exit-code", action="store_true",
+                        help="diff mode: exit 1 when any forked file differs, 0 when none, 2 when upstream cannot be fetched")
     args = parser.parse_args()
     sources = vendored_sources()
     if args.source:
@@ -135,13 +139,21 @@ def main() -> int:
         sources = {args.source: sources[args.source]}
     elif args.ref and len(sources) > 1:
         parser.error("--ref needs --source when upstream.json vendors more than one source")
+    differing = 0
     for repo, cfg in sources.items():
         ref = args.ref or cfg["sha"]
         if args.mode == "vendor":
             vendor(repo, cfg, ref)
-        else:
-            diff(repo, cfg, ref, args.show)
-    return 0
+            continue
+        try:
+            differing += diff(repo, cfg, ref, args.show)
+        except subprocess.CalledProcessError as error:
+            if not args.exit_code:
+                raise
+            # Without this a failed download is a traceback with exit 1, which --exit-code reads as drift.
+            print(f"sync_upstream: could not fetch {repo}@{ref[:12]}: {error.stderr.decode('utf-8', 'replace').strip()}", file=sys.stderr)
+            return 2
+    return 1 if args.exit_code and differing else 0
 
 
 if __name__ == "__main__":
