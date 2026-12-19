@@ -223,6 +223,8 @@ def _scalar(value: object) -> str | None:
 CONSUMED = {
     "name", "description", "tools", "disallowedTools", "skills", "memory", "isolation",
     "disable-model-invocation", "hooks", "mcpServers", "permissionMode", "initialPrompt",
+    "effort", "color", "maxTurns", "background", "context", "agent", "user-invocable",
+    "allowed-tools", "disallowed-tools",
 }
 
 
@@ -388,13 +390,41 @@ class FrontmatterAgreesWithYaml(unittest.TestCase):
         problems += [f"stale pattern {p}: it matches no diverging case" for p in DIVERGENCE_PATTERNS if p not in used]
         self.assertEqual(problems, [], "\n" + "\n".join(problems))
 
+    @staticmethod
+    def keys_read_by_literal(source: str, fields: set[str]) -> set[str]:
+        """Documented frontmatter keys that `source` reads by value under any variable name:
+        `<anything>.get("k")`, `<anything>["k"]`, `"k" in <anything>`, with k a documented field."""
+        import ast
+        read: set[str] = set()
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get" and node.args:
+                arg = node.args[0]
+            elif isinstance(node, ast.Subscript):
+                arg = node.slice
+            elif isinstance(node, ast.Compare) and any(isinstance(op, ast.In) for op in node.ops):
+                arg = node.left
+            else:
+                continue
+            if isinstance(arg, ast.Constant) and arg.value in fields:
+                read.add(arg.value)
+        return read
+
     def test_consumed_keys_cover_what_the_rules_read(self) -> None:
-        """A rule that starts reading a new key must be compared too: add it to CONSUMED."""
-        import re
+        """A rule that starts reading a new key must be compared too: add it to CONSUMED. The keys are found by
+        literal under any variable name (`front.get("effort")`), not by a variable called fm, and the typed
+        fields a rule loops over are named in TYPED_*_FIELDS."""
         source = Path(ck.__file__).read_text(encoding="utf-8")
-        read = set(re.findall(r"""(?:fm|fields|\(fm or \{\}\))\.get\(["']([^"']+)["']""", source))
+        documented = set(getattr(ck, "AGENT_FIELDS", ())) | set(getattr(ck, "SKILL_FIELDS", ()))
+        read = self.keys_read_by_literal(source, documented)
         read |= set(getattr(ck, "PLUGIN_AGENT_IGNORED_FIELDS", ()))
+        read |= set(getattr(ck, "TYPED_AGENT_FIELDS", ())) | set(getattr(ck, "TYPED_SKILL_FIELDS", ()))
         self.assertEqual(sorted(read - CONSUMED), [], "check_kit reads keys that CONSUMED lacks")
+
+    def test_the_key_finder_sees_a_read_under_any_variable_name(self) -> None:
+        """Red proof for the hole a4b9ef3 opened: values read through `front` and `known` were invisible."""
+        snippet = 'def f(front, known):\n    a = front.get("effort")\n    b = front["maxTurns"]\n    c = "color" in front\n    d = known.get("zzz")\n'
+        found = self.keys_read_by_literal(snippet, {"effort", "maxTurns", "color", "name"})
+        self.assertEqual(sorted(found), ["color", "effort", "maxTurns"])
 
     def test_consumed_keys_are_the_ones_check_kit_names(self) -> None:
         if not hasattr(ck, "RULE_KEYS"):

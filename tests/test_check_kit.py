@@ -780,7 +780,9 @@ class FieldsTest(unittest.TestCase):
 
     def test_field_lists_cover_every_key_a_rule_reads(self) -> None:
         self.assertLessEqual(check_kit.PLUGIN_AGENT_IGNORED_FIELDS, check_kit.AGENT_FIELDS)
-        self.assertLessEqual(check_kit.RULE_KEYS - {"disable-model-invocation"}, check_kit.AGENT_FIELDS)
+        self.assertLessEqual(check_kit.RULE_KEYS - check_kit.TYPED_SKILL_FIELDS - {"disable-model-invocation"}, check_kit.AGENT_FIELDS)
+        self.assertLessEqual(check_kit.TYPED_AGENT_FIELDS, check_kit.AGENT_FIELDS)
+        self.assertLessEqual(check_kit.TYPED_SKILL_FIELDS, check_kit.SKILL_FIELDS)
         self.assertLessEqual({"name", "description", "disable-model-invocation"}, check_kit.SKILL_FIELDS)
 
     def test_agent_unknown_key_warns_and_names_the_real_field(self) -> None:

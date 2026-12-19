@@ -241,10 +241,13 @@ def _block_scalar(header: str, body: list[str]) -> tuple[str, bool]:
 
 NULLS = {"null", "Null", "NULL", "~"}  # YAML 1.1 core, as PyYAML reads null
 # Keys a rule reads: a mapping under one hides names a rule looks for, so it is reported, not skipped.
+# Fields whose VALUE check_frontmatter_fields compares (the unknown-key WARN reads names only, which is not consuming).
+TYPED_AGENT_FIELDS = frozenset({"effort", "color", "maxTurns", "background"})
+TYPED_SKILL_FIELDS = frozenset({"effort", "context", "agent", "user-invocable", "allowed-tools", "disallowed-tools"})
 RULE_KEYS = frozenset({
     "name", "description", "tools", "disallowedTools", "skills", "memory", "isolation",
     "disable-model-invocation",
-}) | frozenset(PLUGIN_AGENT_IGNORED_FIELDS)
+}) | frozenset(PLUGIN_AGENT_IGNORED_FIELDS) | TYPED_AGENT_FIELDS | TYPED_SKILL_FIELDS
 MAP_LINE_RE = re.compile(r"""^( *)(?:"[^"]*"|'[^']*'|[^\s#'"\-\[{&*!|>%@][^#]*?):(?:[ \t]+(.*))?$""")
 
 

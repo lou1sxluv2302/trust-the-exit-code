@@ -165,6 +165,8 @@ CASES: list[tuple[str, str]] = [
 CONSUMED_KEYS = [
     "name", "description", "tools", "disallowedTools", "skills", "memory", "isolation",
     "disable-model-invocation", "hooks", "mcpServers", "permissionMode", "initialPrompt",
+    "effort", "color", "maxTurns", "background", "context", "agent", "user-invocable",
+    "allowed-tools", "disallowed-tools",
 ]
 # What can start a value or a list item: every YAML indicator, a block-scalar header with and without
 # its own text, and the quotes. PyYAML decides which of them are valid.
@@ -270,7 +272,7 @@ FUZZ_VALUES = (
     ]
 )
 SENSITIVE_KEYS = ["tools", "tools", "tools", "isolation", "memory", "disable-model-invocation", "description", "disallowedTools", "skills"]
-FUZZ_KEYS = CONSUMED_KEYS + ["model", "color", "metadata", "x-note", "background"]
+FUZZ_KEYS = CONSUMED_KEYS + ["model", "metadata", "x-note"]
 
 
 COMMON_VALUES = [
