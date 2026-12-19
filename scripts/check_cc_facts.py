@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TESTED_RE = re.compile(r"tested (\d{4}-\d{2}-\d{2})")
 VERSION_RE = re.compile(r"Claude Code (\d+\.\d+\.\d+)")
-SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+SEMVER_RE = re.compile(r"\d+\.\d+\.\d+")
 
 
 def as_tuple(version: str) -> tuple[int, ...]:
@@ -59,7 +59,7 @@ def main() -> int:
     parser.add_argument("--strict", action="store_true", help="exit 1 when any fact is OLDER or UNKNOWN")
     parser.add_argument("--file", default=str(ROOT / "CLAUDE.md"))
     args = parser.parse_args()
-    if args.installed is not None and not SEMVER_RE.match(args.installed):
+    if args.installed is not None and not SEMVER_RE.fullmatch(args.installed):
         parser.error("--installed must look like 2.1.353")
     installed = args.installed or installed_version()
     if installed is None:

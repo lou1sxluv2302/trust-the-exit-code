@@ -3,6 +3,9 @@
   python scripts/sync_upstream.py vendor [--source REPO] [--ref SHA]   copy upstream skills into plugins/kit/skills (overwrites!)
   python scripts/sync_upstream.py diff   [--source REPO] [--ref REF]   list forked files that differ from upstream at REF (default: pinned sha)
                                                                        [--exit-code]: exit 1 when any file differs, 0 when none, 2 when upstream could not be fetched
+  python scripts/sync_upstream.py moved  [--source REPO] [--ref REF]   list forked files that differ between the pinned sha and REF (default: the source's default branch head),
+                                                                       upstream against upstream, so a local addition never counts
+                                                                       [--exit-code]: exit 1 when upstream moved, 0 when not, 2 on any fetch or parse failure
 
 Every source in upstream.json with a "skills" map is vendored; --source picks one (needed with --ref).
 
@@ -21,6 +24,9 @@ import subprocess
 import sys
 import tarfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from git_env import run_git  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "plugins" / "kit" / "skills"
@@ -41,14 +47,28 @@ def fetch(repo: str, ref: str) -> Path:
     data = subprocess.run(
         ["gh", "api", f"repos/{repo}/tarball/{ref}"], check=True, capture_output=True
     ).stdout
-    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        for member in tar.getmembers():
-            parts = member.name.split("/", 1)
-            if len(parts) < 2 or not parts[1].startswith("skills/") or not (member.isfile() or member.isdir()):
-                continue
-            member.name = parts[1]
-            tar.extract(member, target, filter="data")
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+            for member in tar.getmembers():
+                parts = member.name.split("/", 1)
+                if len(parts) < 2 or not parts[1].startswith("skills/") or not (member.isfile() or member.isdir()):
+                    continue
+                member.name = parts[1]
+                tar.extract(member, target, filter="data")
+    except BaseException:
+        shutil.rmtree(target, ignore_errors=True)  # a half-extracted tree would be served as the cache next time
+        raise
     return target
+
+
+def resolve_head(repo: str) -> str:
+    """The commit sha at the head of the repo's default branch (a branch name cannot key the cache: it moves)."""
+    out = subprocess.run(
+        ["gh", "api", f"repos/{repo}/commits/HEAD", "--jq", ".sha"], check=True, capture_output=True
+    ).stdout.decode("utf-8").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", out):
+        raise ValueError(f"unexpected head sha for {repo}: {out[:60]!r}")
+    return out
 
 
 def transform(text: str, names: set[str]) -> str:
@@ -98,6 +118,37 @@ def vendor(repo: str, cfg: dict, ref: str) -> int:
     return 0
 
 
+def kit_files(ours_dir: Path) -> dict[str, bytes]:
+    """The files of a kit skill folder that git does not list as untracked (ignored or not), so a stray __pycache__ is no drift."""
+    if not ours_dir.exists():
+        return {}
+    done = run_git("ls-files", "--others", "-z", "--", ".", cwd=ours_dir, capture_output=True)
+    untracked = {Path(ours_dir, name).resolve() for name in done.stdout.decode("utf-8", "replace").split("\0") if name} if done.returncode == 0 else set()
+    return {p.relative_to(ours_dir).as_posix(): p.read_bytes()
+            for p in ours_dir.rglob("*") if p.is_file() and p.resolve() not in untracked}
+
+
+def moved(repo: str, cfg: dict, head: str) -> list[str]:
+    """Forked files that differ between the pinned sha and `head` upstream (added, removed or changed); local edits play no part."""
+    pinned = cfg["sha"]
+    if head == pinned:
+        files = []
+    else:
+        old, new = fetch(repo, pinned), fetch(repo, head)
+        files = []
+        for name, rel_dir in cfg["skills"].items():
+            a = upstream_files(old, rel_dir, cfg.get("exclude", []))
+            b = upstream_files(new, rel_dir, cfg.get("exclude", []))
+            files += [f"{'only-head' if rel not in a else 'only-pinned' if rel not in b else 'changed'}: {name}/{rel}"
+                      for rel in sorted(set(a) | set(b)) if a.get(rel) != b.get(rel)]
+    if files:
+        print(f"source: {repo}\npinned: {pinned}\nhead: {head}\n"
+              f"review: python scripts/sync_upstream.py diff --source {repo} --ref {head} --show")
+        print("\n".join(files))
+    print(f"sync_upstream: {len(files)} forked file(s) moved upstream in {repo} ({pinned[:12]}..{head[:12]})")
+    return files
+
+
 def diff(repo: str, cfg: dict, ref: str, show: bool) -> int:
     """Print the files that differ; return how many."""
     names = set(cfg["skills"])
@@ -106,7 +157,7 @@ def diff(repo: str, cfg: dict, ref: str, show: bool) -> int:
     for name, rel_dir in cfg["skills"].items():
         theirs = {rel: rendered(c, rel, names) for rel, c in upstream_files(root, rel_dir, cfg.get("exclude", [])).items()}
         ours_dir = SKILLS / name
-        ours = {p.relative_to(ours_dir).as_posix(): p.read_bytes() for p in ours_dir.rglob("*") if p.is_file()} if ours_dir.exists() else {}
+        ours = kit_files(ours_dir)
         for rel in sorted(set(theirs) | set(ours)):
             a, b = theirs.get(rel), ours.get(rel)
             if a == b:
@@ -125,12 +176,12 @@ def diff(repo: str, cfg: dict, ref: str, show: bool) -> int:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["vendor", "diff"])
+    parser.add_argument("mode", choices=["vendor", "diff", "moved"])
     parser.add_argument("--source", help="one repo from upstream.json (default: every vendored source)")
     parser.add_argument("--ref", help="upstream sha or branch (default: pinned sha in upstream.json); needs --source")
     parser.add_argument("--show", action="store_true", help="print unified diffs (diff mode)")
     parser.add_argument("--exit-code", action="store_true",
-                        help="diff mode: exit 1 when any forked file differs, 0 when none, 2 when upstream cannot be fetched")
+                        help="diff/moved mode: exit 1 when any forked file differs (moved: upstream moved), 0 when none, 2 on a fetch or parse failure")
     args = parser.parse_args()
     sources = vendored_sources()
     if args.source:
@@ -141,17 +192,20 @@ def main() -> int:
         parser.error("--ref needs --source when upstream.json vendors more than one source")
     differing = 0
     for repo, cfg in sources.items():
-        ref = args.ref or cfg["sha"]
-        if args.mode == "vendor":
-            vendor(repo, cfg, ref)
-            continue
         try:
-            differing += diff(repo, cfg, ref, args.show)
-        except subprocess.CalledProcessError as error:
-            if not args.exit_code:
+            if args.mode == "vendor":
+                vendor(repo, cfg, args.ref or cfg["sha"])
+            elif args.mode == "moved":
+                differing += len(moved(repo, cfg, args.ref or resolve_head(repo)))
+            else:
+                differing += diff(repo, cfg, args.ref or cfg["sha"], args.show)
+        except Exception as error:
+            if not args.exit_code or args.mode == "vendor":
                 raise
             # Without this a failed download is a traceback with exit 1, which --exit-code reads as drift.
-            print(f"sync_upstream: could not fetch {repo}@{ref[:12]}: {error.stderr.decode('utf-8', 'replace').strip()}", file=sys.stderr)
+            detail = getattr(error, "stderr", None)
+            detail = detail.decode("utf-8", "replace") if isinstance(detail, bytes) else str(error)
+            print(f"sync_upstream: could not read {repo}: {type(error).__name__}: {' '.join(detail.split())}", file=sys.stderr)
             return 2
     return 1 if args.exit_code and differing else 0
 

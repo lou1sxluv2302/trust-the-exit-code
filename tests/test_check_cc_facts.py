@@ -67,6 +67,11 @@ class CommandTest(unittest.TestCase):
     def test_bad_installed_value_is_rejected(self):
         self.assertEqual(run(FIXTURE, "--installed", "banana").returncode, 2)
 
+    def test_installed_must_be_exactly_x_y_z(self):
+        for bad in ("2.1.353\n", " 2.1.353", "2.1.353 ", "2.1", "2.1.3.4", "v2.1.3"):
+            with self.subTest(bad=bad):
+                self.assertEqual(run(FIXTURE, "--installed", bad).returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
