@@ -752,6 +752,125 @@ class CheckKitTest(unittest.TestCase):
         self.assertFailsWith("must reference kit:prose-lint")
 
 
+class FieldsTest(unittest.TestCase):
+    """Unknown frontmatter keys warn, documented fields with a wrong value fail."""
+
+    def setUp(self) -> None:
+        self.repo = Repo()
+
+    def tearDown(self) -> None:
+        self.repo.close()
+
+    def agent(self, extra: str) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", f"---\nname: probe\ndescription: An agent.\n{extra}\n---\n\nBody.\n")
+
+    def skill(self, extra: str) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", f"---\nname: alpha\ndescription: Does a thing.\n{extra}\n---\n\nBody.\n")
+
+    def findings(self, level: str) -> list[str]:
+        return [str(f) for f in check_kit.check(self.repo.root) if f.level == level]
+
+    def assertOne(self, level: str, fragment: str) -> None:
+        found = self.findings(level)
+        self.assertTrue(any(fragment in f for f in found), f"expected {level} containing {fragment!r}, got {found}")
+
+    def assertNone(self, fragment: str) -> None:
+        found = [f for f in self.findings("ERROR") + self.findings("WARN") if fragment in f]
+        self.assertEqual(found, [])
+
+    def test_field_lists_cover_every_key_a_rule_reads(self) -> None:
+        self.assertLessEqual(check_kit.PLUGIN_AGENT_IGNORED_FIELDS, check_kit.AGENT_FIELDS)
+        self.assertLessEqual(check_kit.RULE_KEYS - {"disable-model-invocation"}, check_kit.AGENT_FIELDS)
+        self.assertLessEqual({"name", "description", "disable-model-invocation"}, check_kit.SKILL_FIELDS)
+
+    def test_agent_unknown_key_warns_and_names_the_real_field(self) -> None:
+        self.agent("allowedTools: Read")
+        self.assertOne("WARN", "probe.md: allowedTools: unknown agent field (did you mean tools?)")
+
+    def test_agent_unknown_key_with_no_close_field_has_no_hint(self) -> None:
+        self.agent("zzzzzz: 1")
+        self.assertOne("WARN", "zzzzzz: unknown agent field")
+        self.assertNone("did you mean")
+
+    def test_agent_misspelled_key_gets_nearest_field(self) -> None:
+        self.agent("maxTurn: 3")
+        self.assertOne("WARN", "maxTurn: unknown agent field (did you mean maxTurns?)")
+
+    def test_agent_documented_keys_pass(self) -> None:
+        self.agent("tools: Read\nmodel: sonnet\nmemory: project\ncolor: cyan\nmaxTurns: 5\nbackground: true\neffort: high")
+        self.assertNone("unknown agent field")
+
+    def test_agent_ignored_plugin_field_stays_an_error_not_a_warning(self) -> None:
+        self.agent("hooks: x")
+        self.assertOne("ERROR", "field 'hooks' is ignored for plugin agents")
+        self.assertNone("unknown agent field")
+
+    def test_skill_unknown_key_warns_and_names_the_real_field(self) -> None:
+        self.skill("allowedTools: Read")
+        self.assertOne("WARN", "alpha/SKILL.md: allowedTools: unknown skill field (did you mean allowed-tools?)")
+
+    def test_skill_documented_keys_pass(self) -> None:
+        self.skill("argument-hint: x\nuser-invocable: false\ncontext: fork\nagent: Explore\nlicense: MIT\nmetadata:\n  a: b")
+        self.assertNone("unknown skill field")
+
+    def test_agent_color_outside_the_documented_set_fails(self) -> None:
+        self.agent("color: teal")
+        self.assertOne("ERROR", "color: 'teal' is not one of red")
+        self.agent("color: pink")
+        self.assertNone("color:")
+
+    def test_effort_outside_the_documented_set_fails_for_agents_and_skills(self) -> None:
+        self.agent("effort: huge")
+        self.assertOne("ERROR", "probe.md: effort: 'huge'")
+        self.agent("effort: xhigh")
+        self.assertNone("effort:")
+        self.skill("effort: huge")
+        self.assertOne("ERROR", "SKILL.md: effort: 'huge'")
+
+    def test_max_turns_must_be_a_positive_integer(self) -> None:
+        for bad in ("0", "-1", "3.5", "many"):
+            with self.subTest(value=bad):
+                self.agent(f"maxTurns: {bad}")
+                self.assertOne("ERROR", "maxTurns:")
+        self.agent("maxTurns: 12")
+        self.assertNone("maxTurns:")
+
+    def test_agent_background_must_be_a_boolean(self) -> None:
+        self.agent("background: sometimes")
+        self.assertOne("ERROR", "background: 'sometimes' is not a boolean")
+        for ok in ("true", "no", "yes", "off", "false"):
+            with self.subTest(value=ok):
+                self.agent(f"background: {ok}")
+                self.assertNone("background:")
+
+    def test_skill_context_only_accepts_fork(self) -> None:
+        self.skill("context: inline")
+        self.assertOne("ERROR", "context: 'inline' is not one of fork")
+        self.skill("context: fork")
+        self.assertNone("context:")
+
+    def test_skill_agent_needs_context_fork(self) -> None:
+        self.skill("agent: Explore")
+        self.assertOne("ERROR", "agent is only read together with context: fork")
+        self.skill("agent: Explore\ncontext: fork")
+        self.assertNone("agent is only read")
+
+    def test_skill_user_invocable_must_be_a_boolean(self) -> None:
+        self.skill("user-invocable: nope")
+        self.assertOne("ERROR", "user-invocable: 'nope' is not a boolean")
+        self.skill("user-invocable: no")
+        self.assertNone("user-invocable:")
+
+    def test_skill_tool_names_go_through_the_unknown_tool_warning(self) -> None:
+        self.skill("allowed-tools: Read Bash(git status *), Frobnicate")
+        self.assertOne("WARN", "allowed-tools: unknown tool 'Frobnicate'")
+        self.assertNone("unknown tool 'Read'")
+        self.assertNone("unknown tool 'Bash'")
+        self.skill("disallowed-tools:\n  - Grep\n  - Nope")
+        self.assertOne("WARN", "disallowed-tools: unknown tool 'Nope'")
+        self.assertNone("unknown tool 'Grep'")
+
+
 class FrontmatterTest(unittest.TestCase):
     def test_parses_scalars_quotes_and_lists(self) -> None:
         fm = check_kit.parse_frontmatter('---\nname: a\ndescription: "x: y"\nskills:\n  - s1\n  - kit:s2\n---\nbody')
