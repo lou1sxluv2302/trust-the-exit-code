@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SETTINGS = Path(__file__).resolve().parents[1] / "plugins/kit/skills/guardrails-bootstrap/templates/settings.json"
@@ -1745,7 +1746,8 @@ class UsageLogTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event), capture_output=True, text=True)
 
     def report(self, *args: str) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(GUARD), "usage-report", *args], cwd=self.project, capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(GUARD), "usage-report", *args], cwd=self.project, capture_output=True,
+                              text=True, encoding="utf-8")
 
     def lines(self) -> list[dict]:
         text = self.log.read_text(encoding="utf-8")
@@ -1765,12 +1767,81 @@ class UsageLogTest(unittest.TestCase):
             self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
             self.assertFalse(self.log.exists())
 
-    def test_invalid_type_is_a_config_error(self) -> None:
+    def test_invalid_type_is_exit_1_and_never_blocks(self) -> None:
         for bad in ("yes", 1, {}, None):
             self.write_config({"usage_log": bad})
             result = self.call("Skill", "kit:tdd")
-            self.assertEqual(result.returncode, 2, bad)
+            self.assertEqual(result.returncode, 1, bad)
             self.assertIn("usage_log", result.stderr)
+            self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+            self.assertFalse(self.log.exists())
+
+    def test_any_invalid_config_is_exit_1_in_usage_but_2_elsewhere(self) -> None:
+        self.write_config({"lint": ["ruff"]})
+        self.assertEqual(self.call("Skill", "kit:tdd").returncode, 1)
+        event = {"cwd": str(self.project), "tool_name": "Edit", "tool_input": {"file_path": str(self.project / "a.py")}}
+        result = subprocess.run([sys.executable, str(GUARD), "pre"], input=json.dumps(event), capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+
+    def test_non_string_tool_name_or_cwd_writes_nothing_exit_1(self) -> None:
+        for event in ({"tool_name": 5, "tool_input": {}}, {"tool_name": None}, {"tool_name": ["Skill"]},
+                      {"tool_name": "Skill", "cwd": 7}, {"tool_name": "Skill", "cwd": ["x"]}):
+            event = {"cwd": str(self.project), **event}
+            result = subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event), capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1, event)
+            self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+            self.assertFalse(self.log.exists())
+
+    def test_hostile_names_round_trip_and_report_exits_0(self) -> None:
+        names = ["a\u2028b", "a\u0085b", "a\x00b", "\ud800", "x\ud83dy", "a\r\nb", "\u00e9\u1ec7", "z" * 100000, "", "a\x0bb\x0cc\x1c"]
+        for number, name in enumerate(names):
+            self.write_config({"usage_log": True})
+            event = {"cwd": str(self.project), "session_id": "s\u2028", "tool_name": "Agent", "agent_id": "q\u0085",
+                     "tool_input": {"subagent_type": name}}
+            result = subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event).encode("utf-8", "surrogatepass"),
+                                    capture_output=True)
+            self.assertEqual(result.returncode, 0, (name[:20], result.stderr))
+        data = self.log.read_bytes()
+        data.decode("ascii")  # plain ASCII: no separator any reader could split on
+        self.assertEqual(len(data.split(b"\n")), len(names) + 1)
+        self.assertEqual([json.loads(line)["name"] for line in data.decode("ascii").split("\n")[:-1]], names)
+        self.assertEqual(self.report().returncode, 0)
+
+    def test_parallel_calls_lose_and_tear_nothing(self) -> None:
+        total, width = 60, 6
+        event = lambda i: json.dumps({"cwd": str(self.project), "session_id": f"s{i}", "tool_name": "Agent",
+                                      "tool_input": {"subagent_type": "kit:" + "x" * (i % 7) * 40 + str(i)},
+                                      "agent_id": "a" * (i % 5 * 30)}).encode()
+        def one(i: int) -> int:
+            return subprocess.run([sys.executable, str(GUARD), "usage"], input=event(i), capture_output=True).returncode
+        with ThreadPoolExecutor(width) as pool:
+            codes = list(pool.map(one, range(total)))
+        self.assertEqual(set(codes), {0})
+        lines = self.log.read_text(encoding="utf-8").split("\n")
+        self.assertEqual(lines.pop(), "")
+        self.assertEqual(sorted(json.loads(line)["session_id"] for line in lines), sorted(f"s{i}" for i in range(total)))
+        self.assertEqual(self.report().returncode, 0)
+
+    def test_a_lock_held_too_long_is_exit_1_and_nothing_torn(self) -> None:
+        guard = load_guard()
+        lock = self.log.with_suffix(".lock")
+        lock.parent.mkdir(exist_ok=True)
+        with lock.open("a+b") as held:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(held.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(held.fileno(), fcntl.LOCK_EX)
+            started = time.monotonic()
+            result = self.call("Skill", "kit:tdd")
+            waited = time.monotonic() - started
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+        self.assertIn("lock", result.stderr)
+        self.assertFalse(self.log.exists())
+        self.assertGreaterEqual(guard.LOCK_WAIT_S, 1)
+        self.assertGreaterEqual(waited, 1.5)
 
     def test_skill_call_is_one_json_line(self) -> None:
         result = self.call("Skill", "kit:tdd")
@@ -1849,6 +1920,17 @@ class UsageLogTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(len(result.stdout.strip().splitlines()), 1)
         self.assertIn("kit-usage.jsonl", result.stdout)
+
+    def test_report_reads_a_bom_and_skips_blank_lines(self) -> None:
+        record = '{"ts":"2026-06-01T00:00:00+00:00","tool":"Skill","name":"a","session_id":"s"}\n'
+        self.log.write_bytes(b"\xef\xbb\xbf" + record.encode() + b"\n  \n" + record.encode() + b"\r\n\n")
+        result = self.report()
+        self.assertEqual((result.returncode, result.stdout.splitlines()), (0, ["2\tSkill\ta"]))
+
+    def test_report_does_not_split_on_unicode_line_separators(self) -> None:
+        self.log.write_text('{"ts":"2026-06-01T00:00:00+00:00","tool":"Skill","name":"a\u2028b","session_id":"s"}\n', encoding="utf-8")
+        result = self.report()
+        self.assertEqual((result.returncode, result.stdout.split("\n")), (0, ["1\tSkill\ta\u2028b", ""]))
 
     def test_report_names_the_malformed_line(self) -> None:
         self.call("Skill", "a")
