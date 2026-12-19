@@ -15,6 +15,7 @@ so `diff` only shows real local edits or real upstream changes. It never writes 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import difflib
 import io
 import json
@@ -25,6 +26,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -57,10 +59,47 @@ def resolve_sha(repo: str, ref: str) -> str:
     return out
 
 
+LOCK_TIMEOUT_S = 300  # a fetch of a big tarball on a slow link can take minutes
+
+
+@contextlib.contextmanager
+def sha_lock(path: Path, timeout_s: float = LOCK_TIMEOUT_S):
+    """Exclusive lock on one byte of `path` (msvcrt on Windows, flock elsewhere); TimeoutError after timeout_s.
+
+    The OS drops it when the process dies, so a killed run never leaves a stuck lock.
+    """
+    deadline = time.monotonic() + timeout_s
+    with open(path, "a+b") as handle:
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"waited {timeout_s:g} s for another run to finish fetching ({path.name})") from None
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def fetch(repo: str, sha: str) -> Path:
     """Download the upstream tarball at a full sha once; return the extracted root.
 
-    Extraction goes to a temp dir next to the target, gets a completion marker, and is renamed into
+    One run per sha at a time (an exclusive lock next to the target): without it a second run's
+    stale-temp cleanup deletes the first run's live temp dir, and a tree missing files is moved in
+    under a marker. Extraction goes to a temp dir, gets a completion marker, and is renamed into
     place, so a killed run leaves no directory that looks finished.
     """
     if not SHA_RE.fullmatch(sha):
@@ -69,28 +108,36 @@ def fetch(repo: str, sha: str) -> Path:
     target = parent / sha
     if (target / MARKER).is_file():
         return target
-    shutil.rmtree(target, ignore_errors=True)  # no marker: a partial tree from an interrupted run
     parent.mkdir(parents=True, exist_ok=True)
-    for stale in parent.glob(f"{sha}.tmp-*"):
-        shutil.rmtree(stale, ignore_errors=True)
-    data = subprocess.run(
-        ["gh", "api", f"repos/{repo}/tarball/{sha}"], check=True, capture_output=True
-    ).stdout
-    tmp = Path(tempfile.mkdtemp(prefix=f"{sha}.tmp-", dir=parent))
-    try:
-        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-            for member in tar.getmembers():
-                parts = member.name.split("/", 1)
-                if len(parts) < 2 or not parts[1].startswith("skills/") or not (member.isfile() or member.isdir()):
-                    continue
-                member.name = parts[1]
-                tar.extract(member, tmp, filter="data")
-        (tmp / MARKER).write_text(sha, encoding="utf-8")
-        os.replace(tmp, target)
-    except BaseException:
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise
-    return target
+    with sha_lock(parent / f"{sha}.lock"):
+        if (target / MARKER).is_file():  # another run finished while we waited
+            return target
+        shutil.rmtree(target, ignore_errors=True)  # no marker: a partial tree from an interrupted run
+        for stale in parent.glob(f"{sha}.tmp-*"):  # under the lock, only dead runs leave these
+            shutil.rmtree(stale, ignore_errors=True)
+        data = subprocess.run(
+            ["gh", "api", f"repos/{repo}/tarball/{sha}"], check=True, capture_output=True
+        ).stdout
+        tmp = Path(tempfile.mkdtemp(prefix=f"{sha}.tmp-", dir=parent))
+        try:
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+                for member in tar.getmembers():
+                    parts = member.name.split("/", 1)
+                    if len(parts) < 2 or not parts[1].startswith("skills/") or not (member.isfile() or member.isdir()):
+                        continue
+                    member.name = parts[1]
+                    tar.extract(member, tmp, filter="data")
+            (tmp / MARKER).write_text(sha, encoding="utf-8")
+            try:
+                os.replace(tmp, target)
+            except OSError:
+                if not (target / MARKER).is_file():
+                    raise
+                shutil.rmtree(tmp, ignore_errors=True)  # a complete tree is already there: use it
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
+        return target
 
 
 def shown(sha: str, ref: str) -> str:
@@ -133,6 +180,8 @@ def vendor(repo: str, cfg: dict, ref: str) -> int:
     ref = resolve_sha(repo, ref)
     names = set(cfg["skills"])
     root = fetch(repo, ref)
+    if not (root / MARKER).is_file():
+        raise RuntimeError(f"refusing to vendor from {root}: no {MARKER} marker, the cache dir may be incomplete")
     for name, rel_dir in cfg["skills"].items():
         dest = SKILLS / name
         if dest.exists():

@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import textwrap
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -244,7 +246,7 @@ class ShaCacheTest(unittest.TestCase):
             sha = sync_upstream.resolve_sha("o/r", "main")
             root = sync_upstream.fetch("o/r", sha)
             self.assertEqual((sha, root.name), (self.SHA, self.SHA))
-            self.assertEqual([p.name for p in root.parent.iterdir()], [self.SHA])
+            self.assertEqual(sorted(p.name for p in root.parent.iterdir()), [self.SHA, f"{self.SHA}.lock"])
             self.assertIn("repos/o/r/commits/main", run.calls)
 
     def test_a_full_sha_is_not_looked_up(self):
@@ -289,7 +291,7 @@ class ShaCacheTest(unittest.TestCase):
             (parent / f"{self.SHA}.tmp-dead").mkdir()
             root = sync_upstream.fetch("o/r", self.SHA)
             self.assertTrue((root / "skills" / "a" / "b.md").is_file())
-            self.assertEqual([p.name for p in parent.iterdir()], [self.SHA])
+            self.assertEqual(sorted(p.name for p in parent.iterdir()), [self.SHA, f"{self.SHA}.lock"])
 
     def test_a_kill_during_extraction_leaves_no_trusted_dir(self):
         class Killed(BaseException):
@@ -311,6 +313,91 @@ class ShaCacheTest(unittest.TestCase):
                 contextlib.redirect_stdout(_Out()):
             sync_upstream.vendor("o/r", {"skills": {"a": "skills/a"}}, "main")
             self.assertEqual(Path(tmp, "skills", "a", "SKILL.md").read_text(encoding="utf-8"), "x\n")
+
+
+CHILD = textwrap.dedent("""
+    import io, json, os, subprocess, sys, tarfile, time
+    from pathlib import Path
+    sys.path.insert(0, sys.argv[1])
+    import sync_upstream
+    cache, log, sha = sys.argv[2:5]
+    sync_upstream.CACHE = Path(cache)
+    def note(what):
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(what + "\\n")
+    def run(cmd, **kwargs):
+        note("gh")
+        time.sleep(1.5)  # a slow tarball
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+            for i in range(30):
+                raw = b"x\\n"
+                info = tarfile.TarInfo(f"o-r-abc/skills/a/f{i}.md")
+                info.size = len(raw)
+                tar.addfile(info, io.BytesIO(raw))
+        return subprocess.CompletedProcess(cmd, 0, stdout=buf.getvalue(), stderr=b"")
+    sync_upstream.subprocess.run = run
+    real_replace = os.replace
+    def replace(src, dst):
+        note("replace")
+        real_replace(src, dst)
+    sync_upstream.os.replace = replace
+    root = sync_upstream.fetch("o/r", sha)
+    print(sum(len(f) for _, _, f in os.walk(root)))
+""")
+
+
+class ConcurrentFetchTest(unittest.TestCase):
+    SHA = "d" * 40
+
+    def test_two_processes_fetch_one_sha_one_downloads_and_the_tree_is_complete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp, "log.txt")
+            cmd = [sys.executable, "-c", CHILD, str(ROOT / "scripts"), str(Path(tmp, "cache")), str(log), self.SHA]
+            first = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            time.sleep(0.5)  # the first is mid-download, holding the lock
+            second = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            results = [p.communicate(timeout=60) + (p.returncode,) for p in (first, second)]
+            for out, err, code in results:
+                self.assertEqual((code, out.decode().strip()), (0, "31"), err.decode())  # 30 files + the marker
+            self.assertEqual(sorted(log.read_text(encoding="utf-8").split()), ["gh", "replace"])
+            parent = Path(tmp, "cache", "o__r")
+            self.assertEqual(sorted(p.name for p in parent.iterdir()), [self.SHA, f"{self.SHA}.lock"])
+
+    def test_a_lock_that_stays_taken_times_out_with_a_clear_error(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sync_upstream, "CACHE", Path(tmp)), \
+                mock.patch.object(sync_upstream, "LOCK_TIMEOUT_S", 0.2), \
+                mock.patch("subprocess.run", side_effect=AssertionError("gh called")):
+            parent = Path(tmp, "o__r")
+            parent.mkdir()
+            with sync_upstream.sha_lock(parent / f"{self.SHA}.lock"):
+                with self.assertRaisesRegex(TimeoutError, "another run"):
+                    sync_upstream.sha_lock(parent / f"{self.SHA}.lock", 0.2).__enter__()
+
+    def test_a_replace_that_loses_to_a_complete_target_uses_the_target(self):
+        real = sync_upstream.os.replace
+
+        def lose(src, dst):
+            Path(dst).mkdir()
+            Path(dst, sync_upstream.MARKER).write_text("x", encoding="utf-8")
+            Path(dst, "theirs").write_text("x", encoding="utf-8")
+            raise PermissionError("target exists")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sync_upstream, "CACHE", Path(tmp)), \
+                mock.patch("subprocess.run", gh_stub(self.SHA, {"skills/a/SKILL.md": "x\n"})), \
+                mock.patch.object(sync_upstream.os, "replace", lose):
+            root = sync_upstream.fetch("o/r", self.SHA)
+            self.assertTrue((root / "theirs").is_file())
+            self.assertEqual(sorted(p.name for p in root.parent.iterdir()), [self.SHA, f"{self.SHA}.lock"])
+
+    def test_vendor_refuses_a_cache_dir_without_the_marker(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sync_upstream, "SKILLS", Path(tmp, "skills")), \
+                mock.patch.object(sync_upstream, "fetch", return_value=Path(tmp, "bare")):
+            Path(tmp, "bare").mkdir()
+            Path(tmp, "skills", "a").mkdir(parents=True)
+            Path(tmp, "skills", "a", "SKILL.md").write_text("keep\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "marker"):
+                sync_upstream.vendor("o/r", {"skills": {"a": "skills/a"}}, self.SHA)
+            self.assertTrue(Path(tmp, "skills", "a", "SKILL.md").is_file())
 
 
 if __name__ == "__main__":
