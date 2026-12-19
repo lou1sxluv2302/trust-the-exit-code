@@ -1,4 +1,4 @@
-# Day 1: from install to a blocked edit
+# Getting started: from install to a blocked edit
 
 The kit has 14 agents and about 45 skills. You need none of that today. Today you do five things, and at the end you watch a hook refuse a bad edit. Nothing in the kit is clever about this: the hook is a small Python script that exits with code 2.
 
@@ -81,7 +81,7 @@ One limit to know: `protected` covers Claude's file-editing tools. A shell comma
 
 ## Stop here for now
 
-You have installed the kit, started it in the right folder, seen a measured stage, run one ticket under review and watched a rule enforced by a tool. That is enough for day 1. Leave the other agents and skills alone until a real need shows up.
+You have installed the kit, started it in the right folder, seen a measured stage, run one ticket under review and watched a rule enforced by a tool. That is enough to start. Leave the other agents and skills alone until a real need shows up.
 
 Read next, in this order:
 

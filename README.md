@@ -2,7 +2,7 @@
 
 A Claude Code plugin with a reusable agent team and skills. It is built on one idea: **the more a rule moves from "the agent remembers it" to "a tool fails the build", the more reliable, cheaper and model-independent the result.** Lint, types, tests, CI and hooks do the checking; prose instructions are kept for the few judgment calls no tool can make.
 
-New here? Read the [Day 1 guide](docs/day-1.md): install to a blocked edit in five steps.
+New here? Read [Getting started](docs/getting-started.md): install to a blocked edit in five steps.
 
 Based on [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan (MIT) and [mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock (MIT). See [UPSTREAM.md](UPSTREAM.md) and [NOTICE](NOTICE).
 

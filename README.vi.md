@@ -2,7 +2,7 @@
 
 Plugin Claude Code gồm một đội agent và bộ skill dùng lại được cho nhiều dự án. Ý chính: **quy tắc càng được chuyển từ "agent tự nhớ" sang "công cụ làm build fail" thì kết quả càng đều, tốn ít token và không phụ thuộc model.** Lint, kiểu, test, CI và hook làm phần kiểm tra; chữ trong CLAUDE.md chỉ giữ cho những chỗ cần phán đoán.
 
-Mới bắt đầu? Đọc [hướng dẫn Ngày 1](docs/day-1.vi.md): từ cài đặt đến lúc thấy một edit bị chặn, năm bước.
+Mới bắt đầu? Đọc [Bắt đầu nhanh](docs/getting-started.vi.md): từ cài đặt đến lúc thấy một edit bị chặn, năm bước.
 
 Dựa trên [pstack](https://github.com/cursor/plugins/tree/main/pstack) của Lauren Tan và [mattpocock/skills](https://github.com/mattpocock/skills) của Matt Pocock (đều MIT). Chi tiết nguồn: [UPSTREAM.md](UPSTREAM.md).
 

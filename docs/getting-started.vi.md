@@ -1,4 +1,4 @@
-# Ngày 1: từ cài đặt đến lúc thấy một edit bị chặn
+# Bắt đầu nhanh: từ cài đặt đến lúc thấy một edit bị chặn
 
 Kit có 14 agent và khoảng 45 skill. Hôm nay bạn chưa cần đến chúng. Việc hôm nay chỉ có năm bước, và cuối cùng bạn tận mắt thấy một hook từ chối một lần sửa file không được phép. Hook ấy chỉ là một script Python kết thúc với mã thoát 2.
 
@@ -81,7 +81,7 @@ Một giới hạn cần biết: `protected` chỉ áp cho các công cụ sửa
 
 ## Dừng ở đây đã
 
-Bạn đã cài kit, mở nó đúng thư mục, thấy giai đoạn của repo được đo, chạy một ticket có người kiểm lại và xem một luật do công cụ thi hành. Thế là đủ cho ngày 1. Các agent và skill còn lại cứ để đó đến khi có nhu cầu thật.
+Bạn đã cài kit, mở nó đúng thư mục, thấy giai đoạn của repo được đo, chạy một ticket có người kiểm lại và xem một luật do công cụ thi hành. Thế là đủ để bắt đầu. Các agent và skill còn lại cứ để đó đến khi có nhu cầu thật.
 
 Nên đọc tiếp, theo thứ tự:
 
