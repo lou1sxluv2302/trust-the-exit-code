@@ -122,7 +122,7 @@ def run_mode(mode, *, trees=None, fetch_error=None, head="b" * 40, exit_code=Tru
         with mock.patch.object(sync_upstream, "vendored_sources", return_value=cfg), \
                 mock.patch.object(sync_upstream, "SKILLS", Path(tmp, "kit")), \
                 mock.patch.object(sync_upstream, "fetch", side_effect=fetch), \
-                mock.patch.object(sync_upstream, "resolve_head", return_value=head), \
+                mock.patch.object(sync_upstream, "resolve_sha", side_effect=lambda repo, ref: head if ref == "HEAD" else ref), \
                 mock.patch("sys.argv", ["sync_upstream.py", mode] + (["--exit-code"] if exit_code else [])), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = sync_upstream.main()
@@ -169,21 +169,148 @@ class MovedTest(unittest.TestCase):
         self.assertEqual(run_mode("moved", trees={self.A: {"s": "x"}, self.B: {"s": "y"}}, exit_code=False)[0], 0)
 
 
-class UntrackedFilesTest(unittest.TestCase):
-    def test_untracked_files_are_not_kit_side_drift(self):
+class KitSideFilesTest(unittest.TestCase):
+    def repo(self, tmp):
+        run_git("init", "-q", cwd=tmp, check=True)
+        Path(tmp, ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
+        skill = Path(tmp, "a")
+        (skill / "__pycache__").mkdir(parents=True)
+        (skill / "SKILL.md").write_text("same\n", encoding="utf-8")
+        (skill / "__pycache__" / "x.pyc").write_bytes(b"\0")
+        return skill
+
+    def test_ignored_files_are_not_kit_side_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
-            run_git("init", "-q", cwd=tmp, check=True)
-            skill = Path(tmp, "a")
-            (skill / "__pycache__").mkdir(parents=True)
-            (skill / "SKILL.md").write_text("same\n", encoding="utf-8")
-            (skill / "__pycache__" / "x.pyc").write_bytes(b"\0")
+            skill = self.repo(tmp)
             run_git("add", "a/SKILL.md", cwd=tmp, check=True)
             self.assertEqual(sorted(sync_upstream.kit_files(skill)), ["SKILL.md"])
+
+    def test_untracked_but_not_ignored_files_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = self.repo(tmp)  # nothing added: SKILL.md is untracked
+            (skill / "new.md").write_text("n\n", encoding="utf-8")
+            self.assertEqual(sorted(sync_upstream.kit_files(skill)), ["SKILL.md", "new.md"])
+
+    def test_a_freshly_vendored_identical_file_is_no_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = self.repo(tmp)
+            (skill / "new.md").write_text("n\n", encoding="utf-8")
+            theirs = Path(tmp, "up")
+            (theirs / "skills" / "a").mkdir(parents=True)
+            for name in ("SKILL.md", "new.md"):
+                (theirs / "skills" / "a" / name).write_bytes((skill / name).read_bytes())
+            out = _Out()
+            cfg = {"sha": "a" * 40, "skills": {"a": "skills/a"}}
+            with mock.patch.object(sync_upstream, "SKILLS", Path(tmp)), \
+                    mock.patch.object(sync_upstream, "fetch", return_value=theirs), \
+                    contextlib.redirect_stdout(out):
+                self.assertEqual(sync_upstream.diff("o/r", cfg, "a" * 40, False), 0)
 
     def test_outside_a_git_repository_every_file_counts(self):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "SKILL.md").write_text("x", encoding="utf-8")
             self.assertEqual(sorted(sync_upstream.kit_files(Path(tmp))), ["SKILL.md"])
+
+
+def tarball(files: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for rel, text in files.items():
+            raw = text.encode("utf-8")
+            info = tarfile.TarInfo(f"o-r-abc/{rel}")
+            info.size = len(raw)
+            tar.addfile(info, io.BytesIO(raw))
+    return buf.getvalue()
+
+
+def gh_stub(sha: str, files: dict[str, str]):
+    """subprocess.run stand-in for gh: commits/<ref> answers `sha`, tarball/<sha> answers the archive."""
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd[2])
+        out = (sha + "\n").encode() if "/commits/" in cmd[2] else tarball(files)
+        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr=b"")
+    run.calls = calls
+    return run
+
+
+class ShaCacheTest(unittest.TestCase):
+    SHA = "c" * 40
+
+    def test_a_branch_is_resolved_to_a_sha_and_the_cache_dir_is_that_sha(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sync_upstream, "CACHE", Path(tmp)), \
+                mock.patch("subprocess.run", gh_stub(self.SHA, {"skills/a/SKILL.md": "x\n"})) as run:
+            sha = sync_upstream.resolve_sha("o/r", "main")
+            root = sync_upstream.fetch("o/r", sha)
+            self.assertEqual((sha, root.name), (self.SHA, self.SHA))
+            self.assertEqual([p.name for p in root.parent.iterdir()], [self.SHA])
+            self.assertIn("repos/o/r/commits/main", run.calls)
+
+    def test_a_full_sha_is_not_looked_up(self):
+        with mock.patch("subprocess.run", side_effect=AssertionError("gh called")):
+            self.assertEqual(sync_upstream.resolve_sha("o/r", self.SHA), self.SHA)
+
+    def test_fetch_refuses_a_branch_name(self):
+        with self.assertRaises(ValueError):
+            sync_upstream.fetch("o/r", "main")
+
+    def test_an_unresolvable_ref_is_exit_2_with_one_stderr_line(self):
+        out, err = _Out(), _Out()
+        bad = subprocess.CalledProcessError(1, "gh", stderr=b"Not Found")
+        with mock.patch("subprocess.run", side_effect=bad), \
+                mock.patch.object(sync_upstream, "vendored_sources", return_value={"o/r": {"sha": "a" * 40, "skills": {"a": "skills/a"}}}), \
+                mock.patch("sys.argv", ["sync_upstream.py", "moved", "--source", "o/r", "--ref", "nope", "--exit-code"]), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = sync_upstream.main()
+        self.assertEqual(code, 2)
+        self.assertEqual(len([l for l in err.getvalue().splitlines() if l]), 1)
+        self.assertIn("Not Found", err.getvalue())
+
+    def test_moved_prints_the_sha_and_the_ref_given(self):
+        files = {self.SHA: {"SKILL.md": "y\n"}, "a" * 40: {"SKILL.md": "x\n"}}
+        out = _Out()
+        cfg = {"sha": "a" * 40, "skills": {"a": "skills/a"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            for sha, f in files.items():
+                (Path(tmp, sha[:4], "skills", "a")).mkdir(parents=True)
+                Path(tmp, sha[:4], "skills", "a", "SKILL.md").write_text(f["SKILL.md"], encoding="utf-8")
+            with mock.patch.object(sync_upstream, "fetch", side_effect=lambda r, s: Path(tmp, s[:4])), \
+                    contextlib.redirect_stdout(out):
+                sync_upstream.moved("o/r", cfg, self.SHA, "main")
+        self.assertIn(f"head: {self.SHA} (ref main)", out.getvalue())
+
+    def test_a_partial_dir_without_the_marker_and_a_leftover_temp_dir_are_not_served(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sync_upstream, "CACHE", Path(tmp)), \
+                mock.patch("subprocess.run", gh_stub(self.SHA, {"skills/a/SKILL.md": "x\n", "skills/a/b.md": "y\n"})):
+            parent = Path(tmp, "o__r")
+            (parent / self.SHA / "skills" / "a").mkdir(parents=True)
+            (parent / self.SHA / "skills" / "a" / "SKILL.md").write_text("x\n", encoding="utf-8")  # killed after one member
+            (parent / f"{self.SHA}.tmp-dead").mkdir()
+            root = sync_upstream.fetch("o/r", self.SHA)
+            self.assertTrue((root / "skills" / "a" / "b.md").is_file())
+            self.assertEqual([p.name for p in parent.iterdir()], [self.SHA])
+
+    def test_a_kill_during_extraction_leaves_no_trusted_dir(self):
+        class Killed(BaseException):
+            pass
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sync_upstream, "CACHE", Path(tmp)), \
+                mock.patch("subprocess.run", gh_stub(self.SHA, {"skills/a/SKILL.md": "x\n", "skills/a/b.md": "y\n"})):
+            with mock.patch.object(sync_upstream.shutil, "rmtree"), \
+                    mock.patch.object(tarfile.TarFile, "extract", side_effect=Killed):  # cleanup skipped, as in a hard kill
+                with self.assertRaises(Killed):
+                    sync_upstream.fetch("o/r", self.SHA)
+            root = sync_upstream.fetch("o/r", self.SHA)
+            self.assertTrue((root / "skills" / "a" / "b.md").is_file())
+            self.assertTrue((root / sync_upstream.MARKER).is_file())
+
+    def test_vendor_writes_the_skill_from_the_new_cache_layout(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sync_upstream, "CACHE", Path(tmp, "c")), \
+                mock.patch.object(sync_upstream, "SKILLS", Path(tmp, "skills")), \
+                mock.patch("subprocess.run", gh_stub(self.SHA, {"skills/a/SKILL.md": "x\n"})), \
+                contextlib.redirect_stdout(_Out()):
+            sync_upstream.vendor("o/r", {"skills": {"a": "skills/a"}}, "main")
+            self.assertEqual(Path(tmp, "skills", "a", "SKILL.md").read_text(encoding="utf-8"), "x\n")
 
 
 if __name__ == "__main__":

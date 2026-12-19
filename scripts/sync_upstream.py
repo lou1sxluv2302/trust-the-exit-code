@@ -18,11 +18,13 @@ import argparse
 import difflib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -39,14 +41,42 @@ def vendored_sources() -> dict[str, dict]:
     return {repo: cfg for repo, cfg in sources.items() if cfg.get("skills")}
 
 
-def fetch(repo: str, ref: str) -> Path:
-    """Download the upstream tarball at ref once; return the extracted root."""
-    target = CACHE / repo.replace("/", "__") / ref
-    if target.exists():
+SHA_RE = re.compile(r"[0-9a-f]{40}")
+MARKER = ".fetch-complete"
+
+
+def resolve_sha(repo: str, ref: str) -> str:
+    """The full commit sha of ref (a branch, tag, HEAD or sha). A branch moves, so only a sha may key the cache."""
+    if SHA_RE.fullmatch(ref):
+        return ref
+    out = subprocess.run(
+        ["gh", "api", f"repos/{repo}/commits/{ref}", "--jq", ".sha"], check=True, capture_output=True
+    ).stdout.decode("utf-8").strip()
+    if not SHA_RE.fullmatch(out):
+        raise ValueError(f"unexpected sha for {repo}@{ref}: {out[:60]!r}")
+    return out
+
+
+def fetch(repo: str, sha: str) -> Path:
+    """Download the upstream tarball at a full sha once; return the extracted root.
+
+    Extraction goes to a temp dir next to the target, gets a completion marker, and is renamed into
+    place, so a killed run leaves no directory that looks finished.
+    """
+    if not SHA_RE.fullmatch(sha):
+        raise ValueError(f"fetch needs a full sha, got {sha!r}")
+    parent = CACHE / repo.replace("/", "__")
+    target = parent / sha
+    if (target / MARKER).is_file():
         return target
+    shutil.rmtree(target, ignore_errors=True)  # no marker: a partial tree from an interrupted run
+    parent.mkdir(parents=True, exist_ok=True)
+    for stale in parent.glob(f"{sha}.tmp-*"):
+        shutil.rmtree(stale, ignore_errors=True)
     data = subprocess.run(
-        ["gh", "api", f"repos/{repo}/tarball/{ref}"], check=True, capture_output=True
+        ["gh", "api", f"repos/{repo}/tarball/{sha}"], check=True, capture_output=True
     ).stdout
+    tmp = Path(tempfile.mkdtemp(prefix=f"{sha}.tmp-", dir=parent))
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
             for member in tar.getmembers():
@@ -54,21 +84,17 @@ def fetch(repo: str, ref: str) -> Path:
                 if len(parts) < 2 or not parts[1].startswith("skills/") or not (member.isfile() or member.isdir()):
                     continue
                 member.name = parts[1]
-                tar.extract(member, target, filter="data")
+                tar.extract(member, tmp, filter="data")
+        (tmp / MARKER).write_text(sha, encoding="utf-8")
+        os.replace(tmp, target)
     except BaseException:
-        shutil.rmtree(target, ignore_errors=True)  # a half-extracted tree would be served as the cache next time
+        shutil.rmtree(tmp, ignore_errors=True)
         raise
     return target
 
 
-def resolve_head(repo: str) -> str:
-    """The commit sha at the head of the repo's default branch (a branch name cannot key the cache: it moves)."""
-    out = subprocess.run(
-        ["gh", "api", f"repos/{repo}/commits/HEAD", "--jq", ".sha"], check=True, capture_output=True
-    ).stdout.decode("utf-8").strip()
-    if not re.fullmatch(r"[0-9a-f]{40}", out):
-        raise ValueError(f"unexpected head sha for {repo}: {out[:60]!r}")
-    return out
+def shown(sha: str, ref: str) -> str:
+    return sha if ref == sha else f"{sha} (ref {ref})"
 
 
 def transform(text: str, names: set[str]) -> str:
@@ -104,6 +130,7 @@ def rendered(content: bytes, rel: str, names: set[str]) -> bytes:
 
 
 def vendor(repo: str, cfg: dict, ref: str) -> int:
+    ref = resolve_sha(repo, ref)
     names = set(cfg["skills"])
     root = fetch(repo, ref)
     for name, rel_dir in cfg["skills"].items():
@@ -119,16 +146,16 @@ def vendor(repo: str, cfg: dict, ref: str) -> int:
 
 
 def kit_files(ours_dir: Path) -> dict[str, bytes]:
-    """The files of a kit skill folder that git does not list as untracked (ignored or not), so a stray __pycache__ is no drift."""
+    """The files of a kit skill folder except those git ignores, so a stray __pycache__ is no drift; an untracked file that is not ignored counts."""
     if not ours_dir.exists():
         return {}
-    done = run_git("ls-files", "--others", "-z", "--", ".", cwd=ours_dir, capture_output=True)
-    untracked = {Path(ours_dir, name).resolve() for name in done.stdout.decode("utf-8", "replace").split("\0") if name} if done.returncode == 0 else set()
+    done = run_git("ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", ".", cwd=ours_dir, capture_output=True)
+    ignored = {Path(ours_dir, name).resolve() for name in done.stdout.decode("utf-8", "replace").split("\0") if name} if done.returncode == 0 else set()
     return {p.relative_to(ours_dir).as_posix(): p.read_bytes()
-            for p in ours_dir.rglob("*") if p.is_file() and p.resolve() not in untracked}
+            for p in ours_dir.rglob("*") if p.is_file() and p.resolve() not in ignored}
 
 
-def moved(repo: str, cfg: dict, head: str) -> list[str]:
+def moved(repo: str, cfg: dict, head: str, ref: str) -> list[str]:
     """Forked files that differ between the pinned sha and `head` upstream (added, removed or changed); local edits play no part."""
     pinned = cfg["sha"]
     if head == pinned:
@@ -142,7 +169,7 @@ def moved(repo: str, cfg: dict, head: str) -> list[str]:
             files += [f"{'only-head' if rel not in a else 'only-pinned' if rel not in b else 'changed'}: {name}/{rel}"
                       for rel in sorted(set(a) | set(b)) if a.get(rel) != b.get(rel)]
     if files:
-        print(f"source: {repo}\npinned: {pinned}\nhead: {head}\n"
+        print(f"source: {repo}\npinned: {pinned}\nhead: {shown(head, ref)}\n"
               f"review: python scripts/sync_upstream.py diff --source {repo} --ref {head} --show")
         print("\n".join(files))
     print(f"sync_upstream: {len(files)} forked file(s) moved upstream in {repo} ({pinned[:12]}..{head[:12]})")
@@ -152,6 +179,7 @@ def moved(repo: str, cfg: dict, head: str) -> list[str]:
 def diff(repo: str, cfg: dict, ref: str, show: bool) -> int:
     """Print the files that differ; return how many."""
     names = set(cfg["skills"])
+    given, ref = ref, resolve_sha(repo, ref)
     root = fetch(repo, ref)
     changed = 0
     for name, rel_dir in cfg["skills"].items():
@@ -169,7 +197,7 @@ def diff(repo: str, cfg: dict, ref: str, show: bool) -> int:
                 sys.stdout.writelines(difflib.unified_diff(
                     a.decode("utf-8").splitlines(True), b.decode("utf-8").splitlines(True),
                     f"upstream/{name}/{rel}", f"kit/{name}/{rel}"))
-    print(f"sync_upstream: {changed} file(s) differ from {repo}@{ref[:12]}")
+    print(f"sync_upstream: {changed} file(s) differ from {repo}@{shown(ref, given) if given != ref else ref[:12]}")
     return changed
 
 
@@ -196,7 +224,8 @@ def main() -> int:
             if args.mode == "vendor":
                 vendor(repo, cfg, args.ref or cfg["sha"])
             elif args.mode == "moved":
-                differing += len(moved(repo, cfg, args.ref or resolve_head(repo)))
+                given = args.ref or "HEAD"
+                differing += len(moved(repo, cfg, resolve_sha(repo, given), given))
             else:
                 differing += diff(repo, cfg, args.ref or cfg["sha"], args.show)
         except Exception as error:
