@@ -223,6 +223,8 @@ def _scalar(value: object) -> str | None:
 CONSUMED = {
     "name", "description", "tools", "disallowedTools", "skills", "memory", "isolation",
     "disable-model-invocation", "hooks", "mcpServers", "permissionMode", "initialPrompt",
+    "effort", "color", "maxTurns", "background", "context", "agent", "user-invocable",
+    "allowed-tools", "disallowed-tools",
 }
 
 
@@ -235,6 +237,143 @@ def _squash(value: object) -> object:
     on commas, none of which sees a difference in whitespace; the null spellings and `#`-in-a-word are
     compared by value, not by whitespace."""
     return " ".join(value.split()) if isinstance(value, str) else value
+
+
+FRONT_NAMES = {"fm", "front", "frontmatter"}
+PASS_THROUGH = {"len", "sorted", "set", "list", "tuple", "bool", "any", "all"}  # see names only
+
+
+def frontmatter_reads(source: str, fields: set[str]) -> tuple[set[str], list[str]]:
+    """(documented keys `source` reads from a parsed frontmatter, uses it cannot follow).
+    A frontmatter is a name in FRONT_NAMES, `<x>.frontmatter`, `parse_frontmatter(...)` or a name assigned
+    from one of them. A key is a string literal, or a name bound to literals at module level or by
+    `for name in <literal collection or such a name>`. Allowed uses: `.get`, `.pop`, `.setdefault`,
+    subscript and `in` with such a key; `.keys()`, iteration, truthiness, `is None`, assignment to a name and
+    `len`/`sorted`/`set`/... (key names only). Every other use is a problem: the finder cannot say which key
+    it reads."""
+    import ast
+    tree = ast.parse(source)
+    consts: dict[str, set[str]] = {}
+
+    def lits(node: ast.AST) -> set[str] | None:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return {node.value}
+        if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+            parts = [lits(e) for e in node.elts]
+            return None if any(p is None for p in parts) else set().union(*parts)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"frozenset", "set", "tuple", "list", "sorted"} and len(node.args) == 1:
+            return lits(node.args[0])
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            a, b = lits(node.left), lits(node.right)
+            return None if a is None or b is None else a | b
+        if isinstance(node, ast.Name):
+            return consts.get(node.id)
+        return None
+
+    for _ in range(2):  # a loop over a constant defined above it, or a constant built from another
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                got = lits(node.value)
+                if got is not None:
+                    consts.setdefault(node.targets[0].id, set()).update(got)
+            elif isinstance(node, (ast.For, ast.comprehension)) and isinstance(node.target, ast.Name):
+                got = lits(node.iter)
+                if got is not None:
+                    consts.setdefault(node.target.id, set()).update(got)
+
+    tainted = set(FRONT_NAMES)
+
+    def is_front(node: ast.AST) -> bool:
+        if isinstance(node, ast.Name):
+            return node.id in tainted
+        if isinstance(node, ast.Attribute):
+            return node.attr == "frontmatter"
+        if isinstance(node, ast.Call):
+            return isinstance(node.func, ast.Name) and node.func.id == "parse_frontmatter"
+        if isinstance(node, ast.BoolOp):
+            return any(is_front(v) for v in node.values)
+        if isinstance(node, ast.IfExp):
+            return is_front(node.body) or is_front(node.orelse)
+        return False
+
+    while True:  # `x = front` makes x a frontmatter too
+        before = len(tainted)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and is_front(node.value):
+                tainted.update(t.id for t in node.targets if isinstance(t, ast.Name))
+        if len(tainted) == before:
+            break
+
+    parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    read: set[str] = set()
+    problems: list[str] = []
+
+    def key(node: ast.AST, where: ast.AST) -> None:
+        got = lits(node)
+        if got is None:
+            problems.append(f"line {where.lineno}: key `{ast.unparse(node)}` is not a literal or a constant of literals")
+        else:
+            read.update(got & fields)
+
+    def bad(where: ast.AST, why: str) -> None:
+        problems.append(f"line {where.lineno}: `{ast.unparse(where)[:60]}` {why}")
+
+    def unpacked_into_front(row: ast.Tuple, item: ast.AST) -> bool:
+        """`[(kind, a.frontmatter, ...) for a in xs] + [...]` iterated by `for kind, front, ... in <that>`:
+        the item sits in a row whose position the loop target names with a frontmatter name."""
+        top: ast.AST = row
+        while isinstance(parents.get(top), (ast.ListComp, ast.List, ast.BinOp)):
+            top = parents[top]
+        loop = parents.get(top)
+        if not (isinstance(loop, (ast.For, ast.comprehension)) and loop.iter is top and isinstance(loop.target, ast.Tuple)):
+            return False
+        i = row.elts.index(item)
+        return len(loop.target.elts) == len(row.elts) and isinstance(loop.target.elts[i], ast.Name) and loop.target.elts[i].id in tainted
+
+    for node in ast.walk(tree):
+        if not is_front(node) or isinstance(getattr(node, "ctx", None), (ast.Store, ast.Del)):
+            continue
+        up = parents.get(node)
+        if up is not None and is_front(up) and isinstance(up, (ast.BoolOp, ast.IfExp)):
+            continue  # the enclosing `fm or {}` is the one examined
+        if isinstance(node, ast.Call) and not (isinstance(node.func, ast.Name) and node.func.id == "parse_frontmatter"):
+            continue
+        if isinstance(up, ast.Assign) and up.value is node:
+            continue
+        if isinstance(up, ast.Subscript) and up.value is node:
+            key(up.slice, up)
+        elif isinstance(up, ast.Attribute) and up.value is node:
+            call = parents.get(up)
+            if not (isinstance(call, ast.Call) and call.func is up):
+                bad(up, "uses a mapping method without calling it")
+            elif up.attr in {"get", "pop", "setdefault"}:
+                if call.args and not any(isinstance(a, ast.Starred) for a in call.args):
+                    key(call.args[0], call)
+                else:
+                    bad(call, "has no positional key")
+            elif up.attr != "keys":
+                bad(call, f"calls .{up.attr}(), which can read values under keys the finder cannot name")
+        elif isinstance(up, ast.Compare) and any(isinstance(op, (ast.In, ast.NotIn)) for op in up.ops) and up.comparators[0] is node:
+            key(up.left, up)
+        elif isinstance(up, ast.Compare) and all(isinstance(op, (ast.Is, ast.IsNot)) for op in up.ops):
+            continue
+        elif isinstance(up, (ast.For, ast.comprehension)) and up.iter is node:
+            continue
+        elif isinstance(up, (ast.If, ast.While, ast.IfExp)) and up.test is node:
+            continue
+        elif isinstance(up, ast.UnaryOp) and isinstance(up.op, ast.Not):
+            continue
+        elif isinstance(up, ast.Call) and node in up.args and isinstance(up.func, ast.Name) and up.func.id in PASS_THROUGH:
+            continue
+        elif isinstance(up, ast.Tuple) and unpacked_into_front(up, node):
+            continue
+        elif isinstance(up, ast.keyword) and isinstance(parents.get(up), ast.Call) and getattr(parents[up].func, "id", "") in {"AgentDef", "SkillDef"}:
+            continue
+        elif isinstance(up, ast.Call) and node in up.args and getattr(up.func, "id", "") in {"AgentDef", "SkillDef"}:
+            continue
+        else:
+            bad(up if up is not None else node, "passes the frontmatter on or reads it in a way the finder cannot follow")
+    return read, problems
 
 
 def disagreements(text: str, ref: dict) -> list[str]:
@@ -389,12 +528,71 @@ class FrontmatterAgreesWithYaml(unittest.TestCase):
         self.assertEqual(problems, [], "\n" + "\n".join(problems))
 
     def test_consumed_keys_cover_what_the_rules_read(self) -> None:
-        """A rule that starts reading a new key must be compared too: add it to CONSUMED."""
-        import re
+        """A rule that starts reading a new key must be compared too: add it to CONSUMED. Every read of a parsed
+        frontmatter (`fm`, `front`, `.frontmatter`, `parse_frontmatter(...)` and what they are assigned to) must
+        name its key by a literal or by a name the finder resolves to literals; any other read, or passing the
+        mapping on, is a problem here because the finder cannot see which key it reads."""
         source = Path(ck.__file__).read_text(encoding="utf-8")
-        read = set(re.findall(r"""(?:fm|fields|\(fm or \{\}\))\.get\(["']([^"']+)["']""", source))
+        documented = set(getattr(ck, "AGENT_FIELDS", ())) | set(getattr(ck, "SKILL_FIELDS", ()))
+        read, problems = frontmatter_reads(source, documented)
+        self.assertEqual(problems, [], "check_kit reads frontmatter in a way this test cannot follow: " + "; ".join(problems))
         read |= set(getattr(ck, "PLUGIN_AGENT_IGNORED_FIELDS", ()))
+        read |= set(getattr(ck, "TYPED_AGENT_FIELDS", ())) | set(getattr(ck, "TYPED_SKILL_FIELDS", ()))
         self.assertEqual(sorted(read - CONSUMED), [], "check_kit reads keys that CONSUMED lacks")
+
+    def test_the_key_finder_sees_a_read_under_any_variable_name(self) -> None:
+        """Red proof for the hole a4b9ef3 opened: values read through `front` and `known` were invisible."""
+        snippet = 'def f(front, known):\n    a = front.get("effort")\n    b = front["maxTurns"]\n    c = "color" in front\n    d = known.get("zzz")\n'
+        found, problems = frontmatter_reads(snippet, {"effort", "maxTurns", "color", "name"})
+        self.assertEqual((sorted(found), problems), (["color", "effort", "maxTurns"], []))
+
+    def test_the_key_finder_follows_or_flags_every_way_to_read_a_value(self) -> None:
+        """Each snippet reads `paths` (or `shell`, `license`) without a string literal at the read. The finder
+        must report the key (a constant or loop it resolves) or a problem (a key it cannot resolve)."""
+        fields = {"paths", "shell", "license", "model"}
+        resolved = {
+            "loop over a literal tuple": 'for f in ("paths",):\n    front.get(f)\n',
+            "module constant": 'K = "model"\nfront.get(K)\n',
+            "constant tuple loop": 'KS = ("paths", "shell")\nfor f in KS:\n    front[f]\n',
+            "frozenset constant": 'KS = frozenset({"paths"})\nfor f in sorted(KS):\n    front.get(f)\n',
+            "pop": 'front.pop("paths")\n',
+            "alias": 'x = front\nx.get("shell")\n',
+            "or-default": '(fm or {}).get("license")\n',
+            "frontmatter attribute": 'agent.frontmatter.get("paths")\n',
+            "parse result": 'd = parse_frontmatter(t)\nd["paths"]\n',
+            "membership": 'if "shell" in front:\n    pass\n',
+        }
+        for name, snippet in resolved.items():
+            found, problems = frontmatter_reads(snippet, fields)
+            self.assertTrue(found and not problems, f"{name}: found {found}, problems {problems}")
+        flagged = {
+            "helper function": 'val(front, "paths")\n',
+            "getattr": 'getattr(front, "get")("shell")\n',
+            "keyword key": 'front.get(key=name)\n',
+            "items loop": 'for k, v in front.items():\n    if k == "license":\n        pass\n',
+            "values": 'any(v for v in front.values())\n',
+            "parameter as key": 'def r(front, name):\n    return front.get(name)\n',
+            "unresolved loop": 'for f in names():\n    front.get(f)\n',
+            "subscript by call": 'front[pick()]\n',
+            "dict copy": 'dict(front)\n',
+            "unpacked": 'g = {**front}\n',
+            "stored in a list": 'rows = [front]\n',
+            "bare method": 'g = front.get\ng("paths")\n',
+            "dunder": 'front.__getitem__("paths")\n',
+            "member of a nonliteral": 'if name in front:\n    pass\n',
+        }
+        for name, snippet in flagged.items():
+            found, problems = frontmatter_reads(snippet, fields)
+            self.assertTrue(problems, f"{name}: no problem reported (found {found})")
+
+    def test_the_finder_flags_a_new_rule_with_a_loop_variable_key(self) -> None:
+        """The mutation that passed the old finder: a rule `for field in ("paths",): front.get(field)` whose
+        key it did not know. It is now read as `paths`, which CONSUMED must list."""
+        source = Path(ck.__file__).read_text(encoding="utf-8")
+        source += '\n\ndef extra(front):\n    for field in ("paths",):\n        if front.get(field) == "x":\n            pass\n'
+        read, problems = frontmatter_reads(source, set(ck.SKILL_FIELDS))
+        self.assertEqual(problems, [])
+        self.assertIn("paths", read - CONSUMED)
 
     def test_consumed_keys_are_the_ones_check_kit_names(self) -> None:
         if not hasattr(ck, "RULE_KEYS"):

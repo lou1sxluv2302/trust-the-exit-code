@@ -6,6 +6,7 @@ Each rule has a must-fail test in tests/test_check_kit.py.
 """
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
@@ -42,6 +43,25 @@ SHELL_TOOLS = {"Bash", "PowerShell"}
 READ_ONLY_RE = re.compile(r"\bread-only\b", re.I)
 # Silently ignored by Claude Code for plugin-shipped agents, so declaring them is a bug.
 PLUGIN_AGENT_IGNORED_FIELDS = {"hooks", "mcpServers", "permissionMode", "initialPrompt"}
+# Agent frontmatter fields. Source: https://code.claude.com/docs/en/sub-agents (frontmatter table),
+# read 2026-12-19, Claude Code 2.1.353. Claude Code ignores any other key without an error.
+AGENT_FIELDS = frozenset({
+    "name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns",
+    "autoCompactWindow", "skills", "mcpServers", "hooks", "memory", "background", "omitClaudeMd",
+    "effort", "isolation", "color", "initialPrompt", "experimental",
+})
+# Skill (SKILL.md) frontmatter fields. Source: https://code.claude.com/docs/en/skills (frontmatter table),
+# read 2026-12-19, Claude Code 2.1.353. Claude Code ignores any other key without an error.
+SKILL_FIELDS = frozenset({
+    "name", "description", "when_to_use", "argument-hint", "arguments", "disable-model-invocation",
+    "user-invocable", "allowed-tools", "disallowed-tools", "model", "effort", "context", "agent",
+    "background", "hooks", "paths", "shell", "metadata", "license", "compatibility",
+})
+# Values the docs pin (same two pages, same date): agent `color`, `effort` (agents and skills), skill `context`.
+AGENT_COLORS = ("red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan")
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+SKILL_CONTEXTS = ("fork",)
+BOOL_WORDS = {"true": True, "yes": True, "on": True, "1": True, "false": False, "no": False, "off": False, "0": False}
 
 EM_DASH = "\u2014"
 # Local, untracked state (agent memory, caches): never part of the published kit.
@@ -221,10 +241,14 @@ def _block_scalar(header: str, body: list[str]) -> tuple[str, bool]:
 
 NULLS = {"null", "Null", "NULL", "~"}  # YAML 1.1 core, as PyYAML reads null
 # Keys a rule reads: a mapping under one hides names a rule looks for, so it is reported, not skipped.
+# Fields whose VALUE check_frontmatter_fields compares (the unknown-key WARN reads names only, which is not consuming).
+TYPED_AGENT_FIELDS = frozenset({"effort", "color", "maxTurns", "background"})
+SKILL_TOOL_FIELDS = ("allowed-tools", "disallowed-tools")
+TYPED_SKILL_FIELDS = frozenset({"effort", "context", "agent", "user-invocable", "background"}) | frozenset(SKILL_TOOL_FIELDS)
 RULE_KEYS = frozenset({
     "name", "description", "tools", "disallowedTools", "skills", "memory", "isolation",
     "disable-model-invocation",
-}) | frozenset(PLUGIN_AGENT_IGNORED_FIELDS)
+}) | frozenset(PLUGIN_AGENT_IGNORED_FIELDS) | TYPED_AGENT_FIELDS | TYPED_SKILL_FIELDS
 MAP_LINE_RE = re.compile(r"""^( *)(?:"[^"]*"|'[^']*'|[^\s#'"\-\[{&*!|>%@][^#]*?):(?:[ \t]+(.*))?$""")
 
 
@@ -699,6 +723,117 @@ def check_skills(kit: Kit) -> list[Finding]:
     return out
 
 
+def _norm_key(key: str) -> str:
+    return re.sub(r"[-_]", "", key).lower()
+
+
+def _closest_field(key: str, fields: frozenset[str]) -> str | None:
+    """The documented field a stray key most likely meant: a field name inside it first
+    (`allowedTools` -> `tools`, not `disallowedTools`), else the nearest spelling."""
+    norm = {_norm_key(f): f for f in fields}
+    inside = [n for n in norm if len(n) >= 4 and n in _norm_key(key)]
+    if inside:
+        return norm[max(inside, key=len)]
+    near = difflib.get_close_matches(_norm_key(key), list(norm), n=1, cutoff=0.7)
+    return norm[near[0]] if near else None
+
+
+def _is_set(value: object) -> bool:
+    return value not in (None, [], "")
+
+
+def _bool_value(value: object) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    return BOOL_WORDS.get(value.lower()) if isinstance(value, str) else None
+
+
+def _tool_findings(rel: str, field: str, names: list[str]) -> list[Finding]:
+    out = []
+    for base in names:
+        if base in DISABLED_TOOLS:
+            out.append(Finding("ERROR", rel, f"{field}: '{base}' is {DISABLED_TOOLS[base]}"))
+        elif base not in KNOWN_TOOLS and not base.startswith("mcp__"):
+            out.append(Finding("WARN", rel, f"{field}: unknown tool '{base}'"))
+    return out
+
+
+def _skill_tool_names(value: object) -> list[str]:
+    """Base tool names of a skill `allowed-tools`: a list, or a string split on commas or spaces outside parentheses."""
+    items = value if isinstance(value, list) else [value] if isinstance(value, str) else []
+    names = []
+    for item in items:
+        depth, buf = 0, ""
+        for ch in str(item) + ",":
+            depth += (ch == "(") - (ch == ")")
+            if depth == 0 and (ch == "," or ch.isspace()):
+                if buf:
+                    names.append(buf.split("(", 1)[0])
+                buf = ""
+            else:
+                buf += ch
+    return names
+
+
+def _parens_balanced(value: object) -> bool:
+    """False when an `allowed-tools` item closes a parenthesis it never opened or leaves one open:
+    _skill_tool_names would then lose the rest of the item."""
+    depth = 0
+    for ch in str(value):
+        depth += (ch == "(") - (ch == ")")
+        if depth < 0:
+            return False
+    return depth == 0
+
+
+def check_frontmatter_fields(kit: Kit) -> list[Finding]:
+    """Keys outside the documented field lists (Claude Code ignores them silently) and documented
+    fields with a wrong value (also ignored). Tool names in skill allowed-tools go through the tool check."""
+    out = []
+    for kind, front, rel, known in (
+        [("agent", a.frontmatter, _rel(kit.root, a.path), AGENT_FIELDS) for a in kit.agents]
+        + [("skill", s.frontmatter, _rel(kit.root, s.folder / "SKILL.md"), SKILL_FIELDS) for s in kit.skills]
+    ):
+        if not front:
+            continue
+        for key in front:
+            if key not in known:
+                other = SKILL_FIELDS if kind == "agent" else AGENT_FIELDS
+                if key in other:
+                    hint = f" ({'a skill' if kind == 'agent' else 'an agent'} field; {kind}s do not read it)"
+                else:
+                    near = _closest_field(key, known)
+                    hint = f" (did you mean {near}?)" if near else ""
+                out.append(Finding("WARN", rel, f"{key}: unknown {kind} field{hint}"))
+
+        def bad(field: str, value: object, expect: str) -> None:
+            out.append(Finding("ERROR", rel, f"{field}: '{value}' is not {expect}, so Claude Code ignores it"))
+
+        if _is_set(front.get("effort")) and front["effort"] not in EFFORT_LEVELS:
+            bad("effort", front["effort"], "one of " + ", ".join(EFFORT_LEVELS))
+        if _is_set(front.get("background")) and _bool_value(front["background"]) is None:
+            bad("background", front["background"], "a boolean")
+        if kind == "agent":
+            if _is_set(front.get("color")) and front["color"] not in AGENT_COLORS:
+                bad("color", front["color"], "one of " + ", ".join(AGENT_COLORS))
+            turns = front.get("maxTurns")
+            if _is_set(turns) and not (isinstance(turns, str) and turns.isascii() and turns.isdigit() and int(turns) > 0):
+                bad("maxTurns", turns, "a positive integer")
+        else:
+            if _is_set(front.get("context")) and front["context"] not in SKILL_CONTEXTS:
+                bad("context", front["context"], "one of " + ", ".join(SKILL_CONTEXTS))
+            if _is_set(front.get("agent")) and front.get("context") != "fork":
+                out.append(Finding("ERROR", rel, "agent is only read together with context: fork, so Claude Code ignores it"))
+            if _is_set(front.get("user-invocable")) and _bool_value(front["user-invocable"]) is None:
+                bad("user-invocable", front["user-invocable"], "a boolean")
+            for field in SKILL_TOOL_FIELDS:
+                raw = front.get(field)
+                if not all(_parens_balanced(item) for item in (raw if isinstance(raw, list) else [raw] if isinstance(raw, str) else [])):
+                    out.append(Finding("ERROR", rel, f"{field}: unbalanced parentheses in {raw!r}, so Claude Code cannot split it and the tools after it are lost"))
+                out.extend(_tool_findings(rel, field, _skill_tool_names(raw)))
+    return out
+
+
 def check_agents(kit: Kit) -> list[Finding]:
     out = []
     for agent in kit.agents:
@@ -717,11 +852,7 @@ def check_agents(kit: Kit) -> list[Finding]:
         for field in sorted(PLUGIN_AGENT_IGNORED_FIELDS & fm.keys()):
             out.append(Finding("ERROR", rel, f"field '{field}' is ignored for plugin agents; enforce it another way"))
         for field, names in (("tools", agent.tools), ("disallowedTools", agent.denied)):
-            for base in names:
-                if base in DISABLED_TOOLS:
-                    out.append(Finding("ERROR", rel, f"{field}: '{base}' is {DISABLED_TOOLS[base]}"))
-                elif base not in KNOWN_TOOLS and not base.startswith("mcp__"):
-                    out.append(Finding("WARN", rel, f"{field}: unknown tool '{base}'"))
+            out.extend(_tool_findings(rel, field, list(names)))
         if READ_ONLY_RE.search(str(fm.get("description", ""))):
             for tool in sorted((WRITE_TOOLS | SHELL_TOOLS) & set(agent.tools)):
                 out.append(Finding("ERROR", rel, f"description says read-only but tools lists '{tool}'"))
@@ -915,6 +1046,7 @@ RULES = [
     check_upstream,
     check_skills,
     check_agents,
+    check_frontmatter_fields,
     check_references,
     check_leaks,
     check_em_dash,
