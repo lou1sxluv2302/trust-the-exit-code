@@ -2,9 +2,9 @@
 
 Machine-readable source of truth: `upstream.json`. This file records why and what changed.
 
-## mattpocock/skills (MIT), forked at `1fffdf0c54d9` (2026-12-09)
+## mattpocock/skills (MIT), forked at `1fffdf0c54d9` (2026-12-09), refreshed to `6634aff3416b` (2026-12-19)
 
-30 skills copied by `scripts/sync_upstream.py vendor`. Every copy gets one mechanical transform: quoted skill names after "Skill tool" become `kit:<name>`, so they resolve to the kit copy even when a user-level copy exists. `agents/openai.yaml` (Codex metadata) is dropped.
+29 skills copied by `scripts/sync_upstream.py vendor`. Every copy gets one mechanical transform: quoted skill names after "Skill tool" become `kit:<name>`, so they resolve to the kit copy even when a user-level copy exists. `agents/openai.yaml` (Codex metadata) is dropped.
 
 Local additions (appended blocks marked `<!-- kit: local addition -->`):
 
@@ -17,6 +17,8 @@ Local additions (appended blocks marked `<!-- kit: local addition -->`):
 | improve-codebase-architecture | the HTML report's free prose goes through `kit:prose-lint` before it is opened |
 | pr | the PR body's free prose goes through `kit:prose-lint` before delivery |
 | to-questionnaire | the questionnaire's free prose goes through `kit:prose-lint` before handover |
+
+`setup-pre-commit` is no longer tracked: upstream removed it in `1320975ca8` (2026-12-14, "Remove the setup-pre-commit skill", #1602), and the kit still needs it (`kit:guardrail-engineer` preloads it, `kit:guardrails-bootstrap` uses it for JS and TS). The kit keeps the copy from `1fffdf0c54d9` unchanged, under the same MIT notice; it is out of `upstream.json`, so `vendor` and `diff` no longer touch it.
 
 Nested attribution: `pr` contains text from Dex Horthy's `show-me` skill (humanlayer/skills, MIT); see `plugins/kit/skills/pr/CREDITS.md` and NOTICE.
 

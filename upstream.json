@@ -3,8 +3,8 @@
     "mattpocock/skills": {
       "url": "https://github.com/mattpocock/skills",
       "license": "MIT",
-      "sha": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
-      "date": "2026-12-09",
+      "sha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "date": "2026-12-19",
       "exclude": [
         "agents/openai.yaml"
       ],
@@ -29,7 +29,6 @@
         "writing-for-agents": "skills/productivity/writing-for-agents",
         "software-factory": "skills/in-progress/software-factory",
         "git-guardrails-claude-code": "skills/misc/git-guardrails-claude-code",
-        "setup-pre-commit": "skills/misc/setup-pre-commit",
         "setup-ts-deep-modules": "skills/in-progress/setup-ts-deep-modules",
         "grilling": "skills/productivity/grilling",
         "grill-me": "skills/productivity/grill-me",
