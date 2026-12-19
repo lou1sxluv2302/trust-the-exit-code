@@ -1972,6 +1972,66 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual(code, 1)
 
 
+class ClosedStreamTest(unittest.TestCase):
+    """A closed stdin, stdout or stderr (Python then has sys.stdin/stdout/stderr = None) must not turn a block into
+    exit 1 (fail-open) or make `usage` exit 2. The child sets the stream to None the way Python does for a closed
+    fd, then runs guard.py as __main__, so it behaves the same on Windows and POSIX (a real `>&-` was checked by hand)."""
+
+    LAUNCHER = ("import runpy, sys\n"
+                "guard, mode, closed = sys.argv[1:4]\n"
+                "for name in closed.split(','):\n"
+                "    setattr(sys, name, None)\n"
+                "sys.argv = ['guard.py', mode]\n"
+                "runpy.run_path(guard, run_name='__main__')\n")
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self._tmp.name)
+        git(self.project, "init", "-q")
+        (self.project / ".claude").mkdir()
+        (self.project / ".claude/guardrails.json").write_text(
+            json.dumps({"protected": ["data/**"], "usage_log": True}), encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def run_guard(self, mode: str, closed: str, event: dict | None) -> subprocess.CompletedProcess:
+        stdin = None if "stdin" in closed else json.dumps(event)
+        return subprocess.run([sys.executable, "-c", self.LAUNCHER, str(GUARD), mode, closed], input=stdin,
+                              capture_output=True, text=True, cwd=self.project)
+
+    def event(self, mode: str) -> dict:
+        if mode == "usage":
+            return {"cwd": str(self.project), "tool_name": "Skill", "tool_input": {"skill": "kit:tdd"}}
+        return {"cwd": str(self.project), "tool_input": {"file_path": str(self.project / "data/x.csv")}}
+
+    def test_protected_path_still_blocks_with_stdout_or_stderr_closed(self) -> None:
+        for closed in ("stdout", "stderr", "stdout,stderr"):
+            with self.subTest(closed=closed):
+                result = self.run_guard("pre", closed, self.event("pre"))
+                self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_post_and_stop_never_exit_1_with_stdout_or_stderr_closed(self) -> None:
+        for mode in ("post", "stop"):
+            for closed in ("stdout", "stderr"):
+                with self.subTest(mode=mode, closed=closed):
+                    result = self.run_guard(mode, closed, self.event(mode))
+                    self.assertIn(result.returncode, (0, 2), result.stderr)
+
+    def test_closed_stdin_is_an_unreadable_event(self) -> None:
+        for mode in ("pre", "post", "stop"):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.run_guard(mode, "stdin", None).returncode, 2)
+        result = self.run_guard("usage", "stdin", None)
+        self.assertEqual(result.returncode, 1, result.stderr)
+
+    def test_usage_never_exits_2_with_any_stream_closed(self) -> None:
+        for closed in ("stdin", "stdout", "stderr", "stdin,stdout,stderr"):
+            with self.subTest(closed=closed):
+                result = self.run_guard("usage", closed, self.event("usage"))
+                self.assertIn(result.returncode, (0, 1), result.stderr)
+
+
 class WorktreeLayoutTest(unittest.TestCase):
     """The main checkout is found from git's own worktree list, never guessed from the git dir's location."""
 

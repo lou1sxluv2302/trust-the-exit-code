@@ -959,7 +959,12 @@ def main(argv: list[str]) -> int:
     if mode == "usage-report":
         return usage_report(argv[2:])
     if mode == "usage":
-        return usage(sys.stdin.buffer.read())
+        try:
+            data = sys.stdin.buffer.read()
+        except Exception as error:  # noqa: BLE001 - a closed stdin (None) or a failed read: usage never exits 2
+            print(f"Guardrails usage log: cannot read the event ({type(error).__name__}); not written.", file=sys.stderr)
+            return 1
+        return usage(data)
     if mode not in ("pre", "post", "stop"):
         print(f"usage: guard.py pre|post|stop|usage|usage-report (got {mode!r})", file=sys.stderr)
         return 1
@@ -1020,8 +1025,17 @@ def run(argv: list[str]) -> int:
         return 2
 
 
+def configure_streams() -> None:
+    """Messages name paths; in a Windows locale (cp1252) printing a non-ASCII name would raise, and usage-report
+    prints names from the log. A closed stream is None, and anything else that cannot be reconfigured is left as it
+    is: this runs before run()'s fail-closed wrapper, so it must never raise."""
+    for stream in (sys.stderr, sys.stdout):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001 - None (closed fd) or a stream without reconfigure
+            pass
+
+
 if __name__ == "__main__":
-    # Messages name paths; in a Windows locale (cp1252) printing a non-ASCII name would raise.
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # usage-report prints names from the log
+    configure_streams()
     sys.exit(run(sys.argv))
