@@ -815,6 +815,29 @@ class FieldsTest(unittest.TestCase):
         self.skill("argument-hint: x\nuser-invocable: false\ncontext: fork\nagent: Explore\nlicense: MIT\nmetadata:\n  a: b")
         self.assertNone("unknown skill field")
 
+    def test_a_skill_field_in_an_agent_says_it_belongs_to_skills(self) -> None:
+        self.agent("disable-model-invocation: true")
+        self.assertOne("WARN", "disable-model-invocation: unknown agent field (a skill field; agents do not read it)")
+        self.assertNone("did you mean")
+
+    def test_an_agent_field_in_a_skill_says_it_belongs_to_agents(self) -> None:
+        self.skill("disallowedTools: Bash")
+        self.assertOne("WARN", "alpha/SKILL.md: disallowedTools: unknown skill field (an agent field; skills do not read it)")
+        self.assertNone("did you mean")
+
+    def test_unbalanced_parentheses_in_skill_tools_are_an_error_naming_the_field(self) -> None:
+        for field, value in (("allowed-tools", "Read) Frob, Nope"), ("allowed-tools", "Bash(git status, Read"), ("disallowed-tools", "Bash(git status, Read")):
+            self.skill(f"{field}: {value}")
+            self.assertOne("ERROR", f"{field}: unbalanced parentheses")
+        self.skill("allowed-tools: Read, Bash(git status*)")
+        self.assertNone("unbalanced")
+
+    def test_skill_background_must_be_a_boolean(self) -> None:
+        self.skill("background: maybe")
+        self.assertOne("ERROR", "SKILL.md: background: 'maybe' is not a boolean")
+        self.skill("background: true")
+        self.assertNone("background:")
+
     def test_agent_color_outside_the_documented_set_fails(self) -> None:
         self.agent("color: teal")
         self.assertOne("ERROR", "color: 'teal' is not one of red")
