@@ -1715,6 +1715,151 @@ class NeverCrashesTest(unittest.TestCase):
                 self.assertIn(code, (0, 2), f"seed={seed} iteration={number} mode={mode} event={event!r} -> {code}\n{message}")
 
 
+class UsageLogTest(unittest.TestCase):
+    """`guard.py usage` appends one JSON line per Skill or Agent call to <git common dir>/kit-usage.jsonl when
+    guardrails.json has "usage_log": true; `usage-report` counts them."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self._tmp.name) / "repo"
+        self.project.mkdir()
+        git(self.project, "init", "-q", "-b", "main")
+        (self.project / ".claude").mkdir()
+        self.write_config({"usage_log": True})
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write_config(self, config: dict) -> None:
+        (self.project / ".claude/guardrails.json").write_text(json.dumps(config), encoding="utf-8")
+
+    @property
+    def log(self) -> Path:
+        return Path(git(self.project, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "kit-usage.jsonl"
+
+    def call(self, tool: str, name: str | None, **extra: str) -> subprocess.CompletedProcess:
+        """The payloads observed with Claude Code 2.1.353: Skill has tool_input.skill, Agent has tool_input.subagent_type."""
+        tool_input = {"skill": name} if tool == "Skill" else {"description": "d", "prompt": "p", "subagent_type": name}
+        event = {"cwd": str(self.project), "session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": tool,
+                 "tool_input": tool_input, "tool_use_id": "toolu_1", **extra}
+        return subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event), capture_output=True, text=True)
+
+    def report(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(GUARD), "usage-report", *args], cwd=self.project, capture_output=True, text=True)
+
+    def lines(self) -> list[dict]:
+        text = self.log.read_text(encoding="utf-8")
+        self.assertTrue(text.endswith("\n"))
+        return [json.loads(line) for line in text.splitlines()]
+
+    def test_template_wires_usage_for_skill_and_agent(self) -> None:
+        entries = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+        found = [e for e in entries if e["matcher"] == "Skill|Agent"]
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["hooks"], [{"type": "command", "command": 'python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py usage'}])
+
+    def test_off_by_default_writes_nothing(self) -> None:
+        for config in ({}, {"usage_log": False}):
+            self.write_config(config)
+            result = self.call("Skill", "kit:tdd")
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+            self.assertFalse(self.log.exists())
+
+    def test_invalid_type_is_a_config_error(self) -> None:
+        for bad in ("yes", 1, {}, None):
+            self.write_config({"usage_log": bad})
+            result = self.call("Skill", "kit:tdd")
+            self.assertEqual(result.returncode, 2, bad)
+            self.assertIn("usage_log", result.stderr)
+
+    def test_skill_call_is_one_json_line(self) -> None:
+        result = self.call("Skill", "kit:tdd")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        (entry,) = self.lines()
+        self.assertEqual({k: entry[k] for k in ("tool", "name", "session_id")}, {"tool": "Skill", "name": "kit:tdd", "session_id": "s1"})
+        self.assertNotIn("agent_id", entry)
+        self.assertRegex(entry["ts"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|\+00:00)$")
+
+    def test_agent_call_logs_subagent_type(self) -> None:
+        self.call("Agent", "Explore")
+        (entry,) = self.lines()
+        self.assertEqual((entry["tool"], entry["name"]), ("Agent", "Explore"))
+
+    def test_subagent_call_carries_agent_id(self) -> None:
+        self.call("Skill", "kit:tdd", agent_id="a7354ec2df058da5f", agent_type="general-purpose")
+        (entry,) = self.lines()
+        self.assertEqual(entry["agent_id"], "a7354ec2df058da5f")
+
+    def test_two_calls_two_lines(self) -> None:
+        self.call("Skill", "kit:tdd")
+        self.call("Agent", "kit:builder")
+        self.assertEqual([(e["tool"], e["name"]) for e in self.lines()], [("Skill", "kit:tdd"), ("Agent", "kit:builder")])
+
+    def test_works_from_a_subfolder_and_a_worktree_shares_the_log(self) -> None:
+        git(self.project, "config", "user.email", "t@example.com")
+        git(self.project, "config", "user.name", "t")
+        git(self.project, "add", ".claude/guardrails.json")
+        git(self.project, "commit", "-q", "-m", "x")
+        tree = Path(self._tmp.name) / "tree"
+        git(self.project, "worktree", "add", "-q", "--detach", str(tree))
+        event = {"cwd": str(tree), "session_id": "s2", "tool_name": "Skill", "tool_input": {"skill": "a"}}
+        subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event), capture_output=True, text=True)
+        self.assertEqual([e["session_id"] for e in self.lines()], ["s2"])
+
+    def test_write_failure_is_exit_1_with_one_line(self) -> None:
+        self.log.mkdir()  # a directory where the file should be
+        result = self.call("Skill", "kit:tdd")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+        self.assertIn("kit-usage.jsonl", result.stderr)
+
+    def test_no_git_dir_is_exit_1(self) -> None:
+        with tempfile.TemporaryDirectory() as bare:
+            (Path(bare) / ".claude").mkdir()
+            (Path(bare) / ".claude/guardrails.json").write_text('{"usage_log": true}', encoding="utf-8")
+            event = {"cwd": bare, "session_id": "s", "tool_name": "Skill", "tool_input": {"skill": "a"}}
+            env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(bare).parent)}
+            result = subprocess.run([sys.executable, str(GUARD), "usage"], input=json.dumps(event), capture_output=True, text=True, env=env)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+
+    def test_unreadable_event_is_exit_1_not_2(self) -> None:
+        result = subprocess.run([sys.executable, str(GUARD), "usage"], input="not json", capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+
+    def test_report_counts_descending(self) -> None:
+        for name in ("a", "b", "b", "c", "c", "c"):
+            self.call("Skill", name)
+        self.call("Agent", "b")
+        result = self.report()
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual([line.split("\t") for line in result.stdout.splitlines()],
+                         [["3", "Skill", "c"], ["2", "Skill", "b"], ["1", "Agent", "b"], ["1", "Skill", "a"]])
+
+    def test_report_since_filters_by_date(self) -> None:
+        self.log.write_text(
+            '{"ts":"2026-01-01T00:00:00+00:00","tool":"Skill","name":"old","session_id":"s"}\n'
+            '{"ts":"2026-06-01T00:00:00+00:00","tool":"Skill","name":"new","session_id":"s"}\n', encoding="utf-8")
+        result = self.report("--since", "2026-03-01")
+        self.assertEqual(result.stdout.splitlines(), ["1\tSkill\tnew"])
+        self.assertEqual(self.report("--since", "March").returncode, 1)
+
+    def test_report_without_a_log_is_a_note(self) -> None:
+        result = self.report()
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(len(result.stdout.strip().splitlines()), 1)
+        self.assertIn("kit-usage.jsonl", result.stdout)
+
+    def test_report_names_the_malformed_line(self) -> None:
+        self.call("Skill", "a")
+        with self.log.open("a", encoding="utf-8") as handle:
+            handle.write("{broken\n")
+        self.call("Skill", "b")
+        result = self.report()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("line 2", result.stderr)
+
+
 class EntryPointTest(unittest.TestCase):
     """An exception nobody foresaw still blocks: exit 1 would let the tool call through."""
 

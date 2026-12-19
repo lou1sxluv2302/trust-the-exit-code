@@ -4,13 +4,15 @@ Wire it in .claude/settings.json (see settings.json next to this file). The path
 $CLAUDE_PROJECT_DIR because hooks run in the session's current directory, which moves with `cd`:
   PreToolUse  (Edit|Write|MultiEdit|NotebookEdit): python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py pre
   PostToolUse (Edit|Write|MultiEdit):              python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py post
+  PreToolUse  (Skill|Agent):                       python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py usage
   Stop:                                            python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py stop
 
 Config: <project root>/.claude/guardrails.json
   {"protected": ["data/**", ".env*"],                 # list of globs; edits here are blocked
    "lint": {"*.py": "ruff check {file}", "*.ts": "npx eslint {file}"},  # run after each edit
    "review_gate": {"base": "main"},                    # opt-in: no stopping with unreviewed commits
-   "prose_lint": {"scan": "/abs/path/to/viet-nhu-nguoi/scripts/scan.py"}}  # opt-in: lint long replies
+   "prose_lint": {"scan": "/abs/path/to/viet-nhu-nguoi/scripts/scan.py"},  # opt-in: lint long replies
+   "usage_log": true}                                  # opt-in: log every Skill and Agent call
 Keys starting with "_" (for example "_comment") are ignored; any other unknown key is an error.
 
 Project context: the project root is `git rev-parse --show-toplevel` run from the event's cwd (so a
@@ -78,6 +80,13 @@ project root; the only way the hook finds it), vi_max (30), en_min (80), min_wor
 budget for all the tools of a Stop; a tool still running when it runs out is killed with its child processes.
 The review gate message comes first when both fail.
 
+Usage log: with "usage_log": true, `guard.py usage` (PreToolUse on Skill|Agent) appends one line of JSON to
+<git common dir>/kit-usage.jsonl (inside .git, never committed, shared by worktrees): ts (UTC, ISO 8601), tool ("Skill" or
+"Agent"), name (tool_input.skill, or tool_input.subagent_type; null when an Agent call names none), session_id, and agent_id
+when the call came from a subagent. It never blocks: a failure to write is one line on stderr and exit 1 (visible, the call
+goes on); only an invalid config is exit 2, like in every mode. `guard.py usage-report [--since YYYY-MM-DD]` prints
+"count<TAB>tool<TAB>name", most used first; a line of the log that is not a record is named by its number (exit 1).
+
 Scope: "protected" stops Claude's file-editing tools only. A shell command (Bash/PowerShell) can
 still write there; deny those with permission rules or keep the data outside the repo.
 """
@@ -95,10 +104,11 @@ import sys
 import tempfile
 import time
 import unicodedata
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-KNOWN_KEYS = {"protected", "lint", "review_gate", "prose_lint"}
+KNOWN_KEYS = {"protected", "lint", "review_gate", "prose_lint", "usage_log"}
 PROSE_DEFAULTS = {"min_words": 40, "vi_max": 30, "en_min": 80, "timeout_s": 90}
 PROSE_RANGES = {"min_words": (1, 10**6), "vi_max": (0, 100), "en_min": (0, 100), "timeout_s": (1, 110)}  # 110: under the 120 s Stop hook timeout
 SLOP_GUARD = "slop-guard==0.5.0"
@@ -218,6 +228,8 @@ def validate(config: object) -> dict:
                               "Remove the key to turn the gate off")
     if "prose_lint" in config:
         validate_prose_lint(config["prose_lint"])
+    if "usage_log" in config and not isinstance(config["usage_log"], bool):
+        raise ConfigError(f"usage_log must be true or false, got {config['usage_log']!r}. Remove the key to turn the log off")
     return config
 
 
@@ -820,10 +832,89 @@ def stop(ctx: Context, event: dict) -> int:
     return review_gate(ctx) or prose_gate(ctx, event)
 
 
+USAGE_LOG = "kit-usage.jsonl"
+
+
+def usage_log_path(root: Path) -> Path | None:
+    common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(common) / USAGE_LOG if common else None
+
+
+def usage(argv_event: bytes) -> int:
+    """Append one record for a Skill or Agent call. Exit 1 (never 2) on any failure other than a bad config:
+    the log is a convenience and must not stop the call."""
+    try:
+        event = json.loads(argv_event.decode("utf-8") or "{}")
+        if not isinstance(event, dict):
+            raise ValueError("expected a JSON object")
+        cwd = event.get("cwd")
+        root = find_root(Path(cwd if isinstance(cwd, str) and "\x00" not in cwd else "."))
+        ctx = Context(root, find_config(root))
+        try:
+            ctx.load()
+        except ConfigError as error:
+            return report(ctx, error)
+        if not ctx.config.get("usage_log"):
+            return 0
+        tool = event.get("tool_name")
+        tool_input = event.get("tool_input")
+        tool_input = tool_input if isinstance(tool_input, dict) else {}
+        name = tool_input.get("skill" if tool == "Skill" else "subagent_type")
+        record = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tool": tool,
+                  "name": name if isinstance(name, str) else None, "session_id": event.get("session_id")}
+        if isinstance(event.get("agent_id"), str):
+            record["agent_id"] = event["agent_id"]
+        log = usage_log_path(root)
+        if log is None:
+            raise OSError(f"{root} is not in a git repository, so there is no place for {USAGE_LOG}")
+        with log.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(record, separators=(",", ":"), ensure_ascii=False) + "\n")
+        return 0
+    except Exception as error:  # noqa: BLE001 - visible but non-blocking, whatever went wrong
+        print(f"Guardrails usage log: not written ({type(error).__name__}: {str(error)[:200]})", file=sys.stderr)
+        return 1
+
+
+def usage_report(args: list[str]) -> int:
+    since = None
+    if args:
+        if len(args) != 2 or args[0] != "--since" or not re.fullmatch(r"\d{4}-\d\d-\d\d", args[1]):
+            print("usage: guard.py usage-report [--since YYYY-MM-DD]", file=sys.stderr)
+            return 1
+        since = args[1]
+    log = usage_log_path(find_root(Path(".")))
+    if log is None:
+        print("usage-report: not in a git repository, so there is no log.", file=sys.stderr)
+        return 1
+    if not log.is_file():
+        print(f"No usage log yet ({log.as_posix()}); set \"usage_log\": true in .claude/guardrails.json to start one.")
+        return 0
+    counts: dict[tuple[str, str], int] = {}
+    for number, line in enumerate(log.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        try:
+            record = json.loads(line)
+            ts, tool, name = record["ts"], record["tool"], record["name"]
+            if not isinstance(ts, str) or not isinstance(tool, str) or not (name is None or isinstance(name, str)):
+                raise ValueError("ts and tool must be strings, name a string or null")
+        except (ValueError, KeyError, TypeError) as error:
+            print(f"usage-report: {log.as_posix()} line {number} is not a usage record ({error})", file=sys.stderr)
+            return 1
+        if since is None or ts[:10] >= since:
+            key = (tool, name if name is not None else "(none)")
+            counts[key] = counts.get(key, 0) + 1
+    for (tool, name), count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
+        print(f"{count}\t{tool}\t{name}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     mode = argv[1] if len(argv) > 1 else ""
+    if mode == "usage-report":
+        return usage_report(argv[2:])
+    if mode == "usage":
+        return usage(sys.stdin.buffer.read())
     if mode not in ("pre", "post", "stop"):
-        print(f"usage: guard.py pre|post|stop (got {mode!r})", file=sys.stderr)
+        print(f"usage: guard.py pre|post|stop|usage|usage-report (got {mode!r})", file=sys.stderr)
         return 1
     try:
         # Claude Code sends UTF-8; sys.stdin would decode with the locale (cp1252 on Windows) and garble
