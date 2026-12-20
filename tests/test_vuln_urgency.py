@@ -16,7 +16,8 @@ import time
 import unittest
 from pathlib import Path
 
-import test_vuln_scan as base
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # also importable as tests.test_vuln_urgency
+import test_vuln_scan as base  # noqa: E402
 
 KEV = Path(__file__).resolve().parent / "fixtures/kev_sample.json"
 
