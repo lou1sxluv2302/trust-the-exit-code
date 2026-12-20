@@ -18,6 +18,7 @@ import check_kit  # noqa: E402
 GOOD_SKILL = "---\nname: {name}\ndescription: Does a thing.\n---\n\nBody.\n"
 GOOD_AGENT = "---\nname: {name}\ndescription: An agent.\ntools: Read, Grep\nskills:\n  - kit:alpha\n---\n\nBody.\n"
 
+CHECKOUT_LINE = "First run `git checkout --detach <commit>`."
 COORDINATOR = "---\nname: coordinator\ndescription: Routes.\ntools: {tools}\n---\n\nBody.\n"
 
 
@@ -142,9 +143,44 @@ class CheckKitTest(unittest.TestCase):
         self.assertFailsWith("missing from the workflow diagram")
 
     def test_worktree_isolation_without_memory_passes(self) -> None:
-        agent = GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nisolation: worktree")
+        agent = GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nisolation: worktree").replace("Body.", CHECKOUT_LINE)
         self.repo.write("plugins/kit/agents/probe.md", agent)
         self.assertEqual(self.repo.errors(), [])
+
+    def test_worktree_isolation_without_checkout_fails_in_frontmatter(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nisolation: worktree"))
+        self.assertFailsWith("plugins/kit/agents/probe.md: sets or asks for isolation: worktree but never says to check out the commit")
+        self.assertFailsWith("git checkout --detach <commit>")
+
+    def test_worktree_isolation_with_checkout_passes(self) -> None:
+        agent = GOOD_AGENT.format(name="probe").replace("Read, Grep", "Read, Grep\nisolation: worktree").replace("Body.", "First run `git checkout --detach <commit>`.")
+        self.repo.write("plugins/kit/agents/probe.md", agent)
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_worktree_isolation_in_a_skill_body_needs_a_checkout(self) -> None:
+        body = 'Spawn adversaries, each with `isolation: "worktree"`.\n'
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + body)
+        self.assertFailsWith("plugins/kit/skills/alpha/SKILL.md: sets or asks for isolation: worktree")
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + body + "Then `git checkout --detach <commit>`.\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_worktree_isolation_in_a_forked_skill_is_exempt(self) -> None:
+        self.repo.write("upstream.json", json.dumps({"sources": {"o/r": {"sha": "a" * 40, "skills": {"alpha": {}}}}}))
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Use `isolation: worktree`.\n")
+        self.assertEqual([e for e in self.repo.errors() if "isolation" in e], [])
+
+    def test_file_without_isolation_mention_is_untouched(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Run the thing in isolation.\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_interrogate_as_of_f088373_fails_and_head_passes(self) -> None:
+        """The real past mistake: interrogate asked for worktrees without saying to check out the commit."""
+        old = (Path(__file__).parent / "fixtures" / "interrogate_f088373.md").read_text(encoding="utf-8")
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", old.replace("name: interrogate", "name: alpha", 1))
+        self.assertFailsWith("sets or asks for isolation: worktree but never says to check out the commit")
+        head = (Path(__file__).resolve().parents[1] / "plugins/kit/skills/interrogate/SKILL.md").read_text(encoding="utf-8")
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", head.replace("name: interrogate", "name: alpha", 1))
+        self.assertEqual([e for e in self.repo.errors() if "worktree" in e], [])
 
     def test_agent_external_skill_passes(self) -> None:
         self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe").replace("kit:alpha", "simplify"))
@@ -590,6 +626,7 @@ class CheckKitTest(unittest.TestCase):
 
     def test_boolean_words_turn_off_what_yaml_turns_off(self) -> None:
         self._agent_with("tools: Read, Grep", "memory: off\nisolation: worktree")
+        self.repo.write("plugins/kit/agents/probe.md", self.repo.root.joinpath("plugins/kit/agents/probe.md").read_text(encoding="utf-8").replace("Body.", CHECKOUT_LINE))
         self.assertEqual(self.repo.errors(), [])
         self._agent_with("tools: Read, Grep", "memory: on\nisolation: worktree")
         self.assertFailsWith("memory with isolation: worktree")

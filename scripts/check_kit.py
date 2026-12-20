@@ -1076,6 +1076,36 @@ def check_prose_lint(kit: Kit) -> list[Finding]:
     return out
 
 
+# A subagent with `isolation: worktree` starts on the repository's default branch, not on
+# the caller's HEAD, so a brief that does not say "check out the commit first" reviews
+# the wrong code (interrogate did this until 712fb1d; adversarial-reviewer already says it).
+WORKTREE_RE = re.compile(r"""isolation:\s*["']?worktree""")
+CHECKOUT_RE = re.compile(r"git (?:checkout|switch)\b")
+
+
+def check_worktree_checkout(kit: Kit) -> list[Finding]:
+    """Kit-written agent and skill files that set or ask for worktree isolation must say how to reach the commit.
+
+    Forked skills (upstream.json) are exempt like in the em-dash rule: their text is third-party and
+    re-vendoring would drop an edit, so a fork that needs this appends a local addition instead.
+    """
+    root, out = kit.root, []
+    forked_dirs = {kit.plugin / "skills" / name for name in kit.forked}
+    files = list((kit.plugin / "agents").glob("*.md")) + list((kit.plugin / "skills").rglob("*.md"))
+    for path in sorted(files):
+        if any(d in path.parents for d in forked_dirs):
+            continue
+        text = path.read_text(encoding="utf-8")
+        front = frontmatter_lines(text)
+        body = text if front is None else "\n".join(_split_lines(text)[len(front) + 2:])
+        asks = (parse_frontmatter(text) or {}).get("isolation") == "worktree" or WORKTREE_RE.search(body)
+        if asks and not CHECKOUT_RE.search(text):
+            out.append(Finding("ERROR", _rel(root, path),
+                               "sets or asks for isolation: worktree but never says to check out the commit; "
+                               "a worktree starts on the default branch: tell the agent to run `git checkout --detach <commit>` first"))
+    return out
+
+
 # One ordered list: adding a rule is one function taking the Kit plus one entry here.
 RULES = [
     check_json,
@@ -1090,6 +1120,7 @@ RULES = [
     check_pinned_actions,
     check_roster,
     check_prose_lint,
+    check_worktree_checkout,
 ]
 
 
