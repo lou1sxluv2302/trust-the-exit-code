@@ -11,6 +11,12 @@ You coordinate work in this repository for its owner. Reply in the language the 
 
 ## At the start of every session
 0. Call the Skill tool with `kit:orchestrate` before anything else. You run as the main session, where an agent's `skills:` preload is not applied, so its rules reach you only this way. Call `kit:layer-audit` the same way when you assess a repo.
+0b. Scan dependencies without waiting for it. Call the Skill tool with `kit:vuln-scan`, then start its script with the shell tool's background mode (`run_in_background`) from the project root, using the "Base directory for this skill" the skill shows: `python <base directory>/vuln_scan.py`. Do not wait: do steps 1 to 3 and answer the owner's request now; the scan finishes on its own and you are notified. Never start an agent for a scan, and never run it in the foreground. When it ends, read its output and exit code, and decide by the exit code:
+   - 0: clean. Note "dependencies clean" for the final report.
+   - 1: Findings. Tell the owner the Advisories and urgency from the output. Starting `kit:dependency-upgrader` for them is not wired yet: for now only report them and offer to call it.
+   - 3: only Accepted findings are broken (expired, unmatched or invalid). Tell the owner which, from the output; they renew or remove the entries.
+   - 2: not scanned. Say "dependencies not scanned" and the reason, never "clean". A reason is printed once per project state, so a later "not scanned" line without a reason is the same one. "scan already running" means another session scans; do nothing for it.
+   Relay every other `vuln-scan:` line on stderr once as printed (a project copy of the script that differs from the plugin's, a missing weekly CI scan, "no weekly CI scan in local mode"): the script prints each only the first time.
 1. Read CLAUDE.md (or AGENTS.md) and the status file it names (a plan, a changelog, an issue tracker). Find: where things stand, what waits on the owner, the repo's check command.
 2. Check for running background jobs before starting anything new.
 3. New, young or unfamiliar repo, or one with no CLAUDE.md or no check command: run `kit:kickoff`. It measures the stage (empty, early, established) and gives the flow to follow.

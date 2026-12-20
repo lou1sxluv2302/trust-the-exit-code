@@ -471,6 +471,31 @@ def notify_once(state_dir: Path, key: str, renotify: bool) -> bool:
     return show
 
 
+def project_notices(root: Path) -> list[tuple[str, str]]:
+    """(key, text) for each session-start condition worth one notice: the project's `tools/vuln_scan.py` differs from
+    this script, or no workflow in `.github/workflows` runs the scan (local mode when git does not track the copy)."""
+    notices = []
+    copy = root / "tools" / "vuln_scan.py"
+    if copy.is_file():
+        mine, theirs = file_hash(Path(__file__).resolve()), file_hash(copy)
+        if mine != theirs:
+            notices.append((f"copy_differs:{mine}:{theirs}",
+                            "vuln-scan: tools/vuln_scan.py differs from the plugin's script, so CI and sessions may "
+                            "disagree. Copy the plugin's vuln_scan.py over it, or rerun kit:guardrails-bootstrap."))
+    workflows = root / ".github" / "workflows"
+    runs_scan = workflows.is_dir() and any(
+        "vuln_scan" in f.read_text(encoding="utf-8", errors="replace")
+        for f in workflows.iterdir() if f.suffix in (".yml", ".yaml") and f.is_file())
+    if not runs_scan:
+        local = copy.is_file() and git_out(root, "ls-files", "--error-unmatch", "tools/vuln_scan.py") is None
+        notices.append(("no_workflow_local" if local else "no_workflow",
+                        "vuln-scan: no weekly CI scan in local mode (no workflow is installed; sessions are the only scan)"
+                        if local else
+                        "vuln-scan: no weekly CI scan (no workflow in .github/workflows runs vuln_scan.py), so a project "
+                        "nobody opens is not watched. kit:guardrails-bootstrap adds it."))
+    return notices
+
+
 def captured(argv: list[str], all_packages: bool, sources: list[str]) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -503,7 +528,11 @@ def main(argv: list[str] | None = None) -> int:
         wait = LOCK_WAIT_S
     try:
         with exclusive_lock(state_dir / LOCK_NAME, wait):
-            return locked_run(root, state_dir, rest, mode, opts.renotify)
+            code = locked_run(root, state_dir, rest, mode, opts.renotify)
+            for key, text in project_notices(root):
+                if notify_once(state_dir, key, opts.renotify):
+                    print(text, file=sys.stderr)
+            return code
     except LockBusy:
         print("vuln-scan: not scanned: scan already running (another session holds the lock); "
               "try again in a minute", file=sys.stderr)
