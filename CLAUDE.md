@@ -11,7 +11,6 @@ Claude Code plugin marketplace with one plugin, `kit` (`plugins/kit/`): agents a
 - Try the plugin without installing: `claude --plugin-dir plugins/kit`
 
 ## Rules and what enforces them
-## Rules and what enforces them
 Mechanism detail lives in the docstring or comment of each enforcer; read it before changing a check.
 
 | Rule | Enforced by |
