@@ -61,7 +61,7 @@ A published record of one vulnerability in a package. Its ids from different dat
 _Avoid_: CVE (for the record itself), vulnerability alert
 
 **Finding**:
-An **Advisory** that applies to a dependency version a project actually uses. Urgency, deadlines and **Accepted findings** belong to a **Finding**, not to an id.
+An **Advisory** that applies to a dependency version one lockfile of a project resolves to. The same **Advisory** in three lockfiles is three **Findings**. Urgency, deadlines and **Accepted findings** belong to a **Finding**, not to an id.
 _Avoid_: CVE error, vuln, hit
 
 **Accepted finding**:
