@@ -774,6 +774,54 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/skills/vuln-scan/other.py", "# gh pr merge\n")
         self.assertFailsWith("vuln-scan/other.py: mentions `gh pr merge`")
 
+    def test_gh_pr_merge_evasions_are_found(self) -> None:
+        cases = {
+            "list_form.py": 'subprocess.run(["gh", "pr", "merge", n, "--squash"])\n',
+            "list_multiline.py": 'cmd = [\n    "gh",\n    "pr",\n    "merge",\n]\n',
+            "quoted.sh": 'gh "pr" merge 5 --squash\n',
+            "single_quoted.sh": "gh 'pr' 'merge' 5\n",
+            "continuation.sh": "gh pr \\\n  merge 5 --squash\n",
+            "crlf_continuation.sh": "gh pr \\\r\n  merge 5\n",
+            "powershell.ps1": "gh pr `\n  merge 5\n",
+            "api.sh": "gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=squash\n",
+            "api_split.sh": "gh api \\\n  -X PUT repos/o/r/pulls/5/merge\n",
+            "graphql.sh": "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'\n",
+        }
+        for name, text in cases.items():
+            with self.subTest(name=name):
+                self.setUp()
+                self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+                self.repo.write("plugins/kit/skills/alpha/" + name, text)
+                self.assertFailsWith(f"alpha/{name}: mentions")
+                self.tearDown()
+
+    def test_gh_pr_merge_in_utf16_with_a_bom_is_found(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        path = self.repo.write("plugins/kit/skills/alpha/run.ps1", "x")
+        path.write_bytes("gh pr merge 5 --squash\r\n".encode("utf-16"))
+        self.assertFailsWith("alpha/run.ps1: mentions")
+
+    def test_a_file_that_cannot_be_decoded_is_reported_not_skipped(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.repo.write("plugins/kit/skills/alpha/blob.bin", "x").write_bytes(b"gh pr merge\xff\xfe\x80")
+        self.assertFailsWith("alpha/blob.bin: cannot be read as UTF-8")
+
+    def test_gh_pr_merge_in_a_skipped_directory_is_not_scanned(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.repo.write("plugins/kit/skills/alpha/__pycache__/x.pyc", "gh pr merge\n")
+        self.repo.write("plugins/kit/skills/alpha/__pycache__/y.pyc", "ok").write_bytes(b"\xff\xfe\x80")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_ordinary_gh_and_merge_text_is_not_flagged(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha")
+                        + "Run gh pr list, then gh pr view 5. A merge conflict is not a pull request merge.\n"
+                        + "gh api repos/o/r/pulls/5/comments\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_the_real_merge_script_passes_the_merge_rule(self) -> None:
+        found = check_kit.check(Path(__file__).resolve().parents[1])
+        self.assertEqual([str(f) for f in found if "merge_gate.py" in str(f) and "mentions" in str(f)], [])
+
     def test_prose_lint_skill_without_report_writer_reference_fails(self) -> None:
         self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", GOOD_SKILL.format(name="orchestrate"))
         self.assertFailsWith("must reference kit:prose-lint")

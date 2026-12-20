@@ -1107,21 +1107,42 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
 
 
 # The merge script is the only thing in the kit that may merge a pull request: it holds the checks. Any other plugin
-# file carrying the command text could be a second, unchecked way to merge.
-MERGE_RE = re.compile(r"\bgh\s+pr\s+merge\b", re.I)
+# file carrying the command could be a second, unchecked way to merge. The text is read after quotes, commas, brackets
+# and line continuations (backslash, or backtick in PowerShell) are turned into spaces, so the list form
+# `["gh", "pr", "merge"]`, `gh "pr" merge` and a command split over lines are the same as `gh pr merge`; `gh api` on a
+# `/pulls/<n>/merge` path and the GraphQL `mergePullRequest` mutation merge too. A variable that holds the word is not
+# found: this reads text, it does not run the code.
+MERGE_RE = re.compile(r"\bgh\s+pr\s+merge\b|\bgh\s+api\b[^\n]*?\bpulls/[^\s/]+/merge\b|\bmergePullRequest\b", re.I)
 MERGE_SCRIPT = "skills/vuln-scan/merge_gate.py"
+CONTINUATION_RE = re.compile(r"[\\`][ \t\r]*\n")
+PUNCTUATION_RE = re.compile(r"[\"',\[\]()]")
+
+
+def read_for_merge_scan(path: Path) -> str | None:
+    """The file's text (UTF-8, or UTF-16 when it starts with a BOM); None when it cannot be decoded."""
+    raw = path.read_bytes()
+    try:
+        if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+            return raw.decode("utf-16")
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
 
 
 def check_merge_only_in_gate(kit: Kit) -> list[Finding]:
     out = []
     for path in sorted(kit.plugin.rglob("*")):
-        if not path.is_file() or path.relative_to(kit.plugin).as_posix() == MERGE_SCRIPT:
+        rel = path.relative_to(kit.plugin)
+        if SKIP_DIRS & set(rel.parts) or not path.is_file() or rel.as_posix() == MERGE_SCRIPT:
             continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+        text = read_for_merge_scan(path)
+        if text is None:
+            out.append(Finding("ERROR", _rel(kit.root, path),
+                               "cannot be read as UTF-8 (or UTF-16 with a BOM), so it cannot be checked for a pull request "
+                               "merge: save it as UTF-8"))
             continue
-        if MERGE_RE.search(text):
+        flat = PUNCTUATION_RE.sub(" ", CONTINUATION_RE.sub(" ", text))
+        if MERGE_RE.search(flat):
             out.append(Finding("ERROR", _rel(kit.root, path),
                                f"mentions `gh pr merge`; only {MERGE_SCRIPT} may (it holds the merge checks): "
                                "call merge_gate.py instead"))
