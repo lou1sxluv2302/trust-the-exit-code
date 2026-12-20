@@ -10,14 +10,15 @@ Opinions are cheap; a failing command is not. This review keeps only findings so
 ## 1. Frame
 
 - **Scope**: what the user names; otherwise the branch diff from its merge base with the default branch, plus uncommitted changes.
+- **Commit**: the sha the adversaries check out and name in their status line: HEAD, or, when the scope has uncommitted changes, the sha `git stash create` prints (a commit of the working tree that touches neither the stash list nor the files; untracked files are not in it, so list them in the brief).
 - **Intent**: one or two sentences restating what the change is meant to do, from the user's message, commits and PR description. Ask if it is unclear; a review against the wrong intent is noise.
 - **Mode**: `full` (default) or `small-change` when the diff is a few lines and the question is "what else could this break".
 
 ## 2. Fan out (full mode)
 
-Spawn 2-3 adversaries in parallel with the Agent tool, each with `isolation: "worktree"` (copy uncommitted changes into the worktree) and a different angle: (a) inputs and edge cases, (b) state, concurrency, ordering and failure paths, (c) callers, contracts and compatibility. Give each the scope, the intent and this brief:
+Spawn 2-3 adversaries in parallel with the Agent tool, each with `isolation: "worktree"` and a different angle: (a) inputs and edge cases, (b) state, concurrency, ordering and failure paths, (c) callers, contracts and compatibility. Give each the scope, the intent, the commit and this brief:
 
-> Break this change. Prove each finding with a run against the real code: a failing test, a repro script, or command output that shows the wrong behaviour. Keep repros in your worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run, including style, naming and hypothetical future risks. Start your report with one status line: `PASS <commit>` when you found nothing after trying, `ISSUES <commit>` with every finding you can prove, or `BLOCKED` with what stopped you. No findings is a valid result only as `PASS` with the commit you checked.
+> Your worktree starts on the default branch, not on the change: first run `git checkout --detach <commit>`. Break this change. Prove each finding with a run against the real code: a failing test, a repro script, or command output that shows the wrong behaviour. Keep repros in your worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run, including style, naming and hypothetical future risks. Start your report with one status line: `PASS <commit>` when you found nothing after trying, `ISSUES <commit>` with every finding you can prove, or `BLOCKED` with what stopped you. No findings is a valid result only as `PASS` with the commit you checked.
 
 ## 3. Blast radius (small-change mode)
 

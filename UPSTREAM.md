@@ -40,6 +40,6 @@ Not vendored. Condensed rewrites for Claude Code, without the Cursor-only parts 
 | verify-setup | `create-verification-skill`, `maintain-verification-skill` |
 | formal-check | `create-formal-verification-skill` |
 | interrogate | `interrogate`, `blast-radius`; status lines and gap rule from `swarm` |
-| orchestrate (worker-result rule) | `swarm` (status lines, drop and retry once, a gap is never a pass; see docs/research/swarm.md) |
+| orchestrate (worker-result rule) | `swarm`, read 2026-12-20 at the same commit (status lines, drop and retry once, a gap is never a pass; see docs/research/swarm.md) |
 
 `layer-audit`, `guardrails-bootstrap` and `runtime-guards` are new; the seven layers come from Lauren Tan's AI Engineer talk "All Code Is Slop (Except Mine)" (https://ai.engineer/code/2026/talks/lauren-tan).

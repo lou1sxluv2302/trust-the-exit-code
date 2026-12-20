@@ -34,7 +34,7 @@ Route any change to what people see, including UI declared in config (dashboard 
 ## 4. Settle facts before reporting
 
 - A finding without evidence is a lead, not a fact. Run the search or command that settles it before it reaches the owner, a commit message or a PR.
-- Every worker result opens with a status: `PASS` (done, nothing wrong, with the commit or files it checked), `ISSUES` (every problem it can prove, not only the first) or `BLOCKED` (what stopped it). A result with no status, or missing what its brief required (the commit, the method, the evidence format), is dropped and the worker is briefed again once. A second miss is a **gap**: it goes into the final report under Not verified, and a gap is never a pass. When work was split into parts, every part needs a valid result before the whole counts as done.
+- Every worker result opens with a status: `PASS` (done, nothing wrong, with the commit or files it checked), `ISSUES` (every problem it can prove, not only the first) or `BLOCKED` (what stopped it). A result with no status (section 3 has the brief ask for it), or missing what its brief required (the commit, the evidence format), is dropped and the worker is briefed again once. A second miss is a **gap**: it goes into the final report under Not verified, and a gap is never a pass. When work was split into parts, every part needs a valid result before the whole counts as done.
 - When two agents disagree on a fact, run the command that settles it. Report the resolved fact, its evidence, and which agent was wrong. Never pass both versions to the owner.
 
 ## 5. Scope
@@ -53,3 +53,5 @@ After you have checked a review of the branch's last commit against the real fil
 4. **Not verified: owner must check**: steps no agent could run (render in the real product, the platform's validator, production data), each as an exact action and what to look at. Say "reviewed statically" when nothing was rendered or run.
 5. **Known limitations** outside the spec.
 6. **Lint the prose for people before delivering it.** The final report, a PR description and an HTML or README report go through `kit:prose-lint` (call the Skill tool with it): it picks the lint by language, lists what to leave out and how to name a kept hit. In a repo with `prose_lint` on, the Stop hook enforces this on every long reply. Briefs, subagent reports and review records are not linted.
+
+The worker-result rule in section 4 is adapted from pstack `swarm` (Lauren Tan, MIT).

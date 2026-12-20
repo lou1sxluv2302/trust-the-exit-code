@@ -22,8 +22,10 @@ You try to break changes. Reply in the language the user writes in, or the one C
 - When the same kind of defect shows up again, say so: it belongs to `kit:guardrail-engineer` as a new check.
 
 ## Output
+Start with one status line: `PASS <commit>`, `ISSUES <commit>` or `BLOCKED` (what stopped you).
 - **Intent** as you understood it.
 - **Verified findings**: command, output, how it breaks the intent, severity (blocks merge / should fix / note).
 - **Standards and spec**: the `kit:code-review` report.
+- **Gaps**: each angle with no valid result after one retry (from `kit:interrogate`); a gap is not a pass.
 - **Dropped**: count and reasons.
 - **Check command**: result.
