@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Scan the working tree with osv-scanner and report Findings.
 
-    python vuln_scan.py [--json] [--force] [--all-packages] [--renotify]
+    python vuln_scan.py [--json] [--force] [--all-packages] [--renotify] [--issue-body PREVIOUS_FILE]
 
 Exit 0 clean, 1 Findings, 2 not scanned, 3 no Findings but a broken Accepted finding. Python 3.11+, standard library only.
 
@@ -12,6 +12,8 @@ stored state sit under an exclusive lock with a bounded wait (`VULN_SCAN_LOCK_WA
 cannot take it reports "scan already running". --force scans at once, takes no lock and never reads or writes the stored
 result; --all-packages also lists every (lockfile, package, version) the scanner resolved and implies --force. A
 not-scanned reason prints once per fingerprint (the `notified` record next to the result); --renotify prints it again.
+--issue-body scans at once like --force and prints the body of the weekly CI issue (see `issue_body`) given the previous
+body read from the file; the exit code is the scan's.
 
 Terms (GLOSSARY.md): an Advisory is the set of ids (CVE, GHSA, PYSEC, ...) joined through aliases; a Finding is one
 Advisory in one lockfile for one package version. The canonical id of an Advisory is its GHSA id, else its CVE id, else
@@ -497,15 +499,65 @@ def scan(root: Path, all_packages: bool = False, info: dict | None = None,
     return advisories, add_urgency(advisories, data, root, use_kev=not all_packages)
 
 
+DEADLINE_DAYS = {"urgent": 3}
+DEFAULT_DEADLINE_DAYS = 30
+ISSUE_MARKER = "<!-- kit:vuln-scan -->"
+
+
+def read_previous_findings(text: str) -> list[tuple[set[str], str, str, datetime.date]]:
+    """(ids, lockfile, package, first seen) of each finding line of a previous issue body."""
+    out = []
+    for line in text.splitlines():
+        parts = line[2:].split(" | ") if line.startswith("- ") else []
+        if len(parts) != 6 or not parts[4].startswith("first seen ") or len(parts[2].split()) != 2:
+            continue
+        try:
+            seen = datetime.date.fromisoformat(parts[4][len("first seen "):])
+        except ValueError:
+            continue
+        out.append(({normalize(i) for i in parts[0].split()}, parts[3], parts[2].split()[0], seen))
+    return out
+
+
+def issue_body(advisories: list[dict], broken: list[dict], previous: str, today: datetime.date) -> str:
+    """The weekly CI issue body: one line per Finding with its first-seen date (carried over from `previous` by any
+    shared id, same lockfile and package; else today) and deadline (urgent 3 days, others 30), then broken entries."""
+    old = read_previous_findings(previous)
+    lines = [ISSUE_MARKER, "## Findings", ""]
+    count = 0
+    for adv in advisories:
+        ids = [adv["id"], *adv["aliases"]]
+        for f in adv["findings"]:
+            seen = min((d for i, path, name, d in old if path == f["path"] and name == f["package"]
+                        and i & set(ids)), default=today)
+            days = DEADLINE_DAYS.get(adv["urgency"], DEFAULT_DEADLINE_DAYS)
+            lines.append(f"- {' '.join(ids)} | {adv['urgency']} | {f['package']} {f['version']} | {f['path']} | "
+                         f"first seen {seen} | fix by {seen + datetime.timedelta(days=days)}")
+            count += 1
+    if not count:
+        lines.append("None.")
+    if broken:
+        lines += ["", "## Broken accepted findings and overrides", "", *(f"- {b['kind']} {b['id']}: {b['problem']}"
+                                                                      for b in broken)]
+    return "\n".join(lines) + "\n"
+
+
 def run(argv: list[str], all_packages: bool = False, sources: list[str] | None = None) -> int:
     """One scan, printed (the former `main`). `sources` receives the paths the scanner listed."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--json", action="store_true", help="print a machine-readable report")
+    parser.add_argument("--issue-body", metavar="PREVIOUS_FILE", help="print the weekly CI issue body")
     args = parser.parse_args(argv)
     root = Path.cwd().resolve()
     broken: list[dict] = []
     info: dict = {}
     try:
+        previous = ""
+        if args.issue_body:
+            try:
+                previous = Path(args.issue_body).read_text(encoding="utf-8")
+            except OSError as error:
+                raise NotScanned(f"cannot read the previous issue body {args.issue_body}: {error}")
         if tomllib is None:
             raise NotScanned(f"Python 3.11 or newer is required (tomllib reads {CONFIG_NAME}); this is "
                              f"{sys.version.split()[0]}")
@@ -520,6 +572,10 @@ def run(argv: list[str], all_packages: bool = False, sources: list[str] | None =
         sources.extend(info.get("sources", []))
     status = "findings" if advisories else "broken" if broken else "clean"
     packages = info.get("packages")
+    if args.issue_body:
+        if advisories or broken:
+            print(issue_body(advisories, broken, previous, datetime.datetime.now(datetime.timezone.utc).date()), end="")
+        return 1 if advisories else 3 if broken else 0
     if args.json:
         print(json.dumps({"status": status, "kev": kev, "advisories": advisories, "broken": broken,
                           **({} if packages is None else {"packages": packages})}, indent=2))
@@ -664,7 +720,7 @@ def main(argv: list[str] | None = None) -> int:
     opts, rest = parser.parse_known_args(argv)
     root = Path.cwd().resolve()
     common = git_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if opts.force or opts.all_packages or not common:
+    if opts.force or opts.all_packages or any(a.split("=")[0] == "--issue-body" for a in rest) or not common:
         code, out, err = captured(rest, opts.all_packages, [])
         emit(out, err)
         return code
