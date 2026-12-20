@@ -1,6 +1,27 @@
 """Behaviour of the guard.py hook template, driven through its CLI like Claude Code does."""
 from __future__ import annotations
 
+# Hook template contract (moved from the CLAUDE.md rules table, 2026-12-20):
+# | Hook template resolves the project root and config the same way in every mode, reports an invalid config (exit 2 for
+# pre, post and stop; usage exits 1), blocks protected paths, blocks a pre or post event that names no file (another
+# tool's format, e.g. Codex `apply_patch` or Grok `toolInput`, instead of letting it through), reports lint failures,
+# never runs a shell, and, when `review_gate` is on, blocks Stop while HEAD has commits not on the base and no `<git
+# common dir>/kit-reviews/<sha>.md`, and, when `prose_lint` is on, blocks Stop while the main agent's last reply
+# (`last_assistant_message`, at least `min_words` of free prose after stripping code, tables, headings, quotes, inline
+# code and list markers; leading labels stay) fails the prose lint (slop-guard on every reply, with only its lexical
+# rules when the reply has Vietnamese and then also with all its rules on the paragraphs that read as English, alone;
+# scan.py on a reply with Vietnamese, and on every reply's Vietnamese paragraphs alone), kills a lint tool and its
+# children when the one `timeout_s` budget for all tools runs out (`scan.py` found only through `prose_lint.scan`, `uvx`
+# slop-guard, which every reply needs), lets the second Stop pass, never lints subagent events, with `usage_log` on
+# appends one compact JSON line per Skill or Agent call (`guard.py usage`: `ts`, `tool`, `name`, `session_id`,
+# `agent_id` for a subagent) to `<git common dir>/kit-usage.jsonl` and serializes appends with an exclusive lock on a
+# sibling `kit-usage.lock` (2 s bound) and writes each record as plain ASCII in one call, so parallel calls neither lose
+# nor tear a line, and answers any failure (bad event, non-string `tool_name` or `cwd`, any invalid config, a failed
+# write, a lock not taken) with exit 1 and one stderr line (never 2 in this mode: the log must not block), reads
+# `guard.py usage-report [--since YYYY-MM-DD]` (UTF-8 with or without a BOM, blank lines skipped, split on `\n` only) as
+# counts per tool and name, most used first, naming a malformed line (exit 1), and reports a missing scan path, uvx,
+# tool crash, an unknown slop-guard rule name or missing field instead of passing | `tests/test_guard_hook.py` |
+
 import importlib.util
 import io
 import json

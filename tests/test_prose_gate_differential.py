@@ -22,6 +22,19 @@ Needs `uvx` for the English cases; they skip with the reason when it is missing 
 The raw tools and the gate run for real on every run, nothing is cached. About 20 s warm, plus about 40 s for the names property below."""
 from __future__ import annotations
 
+# Rule (moved from the CLAUDE.md rules table, 2026-12-20):
+# | The Stop prose gate agrees with the raw lint tools: for every reply in `tests/fixtures/prose_gate_corpus/`, if raw
+# slop-guard (below 80, English) or raw scan.py (above 30, Vietnamese) blocks the reply, the real hook blocks on that
+# tool too, unless the reply, stripped of fences, tables, headings, quotes, inline code, URLs, tags and list markers by
+# a reference strip written in the test, no longer trips it; slop-guard's reference for a reply that lists Vietnamese is
+# its lexical rules only, typed in the test; the reverse direction is printed, but asserted for a reply listed as
+# Vietnamese only with no slop (the gate must not block it); English cases skip without `uvx`, with the reason |
+# `tests/test_prose_gate_differential.py` (about 20 s warm, plus 40 s for the names property: the fewest Vietnamese
+# names that put an English slop case over the gate's 3% test, woven into its first sentence, a closing list item and a
+# closing paragraph, must not make the gate pass what raw full-rule slop-guard blocks, and at least 15 such variants
+# must be ones the lexical rules pass, so removing the English-paragraph run fails it; a drift is kept as `KNOWN_DRIFT`,
+# an expected failure naming it) |
+
 import json
 import os
 import re

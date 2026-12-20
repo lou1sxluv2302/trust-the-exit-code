@@ -32,6 +32,19 @@ into skips. A reason must match an entry of this platform exactly; a reworded sk
 """
 from __future__ import annotations
 
+# Contract of the strict mode and the runner (moved from the CLAUDE.md rules table, 2026-12-20):
+# | With `KIT_STRICT_SKIPS=1` (CI; `0` or unset is off, any other value exits 2) a skipped test whose reason is not in
+# `ALLOWED_SKIPS` for this `sys.platform` (linux: the Windows-only skips on ubuntu; win32: the one `//?/` skip; each
+# reason exact) fails the run, so a vanished uvx or Chrome cannot turn tests into silent skips; without it the exit code
+# is plain unittest's. The runner asks a child process which modules `unittest discover -s tests` loads (packages under
+# `tests/` with `__init__.py` included, never importing them itself; a child that dies fails the run) and starts each in
+# its own process (up to `--jobs`, longest first, one kill-the-tree `--module-timeout` each, 3x the longest measured
+# module by default) and fails on anything but a complete result: a missing result file or marker, outcomes that do not
+# cover the loaded tests, 0 tests loaded, a non-zero exit with every test passing, or a timeout; each module's output is
+# printed as one block, a leftover temp dir (Windows, a process the module left running) is a one-line note and not a
+# failure, and the closing line says `FAILED (unexpected_skips=N, ...)`, never `OK`, whenever the exit code is 1 |
+# `scripts/run_tests.py` (`KIT_STRICT_SKIPS=1` in check.yml), `tests/test_run_tests.py` |
+
 import argparse
 import json
 import os

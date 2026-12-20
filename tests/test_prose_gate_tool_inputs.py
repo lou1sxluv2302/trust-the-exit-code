@@ -53,6 +53,30 @@ The verdict flow is `compare`, one function that the real test and the replay in
 Needs no uvx and no network (the tools are replaced). About 1 s."""
 from __future__ import annotations
 
+# Rule (moved from the CLAUDE.md rules table, 2026-12-20):
+# | The Stop prose gate sends its lint tools the same input (tool, args, rules with their full configuration, exact
+# text, label, order, as passed to `run_prose_tool`: what it does inside, such as the `-c` flag or the rule file's line
+# endings, is `tests/test_guard_hook.py`'s; LF and CRLF replies; every corpus reply and the names variants) as the guard
+# at a base commit, except differences declared in `INTENDED` with a reason and the full sha of the base the comparison
+# will use (the owner's flow, branch then fast-forward then push: `git merge-base HEAD main`, which equals the pushed
+# `event.before` while main did not move; a pull request: the PR base, `git rev-parse origin/main` after a fetch; if
+# main moved, rewrite the key). Base: env `KIT_GUARD_BASE` when set and in history (CI: push `event.before`, pull
+# request base sha; all zeros or an unknown sha is ignored and printed), else the merge-base with main, else when HEAD
+# is on main's line `origin/main` if it differs, else nothing to compare and the comparison passes; no git or no base
+# fails with the reason (`fetch-depth: 0`). An entry for another base is printed inert and never fails; an unused entry
+# for this base fails; entries are not keyed by blob, so a revert cannot revive one. Guarantee: an undeclared gate
+# change fails on the branch and on main with the same base, and a gate change pushed straight to main without an entry
+# turns main red (intended). Limit: if main moved after the entry was written, the entry is inert on main and the change
+# reads as undeclared until it is rewritten against the new base. A chosen base that diverged from HEAD is compared from
+# the fork point (`git merge-base <base> HEAD`, `effective_base`), so an entry for that case is keyed by the fork point,
+# not by the base. Four cases compare nothing, so a change passes: a force push to main (`before` not in history), a
+# local `KIT_GUARD_BASE` that resolves to HEAD, HEAD being the pushed main, and HEAD behind the base. An entry (reply or
+# `*`, field) covers every change to that field on that base, so keep entries narrow and delete them after the push. The
+# verdict flow is one function (`compare`, with `base_to_compare` from `scripts/git_base.py` shared with the version
+# check) used by the real test and the replay. No committed golden; no uvx, about 1 s |
+# `tests/test_prose_gate_tool_inputs.py`, and `tests/test_prose_gate_base_replay.py` (throwaway repos: ff, two commits,
+# rebase, squash, merge commit, revert, undeclared second change, env base over merge-base) |
+
 import contextlib
 import importlib.util
 import io

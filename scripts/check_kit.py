@@ -140,6 +140,23 @@ def frontmatter_problems(text: str) -> list[str]:
     return [] if lines is None else _read(lines)[1]
 
 
+# Reader grammar (moved from the CLAUDE.md rules table, 2026-12-20):
+# | The frontmatter reader takes exactly this: a bare key (`[A-Za-z][\w-]*`) with a space after the colon; a value that
+# fits on the key line, plain or quoted (no multi-line plain or quoted scalar), with `#` comments; a `\|` or `>` block
+# scalar (header with optional chomping and indent digit); a block list of one-line items; and, under a key no rule
+# reads (such as `metadata:`), a nested mapping whose every line is itself one of these. The YAML 1.1 words `null`,
+# `Null`, `NULL`, `~` read as null and `yes/no/on/off/true/false` (as `yes`, `Yes`, `YES`, and so on, as PyYAML resolves
+# them) as booleans, for every key, so `disable-model-invocation: yes` is true; as a list item they are an ERROR.
+# Everything else is an ERROR naming the line and the reason, never a silent drop: a value on the line after the key, a
+# continuation line, a zero-indent `- ` after a plain value, flow lists and mappings, anchors, tags, aliases, a value or
+# item that starts with a YAML indicator, a quoted key, `key:#x`, `a: b: c`, an unclosed quote, bare text, an item
+# before a key, a tab after a dash, a null or boolean item, a control character (C0, DEL, C1, line and paragraph
+# separators), a mapping under a key a rule reads, a broken line inside a nested mapping, and an opener other than
+# exactly `---` | check_kit `frontmatter_problems`, one test per reason in `tests/test_check_kit.py`, the generated
+# per-key cases in the differential test, and `python scripts/gen_frontmatter_fixture.py --fuzz N --seed S` (property
+# check; CI runs it only when the reader changed, see the fuzz row: check_kit's ERRORs must cover the ERRORs its rules
+# give on PyYAML's own reading) |
+
 # --- the reader behind parse_frontmatter and frontmatter_problems -----------------------------
 TOP_KEY_RE = re.compile(r"^([A-Za-z][\w-]*):(.*)$")
 TAB_AFTER_DASH_RE = re.compile(r"^ *- *\t")  # PyYAML rejects `-<TAB>x` and `- <TAB>x`
@@ -786,6 +803,19 @@ def _parens_balanced(value: object) -> bool:
     return depth == 0
 
 
+# Field check contract (moved from the CLAUDE.md rules table, 2026-12-20):
+# | Agent and skill frontmatter keys are in the documented lists (`AGENT_FIELDS`, `SKILL_FIELDS`, from the sub-agents
+# and skills docs; an unknown key warns with the closest field, since Claude Code ignores it silently), and documented
+# fields with a pinned value are valid: agent `color`, `effort`, `maxTurns` (positive integer), `background` (boolean);
+# skill `effort`, `context` (`fork`), `agent` (only with `context: fork`), `user-invocable` and `background` (boolean),
+# and the tool names in `allowed-tools` / `disallowed-tools` (unknown tool warns, unbalanced parentheses are an ERROR);
+# a field of the other file type says so instead of guessing a name. The typed fields are in `RULE_KEYS`, so the
+# differential test compares their values with PyYAML; `test_consumed_keys_cover_what_the_rules_read` finds every value
+# a rule reads from `fm`, `front`, `frontmatter`, an `.frontmatter` attribute or a `parse_frontmatter` result, follows
+# loop and constant keys, and fails on a read it cannot follow (an AST tripwire: deliberate indirection such as
+# `vars(a)["frontmatter"]` slips past; an agent once renamed variables to dodge the older regex, 2026-12-19) | check_kit
+# `check_frontmatter_fields`, `tests/test_check_kit.py`, `tests/test_frontmatter_yaml.py` |
+
 def check_frontmatter_fields(kit: Kit) -> list[Finding]:
     """Keys outside the documented field lists (Claude Code ignores them silently) and documented
     fields with a wrong value (also ignored). Tool names in skill allowed-tools go through the tool check."""
@@ -973,6 +1003,12 @@ def load_leaked_terms(root: Path) -> list[str]:
         lines += path.read_text(encoding="utf-8").splitlines()
     return sorted({line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")})
 
+
+# Leak check contract (moved from the CLAUDE.md rules table, 2026-12-20):
+# | No terms from the project the kit came from | check_kit `check_leaks`; the terms live only in the gitignored
+# `.leaked-terms` and the `KIT_LEAKED_TERMS` CI secret, never in the repo (without them the check warns and skips; a
+# pull request from a fork gets no secrets, so there it always skips and a leaked term is caught only on the push to
+# main) |
 
 def check_leaks(kit: Kit) -> list[Finding]:
     root = kit.root

@@ -14,6 +14,14 @@ Check another version of the reader: KIT_CHECK_PATH=<path to a check_kit.py> pyt
 """
 from __future__ import annotations
 
+# Rule (moved from the CLAUDE.md rules table, 2026-12-20):
+# | The hand-written frontmatter reader (`frontmatter_lines`, `parse_frontmatter`, `is_block_list`, `tab_indented`)
+# agrees with PyYAML on every case in `tests/fixtures/frontmatter_yaml.json`: same values for the keys a rule reads, and
+# where YAML rejects or reads differently it fails closed; `OPEN_GAPS` (silent disagreements) is empty and must stay so,
+# `DIVERGENCES` and `DIVERGENCE_PATTERNS` list each deliberate one with its reason; the generator holds the case list |
+# `tests/test_frontmatter_yaml.py` (stdlib only; the fixture comes from `scripts/gen_frontmatter_fixture.py`, and the
+# test fails when the two case lists drift) |
+
 import functools
 import importlib.util
 import re

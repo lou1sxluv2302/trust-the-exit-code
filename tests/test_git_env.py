@@ -1,6 +1,13 @@
 """Every test and script that starts git does it through scripts/git_env.py (a scrubbed environment); a copy of the helper is caught."""
 from __future__ import annotations
 
+# Rule and tripwire (moved from the CLAUDE.md rules table, 2026-12-20):
+# | Tests and `scripts/` start git only through `scripts/git_env.py` `run_git`, whose environment drops the
+# repository-locating variables (`GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE`, ...), so a polluted session cannot make a
+# test write into another repository (a replay once overwrote another checkout's index) | `tests/test_git_env.py` (a
+# line-based tripwire: fails on a one-line `subprocess` call with a literal `["git", ...]` list; a multi-line call, a
+# list in a variable or a shell string slips past) |
+
 import os
 import re
 import sys
