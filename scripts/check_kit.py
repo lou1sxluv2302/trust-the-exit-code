@@ -1079,8 +1079,8 @@ def check_prose_lint(kit: Kit) -> list[Finding]:
 # A subagent with `isolation: worktree` starts on the repository's default branch, not on
 # the caller's HEAD, so a brief that does not say "check out the commit first" reviews
 # the wrong code (interrogate did this until 712fb1d; adversarial-reviewer already says it).
-WORKTREE_RE = re.compile(r"""isolation:\s*["']?worktree""")
-CHECKOUT_RE = re.compile(r"git (?:checkout|switch)\b")
+WORKTREE_RE = re.compile(r"""\bisolation["']?\s*[:=]\s*["']?worktree\b""", re.I)  # YAML, JSON and keyword forms
+CHECKOUT_RE = re.compile(r"git (?:checkout|switch)(?![-\w])")
 
 
 def check_worktree_checkout(kit: Kit) -> list[Finding]:

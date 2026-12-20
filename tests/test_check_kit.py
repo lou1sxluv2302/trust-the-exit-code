@@ -164,6 +164,15 @@ class CheckKitTest(unittest.TestCase):
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + body + "Then `git checkout --detach <commit>`.\n")
         self.assertEqual(self.repo.errors(), [])
 
+    def test_worktree_isolation_in_json_or_keyword_form_needs_a_checkout(self) -> None:
+        for body in ('Call Agent with `{"isolation": "worktree"}`.\n', 'Agent(subagent_type="x", isolation="worktree")\n',
+                     "Isolation : worktree\n", "Then run `git checkout-index` with `isolation: worktree`.\n"):
+            with self.subTest(body=body):
+                self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + body)
+                self.assertFailsWith("plugins/kit/skills/alpha/SKILL.md: sets or asks for isolation: worktree")
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Several worktrees: isolation: worktrees.\n")
+        self.assertEqual(self.repo.errors(), [])
+
     def test_worktree_isolation_in_a_forked_skill_is_exempt(self) -> None:
         self.repo.write("upstream.json", json.dumps({"sources": {"o/r": {"sha": "a" * 40, "skills": {"alpha": {}}}}}))
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Use `isolation: worktree`.\n")
