@@ -45,6 +45,7 @@ Mechanism detail lives in the docstring or comment of each enforcer; read it bef
 | In `docs/**/*.svg`, no text overflows its container rect or the canvas, no text is crossed by a stroked line, no two texts overlap, measured with the bundled Liberation Sans | `check_svg.py` |
 | The weekly `.github/workflows/upstream-watch.yml` opens or updates the issue `Upstream drift in forked skills` when upstream moved past a source's pinned sha; a fetch or parse failure fails the job | `scripts/sync_upstream.py` `moved --exit-code`, `tests/test_sync_upstream.py` |
 | Each "tested <date>" fact in this file records the Claude Code version it was tested on; one with an older or no version is listed (a report, not a gate; local only) | `scripts/check_cc_facts.py`, `tests/test_check_cc_facts.py` |
+| The vulnerability scan script (`kit:vuln-scan`) run as a real process with `osv-scanner` replaced by a stub on PATH: joins ids through aliases into one Advisory (canonical id GHSA, then CVE, then smallest), one Finding per (Advisory, lockfile, package), exit 0 clean, 1 Findings, 2 not scanned (scanner missing, exit 127 or 128, other failure, unreadable output, `osv-scanner.toml` below the root); fixture is real osv-scanner output | `tests/test_vuln_scan.py`, `tests/fixtures/osv_scanner_probe.json` |
 | Third-party text keeps its licence notice | NOTICE + LICENSES/ (prose: check nested credits, e.g. `pr/CREDITS.md`, when vendoring) |
 
 ## Judgment calls

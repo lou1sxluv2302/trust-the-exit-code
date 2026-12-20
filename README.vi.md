@@ -43,6 +43,7 @@ Cập nhật xong thì mở session mới. Session đang mở vẫn dùng bản 
 | `/kit:grill-with-docs` | hỏi vặn kế hoạch tới khi rõ ràng, ghi luôn các quyết định (ADR, bảng thuật ngữ) |
 | `/kit:to-spec`, `/kit:to-tickets` | chuyển kế hoạch thành spec, rồi thành ticket trên tracker |
 | `/kit:mistakes-to-checks` | agent lặp lại lỗi bạn đã sửa: biến lỗi đó thành check làm build fail |
+| `/kit:vuln-scan` | quét project tìm dependency có lỗ hổng đã công bố bằng `osv-scanner` và liệt kê từng phát hiện theo advisory |
 | `/kit:interrogate` | cố phá một diff hay thiết kế trước khi merge |
 | `/kit:layer-audit` | chấm điểm repo đã có code theo 7 lớp bên dưới, xếp thứ tự chỗ cần sửa trước |
 | `/kit:guardrails-bootstrap` | dựng một lệnh check duy nhất (lint, kiểu, test) chạy giống nhau ở pre-commit, CI và hook của Claude Code |
