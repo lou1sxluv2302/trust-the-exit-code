@@ -45,3 +45,5 @@ When the user corrects you: fix the mistake and add the row. If the rule was alr
 ## Reply
 
 Each class: evidence (commits, transcript lines), the level chosen, why no higher level worked, and the command that shows the check failing then passing. Then the updated rule table.
+
+Adapted from pstack `correct` (Lauren Tan, MIT), with the categories of Matt Pocock's `retro`.

@@ -17,7 +17,7 @@ Opinions are cheap; a failing command is not. This review keeps only findings so
 
 Spawn 2-3 adversaries in parallel with the Agent tool, each with `isolation: "worktree"` (copy uncommitted changes into the worktree) and a different angle: (a) inputs and edge cases, (b) state, concurrency, ordering and failure paths, (c) callers, contracts and compatibility. Give each the scope, the intent and this brief:
 
-> Break this change. Prove each finding with a run against the real code: a failing test, a repro script, or command output that shows the wrong behaviour. Keep repros in your worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run, including style, naming and hypothetical future risks. No findings is a valid result.
+> Break this change. Prove each finding with a run against the real code: a failing test, a repro script, or command output that shows the wrong behaviour. Keep repros in your worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run, including style, naming and hypothetical future risks. Start your report with one status line: `PASS <commit>` when you found nothing after trying, `ISSUES <commit>` with every finding you can prove, or `BLOCKED` with what stopped you. No findings is a valid result only as `PASS` with the commit you checked.
 
 ## 3. Blast radius (small-change mode)
 
@@ -28,12 +28,13 @@ Do it yourself, no fan-out:
 
 ## 4. Verify
 
-Rerun each reported command yourself. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
+An adversary that returned nothing, no status line, or a commit other than the one in scope is not a clean review: brief it again once; a second miss is a **gap** for its angle. Rerun each reported command yourself. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
 
 ## Reply
 
 - **Intent**: the restatement.
-- **Findings**: for each verified finding, the command, its output, how it breaks the intent, who found it. Or "no verified findings".
+- **Findings**: for each verified finding, the command, its output, how it breaks the intent, who found it. Or "no verified findings", only when every adversary returned `PASS` or `ISSUES` for the commit in scope.
+- **Gaps**: each angle with no valid result after one retry. A gap is not a pass; say so.
 - **Dropped**: per adversary, how many findings were dropped and why.
 
-Adapted from pstack `interrogate` and `blast-radius` (Lauren Tan, MIT).
+Adapted from pstack `interrogate` and `blast-radius`; the status lines and gap rule from pstack `swarm` (Lauren Tan, MIT).

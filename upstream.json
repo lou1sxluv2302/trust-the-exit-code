@@ -67,7 +67,11 @@
         ],
         "interrogate": [
           "pstack/skills/interrogate",
-          "pstack/skills/blast-radius"
+          "pstack/skills/blast-radius",
+          "pstack/skills/swarm"
+        ],
+        "orchestrate": [
+          "pstack/skills/swarm"
         ]
       }
     },

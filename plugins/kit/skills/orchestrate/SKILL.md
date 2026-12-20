@@ -33,6 +33,7 @@ Route any change to what people see, including UI declared in config (dashboard 
 ## 4. Settle facts before reporting
 
 - A finding without evidence is a lead, not a fact. Run the search or command that settles it before it reaches the owner, a commit message or a PR.
+- Every worker result opens with a status: `PASS` (done, nothing wrong, with the commit or files it checked), `ISSUES` (every problem it can prove, not only the first) or `BLOCKED` (what stopped it). A result with no status, or missing what its brief required (the commit, the method, the evidence format), is dropped and the worker is briefed again once. A second miss is a **gap**: it goes into the final report under Not verified, and a gap is never a pass. When work was split into parts, every part needs a valid result before the whole counts as done.
 - When two agents disagree on a fact, run the command that settles it. Report the resolved fact, its evidence, and which agent was wrong. Never pass both versions to the owner.
 
 ## 5. Scope
