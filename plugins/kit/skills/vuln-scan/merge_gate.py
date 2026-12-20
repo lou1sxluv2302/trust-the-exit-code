@@ -5,26 +5,34 @@ of the pull request's branch:
 
     python merge_gate.py <pull request number>
 
-Every condition is read or computed here; none is taken from the caller. It refuses unless all hold:
+Every condition is read or computed here; none is taken from the caller. `git`, `gh` and `osv-scanner` are found first, on
+absolute PATH entries that are neither the current directory nor inside the repository (and on Windows with
+NoDefaultCurrentDirectoryInExePath set), so a program planted in the pull request is never started. It refuses unless
+all hold:
   - CLAUDE.md on origin/<default branch> (never the pull request's copy) exists, has no opt-out line (`Dependency PRs:
-    no auto-merge`, read without a leading `-` or `*` bullet, indentation, trailing whitespace or a byte order mark),
-    and has a `Check everything:` line with a backticked command;
+    no auto-merge`, any case) and has a `Check everything:` line with a backticked command. Both lines are read by one
+    reader (`claude_lines`) that drops a byte order mark, any Unicode whitespace, blockquote marks, list markers (`-`,
+    `*`, `+`, `1.`, `1)`) and task boxes (`[ ]`, `[x]`) before the text;
   - the local HEAD is the pull request's head commit and the working tree has no uncommitted change to tracked files;
-  - every path in `git diff --name-status -M <base commit> <head commit>` (both paths of a rename) is a dependency
-    manifest or lockfile, matched case-sensitively on the file name in any directory;
+  - every path in `git diff --raw -M <base commit> <head commit>` (both paths of a rename), read with submodules never
+    ignored, is a dependency manifest or lockfile, matched case-sensitively on the file name in any directory, and none
+    is a submodule (mode 160000);
   - the check command, run in the repository root through Git's bash on Windows (found next to git, never the WSL
     bash of System32; else `cmd /c`) or bash (else sh) elsewhere, exits 0;
   - the version step of every package is patch or minor, from all-packages scans of the base and head trees (below):
     below 1.0 a minor step counts as major, below 0.1 any step, and a version that is not plain numeric
-    `MAJOR[.MINOR[.PATCH]]` counts as major; every head version of a package needs a patch or minor step from a base
-    version, and every base version needs a patch or minor successor in the same lockfile (a package gone from a
-    lockfile is accepted); a new package is accepted only without a Finding; a pull request that adds or removes a
+    `MAJOR[.MINOR[.PATCH]]` counts as major. A package is a (lockfile, ecosystem, name) with the name compared as the
+    ecosystem does (PyPI by PEP 503, others exactly). Every head version of a package needs a patch or minor step from
+    a base version of it (a package new to a lockfile but in another base lockfile of its ecosystem steps from there);
+    every base version needs a patch or minor successor in the same lockfile (a package gone from a lockfile is
+    accepted); a package new everywhere is accepted only without a Finding; a pull request that adds or removes a
     whole lockfile is refused;
   - `gh pr checks` reports at least one check, none failed, was cancelled or is in an unknown state, at least one
     passed (skipped checks alone are not a pass), waiting up to 30 minutes while some are pending.
 It then merges with the first allowed method (squash, merge, rebase), `--match-head-commit <head>` and `--delete-branch`,
-never `--admin`. Exit 0 merged, 1 refused (the reason is printed), 2 could not run (no gh, not signed in, not GitHub, no
-osv-scanner, a scan that could not run).
+never `--admin`. Exit 0 merged, 1 refused (the reason is printed), 2 could not run (no git, not in a checkout, no gh
+outside the checkout, not signed in, not GitHub, no osv-scanner, no shell for the check command, a diff or a scan that
+could not be read, a base commit or `origin/<default>` that is not fetched).
 
 Environment, for tests: VULN_MERGE_WAIT_S (default 1800) and VULN_MERGE_POLL_S (default 30) set the check wait.
 The base tree is a temporary detached worktree of the pull request's base commit, removed afterwards. The scans run the
@@ -49,14 +57,16 @@ from vuln_scan import REPOSITORY_LOCATING  # noqa: E402  (git is started without
 
 SCAN = Path(__file__).resolve().with_name("vuln_scan.py")
 OPT_OUT = "Dependency PRs: no auto-merge"
-OPT_OUT_LINE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?" + re.escape(OPT_OUT) + r"[ \t]*$")
+# What may stand before the text of a CLAUDE.md line: a blockquote `>`, a list marker (`-`, `*`, `+`, `1.`, `1)`) or a
+# task box (`[ ]`, `[x]`), each followed by whitespace (a `>` need not be).
+LINE_PREFIX = re.compile(r"(?:>|(?:[-*+]|\d+[.)]|\[[ xX]\])(?=\s|$))")
 WAIT_S, POLL_S = 1800.0, 30.0
 ALLOWED_NAMES = (
     "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "requirements*.txt", "pyproject.toml",
     "poetry.lock", "uv.lock", "Pipfile", "Pipfile.lock", "go.mod", "go.sum", "Cargo.toml", "Cargo.lock", "Gemfile",
     "Gemfile.lock", "composer.json", "composer.lock",
 )
-CHECK_LINE = re.compile(r"^\s*(?:[-*+]\s+)?Check everything:[^`\n]*`([^`\n]+)`")
+CHECK_LINE = re.compile(r"^Check everything:[^`\n]*`([^`\n]+)`")
 VERSION = re.compile(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
 
 
@@ -69,19 +79,58 @@ class CouldNotRun(Exception):
 
 
 def clean_env() -> dict:
-    return {k: v for k, v in os.environ.items() if k not in REPOSITORY_LOCATING}
+    env = {k: v for k, v in os.environ.items() if k not in REPOSITORY_LOCATING}
+    if os.name == "nt":  # Windows looks in the current directory before PATH unless told not to
+        env["NoDefaultCurrentDirectoryInExePath"] = "1"
+    return env
 
 
-def run(argv: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
+def run(argv: list[str], cwd: Path | None = None, env: dict | None = None) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(argv, cwd=cwd, env=clean_env(), capture_output=True, text=True, encoding="utf-8",
-                              errors="replace")
+        return subprocess.run(argv, cwd=cwd, env={**clean_env(), **(env or {})}, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
     except OSError as error:
         raise CouldNotRun(f"could not start {argv[0]}: {error}") from error
 
 
+# --- programs: found on PATH, never in the checkout ------------------------------------------------------------------
+
+HERE_DIR: list[Path] = []  # [current directory, repository root] once known: nothing found in them is started
+TOOLS: dict[str, str] = {}  # name -> absolute path, resolved before any code of the pull request is run
+
+
+def avoided(folder: Path) -> bool:
+    """The current directory itself, or the repository root or anything below it."""
+    current, root = (HERE_DIR + [None, None])[:2]
+    return folder == current or (root is not None and (folder == root or root in folder.parents))
+
+
+def found_outside(name: str) -> str | None:
+    """The first `name` on an absolute PATH entry that is neither the current directory nor inside the repository root,
+    by the real path of the entry and of the file (a relative or empty entry means the current directory). Windows
+    tries the PATHEXT extensions."""
+    extensions = [""]
+    if os.name == "nt":
+        listed = [e.lower() for e in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if e]
+        extensions = [""] + listed if Path(name).suffix.lower() in listed else listed
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        entry = entry.strip().strip('"')
+        if not entry or not Path(entry).is_absolute() or avoided(Path(os.path.realpath(entry))):
+            continue
+        for extension in extensions:
+            candidate = Path(entry) / (name + extension)
+            if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)) \
+                    and not avoided(Path(os.path.realpath(candidate)).parent):
+                return str(candidate)
+    return None
+
+
+def tool(name: str) -> str:
+    return TOOLS.get(name, name)
+
+
 def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
-    return run(["git", "-C", str(cwd), *args])
+    return run([tool("git"), "-C", str(cwd), *args])
 
 
 def tail(text: str, n: int = 400) -> str:
@@ -160,34 +209,60 @@ def claude_md(root: Path, default: str) -> str:
     return shown.stdout
 
 
-def check_command(text: str) -> str:
-    for line in text.lstrip("\ufeff").splitlines():
-        if OPT_OUT_LINE.match(line):
-            raise Refused(f"CLAUDE.md on the default branch says `{OPT_OUT}`: the owner merges this one")
+def claude_lines(text: str) -> list[str]:
+    """The lines of CLAUDE.md as both readers see them: a byte order mark, any Unicode whitespace (no-break spaces
+    included), blockquote marks, list markers and task boxes in front of the text are dropped, so an opt-out or a check
+    line is read the same whatever Markdown shape it is written in."""
+    lines = []
     for line in text.splitlines():
+        while True:
+            line = line.strip().lstrip("\ufeff").strip()
+            found = LINE_PREFIX.match(line)
+            if not found:
+                break
+            line = line[found.end():]
+        lines.append(line)
+    return lines
+
+
+def check_command(text: str) -> str:
+    lines = claude_lines(text)
+    if any(line.casefold() == OPT_OUT.casefold() for line in lines):
+        raise Refused(f"CLAUDE.md on the default branch says `{OPT_OUT}`: the owner merges this one")
+    for line in lines:
         found = CHECK_LINE.match(line)
         if found:
             return found.group(1).strip()
     raise Refused("CLAUDE.md on the default branch has no `Check everything:` line with a backticked command")
 
 
-def changed_paths(root: Path, base: str, head: str) -> list[str]:
-    """Every path `git diff --name-status -M base head` names; both paths of a rename or copy."""
-    done = git(root, "diff", "--name-status", "-z", "-M", base, head)
+def changed_paths(root: Path, base: str, head: str) -> tuple[list[str], list[str]]:
+    """(every path, the paths of submodules) of `git diff --raw -M base head`: both paths of a rename or copy; a
+    submodule is a path with mode 160000 on either side. Submodules are never ignored, whatever `.gitmodules`, the
+    repository or the user's git config say."""
+    done = git(root, "-c", "diff.ignoreSubmodules=none", "diff", "--raw", "-z", "-M", "--no-abbrev",
+               "--ignore-submodules=none", base, head)
     if done.returncode != 0:
         raise CouldNotRun(f"cannot read the pull request's diff: {tail(done.stderr)} (fetch it: `git fetch origin`)")
     parts = done.stdout.split("\0")
-    paths, i = [], 0
+    paths, submodules, i = [], [], 0
     while i < len(parts) and parts[i]:
-        width = 2 if parts[i][0] in "RC" else 1
-        paths += parts[i + 1:i + 1 + width]
-        i += 1 + width
-    return paths
+        fields = parts[i].lstrip(":").split(" ")
+        if not parts[i].startswith(":") or len(fields) < 5:
+            raise CouldNotRun(f"cannot read the pull request's diff: unexpected line {parts[i][:80]!r}")
+        these = parts[i + 1:i + 1 + (2 if fields[4][:1] in ("R", "C") else 1)]
+        paths += these
+        if "160000" in fields[:2]:
+            submodules += these
+        i += 1 + len(these)
+    return paths, submodules
 
 
-def check_files(files: list[str]) -> None:
+def check_files(files: list[str], submodules: list[str] = ()) -> None:
     if not files:
         raise Refused("the pull request has no changed files")
+    if submodules:
+        raise Refused("the pull request changes a submodule: " + ", ".join(submodules) + " (the owner reviews it)")
     off = [f for f in files if not any(fnmatch.fnmatchcase(f.rsplit("/", 1)[-1], p) for p in ALLOWED_NAMES)]
     if off:
         raise Refused("the pull request changes files that are not dependency manifests or lockfiles: "
@@ -197,7 +272,7 @@ def check_files(files: list[str]) -> None:
 def git_bash() -> str | None:
     """Git for Windows' bash, found from `git --exec-path` (<git>/mingw64/libexec/git-core): <git>/usr/bin/bash.exe or
     <git>/bin/bash.exe. Never the `bash.exe` of System32, which starts WSL."""
-    out = run(["git", "--exec-path"]).stdout.strip()
+    out = run([tool("git"), "--exec-path"]).stdout.strip()
     if not out:
         return None
     for parent in Path(out).parents[:4]:
@@ -210,8 +285,11 @@ def git_bash() -> str | None:
 def shell_argv(command: str) -> list[str]:
     if os.name == "nt":
         bash = git_bash()
-        return [bash, "-c", command] if bash else ["cmd", "/c", command]
-    shell = shutil.which("bash") or shutil.which("sh")
+        cmd = found_outside("cmd")
+        if not bash and not cmd:
+            raise CouldNotRun("neither Git's bash nor cmd is on PATH, so the check command cannot run")
+        return [bash, "-c", command] if bash else [cmd, "/c", command]
+    shell = found_outside("bash") or found_outside("sh")
     if not shell:
         raise CouldNotRun("neither bash nor sh is on PATH, so the check command cannot run")
     return [shell, "-c", command]
@@ -252,7 +330,8 @@ def step_problem(before: str, after: str) -> str | None:
 
 
 def scan_tree(tree: Path) -> dict:
-    done = run([sys.executable, str(SCAN), "--all-packages", "--json"], cwd=tree)
+    done = run([sys.executable, str(SCAN), "--all-packages", "--json"], cwd=tree,
+               env={"VULN_SCAN_OSV_SCANNER": tool("osv-scanner")})
     if done.returncode not in (0, 1, 3):  # 3: no Findings, only a broken Accepted finding; the packages are read as usual
         try:  # the scan prints its reason as JSON on stdout (--json) or on stderr
             why = json.loads(done.stdout).get("reason", "")
@@ -269,33 +348,53 @@ def scan_tree(tree: Path) -> dict:
     return data
 
 
-def versions(data: dict) -> dict[tuple[str, str], set[str]]:
-    found: dict[tuple[str, str], set[str]] = {}
+Key = tuple[str, str, str]  # (lockfile, ecosystem, name as the ecosystem compares it)
+
+
+def package_key(entry: dict) -> tuple[str, str]:
+    """(ecosystem, name) of a scanned package or finding. PyPI names compare by PEP 503 (lower case, runs of `-_.` are
+    one `-`); every other ecosystem compares names exactly."""
+    ecosystem, name = str(entry.get("ecosystem", "")).lower(), str(entry.get("package"))
+    return ecosystem, re.sub(r"[-_.]+", "-", name).lower() if ecosystem == "pypi" else name
+
+
+def versions(data: dict) -> dict[Key, set[str]]:
+    found: dict[Key, set[str]] = {}
     for p in data["packages"]:
-        found.setdefault((str(p.get("path")), str(p.get("package"))), set()).add(str(p.get("version", "")))
+        found.setdefault((str(p.get("path")), *package_key(p)), set()).add(str(p.get("version", "")))
     return found
 
 
-def finding_keys(data: dict) -> set[tuple[str, str]]:
-    return {(str(f.get("path")), str(f.get("package"))) for a in data.get("advisories") or [] for f in a.get("findings") or []}
+def finding_keys(data: dict) -> set[Key]:
+    return {(str(f.get("path")), *package_key(f)) for a in data.get("advisories") or [] for f in a.get("findings") or []}
 
 
 def version_problems(base: dict, head: dict) -> list[str]:
     before, after, vulnerable = versions(base), versions(head), finding_keys(head)
-    old_paths, new_paths = {p for p, _ in before}, {p for p, _ in after}
+    old_paths, new_paths = {k[0] for k in before}, {k[0] for k in after}
+    elsewhere: dict[tuple[str, str], set[str]] = {}  # every base version of a package, in any lockfile of its ecosystem
+    for (_, ecosystem, name), found in before.items():
+        elsewhere.setdefault((ecosystem, name), set()).update(found)
     out = [f"{path}: the pull request adds this lockfile (a version step cannot be judged; the owner reviews it)"
            for path in sorted(new_paths - old_paths)]
     out += [f"{path}: the pull request removes this lockfile (a version step cannot be judged; the owner reviews it)"
             for path in sorted(old_paths - new_paths)]
     for key in sorted(after):
-        path, name = key
+        path, ecosystem, name = key
         if path not in old_paths:
             continue
         if "" in after[key]:
             out.append(f"{name} in {path}: its version in the pull request cannot be determined")
             continue
         if key not in before:
-            if key in vulnerable:
+            moved_from = elsewhere.get((ecosystem, name))
+            if moved_from:  # not new: it was in another lockfile of the base, and its step is judged from there
+                for version in sorted(after[key]):
+                    reasons = [step_problem(old, version) for old in sorted(moved_from)]
+                    if all(reasons):
+                        out.append(f"{name} in {path}: moved here from another lockfile, {', '.join(sorted(moved_from))} "
+                                   f"to {version}: {reasons[0]}")
+            elif key in vulnerable:
                 out.append(f"{name} in {path}: a new package that has a vulnerability finding")
             continue
         reported = len(out)
@@ -338,18 +437,36 @@ def merge_method(repo: dict) -> str:
     raise Refused("the repository allows no merge method (squash, merge commit or rebase)")
 
 
-def gate(number: str) -> str:
-    gh, scanner = shutil.which("gh"), shutil.which("osv-scanner")
-    if not gh:
-        raise CouldNotRun("gh is not installed (https://cli.github.com)")
-    if run([gh, "auth", "status"]).returncode != 0:
-        raise CouldNotRun("gh is not authenticated: run `gh auth login`")
-    if not scanner:
-        raise CouldNotRun("osv-scanner is not installed (the scan script prints how to install it)")
+def resolve_tools() -> tuple[str, str, Path]:
+    """Find git, gh and osv-scanner on PATH, outside the checkout, before any code of the pull request can run; return
+    (gh, osv-scanner, repository root)."""
+    if os.name == "nt":
+        os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"  # for the programs this process starts itself
+    HERE_DIR[:] = [Path.cwd().resolve()]
+    first = found_outside("git")
+    if not first:
+        raise CouldNotRun("git is not installed")
+    TOOLS["git"] = first
     top = git(Path.cwd(), "rev-parse", "--show-toplevel")
     if top.returncode != 0:
         raise CouldNotRun("not inside a git checkout")
-    root = Path(top.stdout.strip())
+    root = Path(top.stdout.strip()).resolve()
+    HERE_DIR[:] = [Path.cwd().resolve(), root]
+    for name in ("git", "gh", "osv-scanner"):
+        TOOLS.pop(name, None)
+        found = found_outside(name)
+        if not found:
+            raise CouldNotRun({"git": "git is not installed outside the checkout",
+                               "gh": "gh is not installed (https://cli.github.com)",
+                               "osv-scanner": "osv-scanner is not installed (the scan script prints how to install it)"}[name])
+        TOOLS[name] = found
+    return TOOLS["gh"], TOOLS["osv-scanner"], root
+
+
+def gate(number: str) -> str:
+    gh, _, root = resolve_tools()
+    if run([gh, "auth", "status"]).returncode != 0:
+        raise CouldNotRun("gh is not authenticated: run `gh auth login`")
     repo = gh_json(gh, "repo", "view", "--json", "defaultBranchRef,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed")
     if not isinstance(repo, dict) or not (repo.get("defaultBranchRef") or {}).get("name"):
         raise CouldNotRun("`gh repo view` did not name the default branch")
@@ -366,7 +483,7 @@ def gate(number: str) -> str:
         raise Refused(f"local HEAD {local[:12]} is not the pull request head {head_sha[:12]}: check out the pull request")
     if git(root, "status", "--porcelain", "--untracked-files=no").stdout.strip():
         raise Refused("the working tree has uncommitted changes to tracked files, so the check would not test the pull request")
-    check_files(changed_paths(root, base_sha, head_sha))
+    check_files(*changed_paths(root, base_sha, head_sha))
 
     run_check_command(command, root)
 

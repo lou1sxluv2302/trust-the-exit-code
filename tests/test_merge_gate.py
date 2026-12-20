@@ -5,7 +5,10 @@ tests/test_vuln_scan.py); the repository is a real throwaway git clone of a thro
 from a JSON file (the facts a real `gh` would read from GitHub: default branch, allowed merge methods, the pull request's
 head and base commits (the changed files come from `git diff`, not from gh), the check states over successive polls) and records every call, so a test sees the arguments of the
 merge call. The `osv-scanner` stub prints the `requirements-stub.txt` found in the scanned tree, so the head tree and the base
-tree (a detached worktree of the base commit) scan differently. Facts `gh` and the scanner report are checked against
+tree (a detached worktree of the base commit) scan differently; a fixture package takes the ecosystem of its lockfile's
+name (PyPI for `requirements*.txt`, npm otherwise). Everything goes through the command line, except `LineReaderTest`,
+which calls `merge_gate.check_command` to show that the opt-out line and the `Check everything:` line accept the same
+line shapes. Facts `gh` and the scanner report are checked against
 the real tools: `gh pr checks --json bucket` buckets are pass, fail, pending, skipping, cancel and the command exits 8 while
 checks are pending (gh 2.102.0, `gh pr checks --help`); `gh pr merge` has `--match-head-commit`, `--delete-branch`,
 `--squash`, `--merge`, `--rebase`, `--admin` (`gh pr merge --help`); the all-packages scan lists non-vulnerable packages
@@ -27,6 +30,7 @@ from stub_tools import GATE, SCRIPT as SCAN, SKILL, path_without, write_launcher
 from git_env import run_git  # noqa: E402  (stub_tools puts scripts/ on sys.path)
 
 sys.path.insert(0, str(SKILL))  # vuln_scan, the sibling script merge_gate imports from
+import merge_gate  # noqa: E402  (the line readers are also checked as functions, see LineReaderTest)
 
 STUB_FILE = "requirements-stub.txt"  # the scanner stub's canned output; a name on the gate's allowlist
 
@@ -79,12 +83,18 @@ PASS = [{"name": "ci", "state": "SUCCESS", "bucket": "pass"}]
 CHECKED = {"squashMergeAllowed": True, "mergeCommitAllowed": True, "rebaseMergeAllowed": True}
 
 
+def ecosystem_of(path: str) -> str:
+    """The ecosystem osv-scanner reports for a lockfile of this name (PyPI for the Python ones, npm otherwise)."""
+    name = path.rsplit("/", 1)[-1]
+    return "PyPI" if name.startswith("requirements") or name in ("poetry.lock", "uv.lock", "Pipfile.lock") else "npm"
+
+
 def osv_json(packages: list[tuple]) -> str:
     """(path, name, version, [advisory ids]) -> osv-scanner JSON, one result per path."""
     results: dict[str, list] = {}
     for path, name, version, ids in packages:
         results.setdefault(path, []).append({
-            "package": {"name": name, "version": version, "ecosystem": "npm"},
+            "package": {"name": name, "version": version, "ecosystem": ecosystem_of(path)},
             "groups": [{"ids": [i], "aliases": [i], "max_severity": "5.0"} for i in ids],
             "vulnerabilities": [{"id": i, "aliases": [i]} for i in ids],
         })
@@ -264,8 +274,22 @@ class GateTest(unittest.TestCase):
         self.make(base_claude="\ufeff" + OPT_OUT + "\n" + CLAUDE)
         self.assertRefused(self.run_gate(), "no auto-merge")
 
+    def test_the_opt_out_line_is_read_in_every_shape_a_markdown_line_takes(self) -> None:
+        # owner, 2026-12-20: an unclear opt-out fails toward not merging
+        for name, line in (("plus bullet", "+ " + OPT_OUT), ("numbered", "1. " + OPT_OUT), ("numbered paren", "12) " + OPT_OUT),
+                           ("no-break space after", OPT_OUT + "\u00a0"), ("no-break space before", "\u00a0" + OPT_OUT),
+                           ("ideographic space", "\u3000" + OPT_OUT), ("blockquote", "> " + OPT_OUT),
+                           ("quoted bullet", "> - " + OPT_OUT), ("task box", "- [ ] " + OPT_OUT),
+                           ("ticked task box", "* [x] " + OPT_OUT), ("lower case", OPT_OUT.lower()),
+                           ("upper case", OPT_OUT.upper())):
+            with self.subTest(name=name):
+                self.fresh()
+                self.make(base_claude=CLAUDE + line + "\n")
+                self.assertRefused(self.run_gate(), "no auto-merge")
+
     def test_a_line_that_only_contains_the_opt_out_text_does_not_opt_out(self) -> None:
-        for line in (OPT_OUT + " (soon)\n", "Not: " + OPT_OUT + "\n", "-- " + OPT_OUT + "\n", OPT_OUT.lower() + "\n"):
+        for line in (OPT_OUT + " (soon)\n", "Not: " + OPT_OUT + "\n", "-- " + OPT_OUT + "\n", OPT_OUT + ".\n",
+                     "Dependency PRs: no auto-merge, please\n"):
             with self.subTest(line=line):
                 self.fresh()
                 self.make(base_claude=CLAUDE + line)
@@ -340,12 +364,20 @@ class GateTest(unittest.TestCase):
         self.assertNotIn("merged pull request", r.stdout)
         self.assertEqual(len(self.merge_calls()), 1)
 
-    def test_the_repository_locating_variables_the_gate_drops_are_the_ones_git_env_drops(self) -> None:
+    def test_a_git_dir_pointing_at_another_repository_does_not_change_what_the_gate_reads(self) -> None:
+        self.make()
+        other = self.base / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "main")
+        git(other, "commit", "-q", "--allow-empty", "-m", "elsewhere")
+        r = self.run_gate(GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.merge_calls()), 1)
+
+    def test_the_gate_and_the_scan_script_drop_the_variables_that_git_env_drops(self) -> None:
         import git_env
         import vuln_scan  # noqa: PLC0415
         self.assertEqual(tuple(vuln_scan.REPOSITORY_LOCATING), tuple(git_env.REPOSITORY_LOCATING))
-        gate_source = GATE.read_text(encoding="utf-8")
-        self.assertIn("from vuln_scan import REPOSITORY_LOCATING", gate_source)
 
     def test_files_off_the_dependency_allowlist_refuse(self) -> None:
         for path in ("osv-scanner.toml", "CLAUDE.md", ".github/workflows/ci.yml", "tools/vuln_scan.py",
@@ -368,6 +400,76 @@ class GateTest(unittest.TestCase):
                   head_files={"web/package.json": "print('code')\n", "src/app.py": None})
         self.assertIn("R100", git(self.repo, "diff", "--name-status", "-M", self.base_sha, self.head_sha))
         self.assertRefused(self.run_gate(), "src/app.py")
+
+    def test_a_manifest_renamed_into_a_code_path_is_refused_naming_the_destination(self) -> None:
+        body = "{\"name\": \"x\"}\n"
+        self.make(base_files={"package.json": body}, head_files={"src/evil.py": body, "package.json": None})
+        self.assertIn("R100", git(self.repo, "diff", "--name-status", "-M", self.base_sha, self.head_sha))
+        self.assertRefused(self.run_gate(), "src/evil.py")
+
+    def add_raw_path(self, path: str) -> None:
+        """Put `path` (which the operating system may not allow on disk) into the head commit through the index."""
+        blob = self.base / "blob.txt"
+        blob.write_text("x\n", encoding="utf-8", newline="\n")
+        sha = git(self.repo, "hash-object", "-w", str(blob))
+        git(self.repo, "-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", f"100644,{sha},{path}")
+        git(self.repo, "-c", "core.protectNTFS=false", "update-index", "--skip-worktree", "--", path)
+        git(self.repo, "commit", "-q", "--amend", "-m", "head with a raw path")
+        self.head_sha = git(self.repo, "rev-parse", "HEAD")
+        self.cfg["pr"]["headRefOid"] = self.head_sha
+
+    def test_a_path_with_a_tab_or_a_newline_is_one_path_and_is_refused(self) -> None:
+        # read as separate paths, `package.json` + `package.json` would both be on the allowlist
+        for name, path in (("tab", "package.json\tpackage.json"), ("newline", "package.json\npackage.json"),
+                           ("tab in a code path", "src/a\tb.py")):
+            with self.subTest(name=name):
+                self.fresh()
+                self.make()
+                self.add_raw_path(path)
+                r = self.run_gate()
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("not dependency manifests or lockfiles", r.stdout)
+                self.assertEqual(self.merge_calls(), [])
+
+    GITMODULES = '[submodule "lib"]\n\tpath = vendor/lib\n\turl = https://example.invalid/lib.git\n'
+
+    def add_gitlink(self, path: str = "vendor/lib") -> None:
+        (self.repo / path).mkdir(parents=True, exist_ok=True)  # an empty folder is an uninitialised submodule: clean
+        git(self.repo, "update-index", "--add", "--cacheinfo", f"160000,{self.base_sha},{path}")
+        git(self.repo, "commit", "-q", "--amend", "-m", "head with a submodule")
+        self.head_sha = git(self.repo, "rev-parse", "HEAD")
+        self.cfg["pr"]["headRefOid"] = self.head_sha
+
+    def test_a_submodule_pointer_change_is_refused(self) -> None:
+        self.make(base_files={".gitmodules": self.GITMODULES})
+        self.add_gitlink()
+        self.assertRefused(self.run_gate(), "vendor/lib")
+
+    def test_a_submodule_pointer_change_is_refused_whatever_hides_it_from_git_diff(self) -> None:
+        for name, config, base_files in (
+                ("ignore = all in .gitmodules", (), {".gitmodules": self.GITMODULES + "\tignore = all\n"}),
+                ("diff.ignoreSubmodules in the user's config", (("diff.ignoreSubmodules", "all"),),
+                 {".gitmodules": self.GITMODULES}),
+                ("submodule.lib.ignore in the repository config", (("submodule.lib.ignore", "all"),),
+                 {".gitmodules": self.GITMODULES})):
+            with self.subTest(name=name):
+                self.fresh()
+                self.make(base_files=base_files)
+                for key, value in config:
+                    git(self.repo, "config", key, value)
+                self.add_gitlink()
+                self.assertRefused(self.run_gate(), "vendor/lib")
+
+    def test_a_submodule_named_like_a_manifest_is_refused(self) -> None:
+        self.make()
+        self.add_gitlink("web/package.json")
+        r = self.run_gate()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("submodule", r.stdout)
+
+    def test_a_pull_request_that_changes_gitmodules_is_refused(self) -> None:
+        self.make(base_files={".gitmodules": self.GITMODULES}, head_files={".gitmodules": self.GITMODULES + "# x\n"})
+        self.assertRefused(self.run_gate(), ".gitmodules")
 
     def test_deleting_a_file_that_is_not_a_manifest_is_refused(self) -> None:
         self.make(head_files={"src/app.py": None})
@@ -523,6 +625,41 @@ class GateTest(unittest.TestCase):
         self.make(base=two("1.0.0", "2.0.0"), head=two("1.0.1", "3.0.0"))
         self.assertRefused(self.run_gate(), "dup")
 
+    def test_a_python_package_renamed_only_by_normalisation_is_the_same_package(self) -> None:
+        # PEP 503: case and runs of - _ . are one name
+        for before, after in (("Django", "django"), ("typing_extensions", "typing-extensions"),
+                              ("Zope.Interface", "zope-interface"), ("a__b", "A-b")):
+            with self.subTest(name=f"{before} to {after}"):
+                self.fresh()
+                self.make(base=(("requirements.txt", before, "3.0.0", ()),), head=(("requirements.txt", after, "4.0.0", ()),))
+                self.assertRefused(self.run_gate(), "major")
+                self.fresh()
+                self.make(base=(("requirements.txt", before, "3.0.0", ()),), head=(("requirements.txt", after, "3.0.1", ()),))
+                r = self.run_gate()
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_name_that_differs_only_in_case_is_another_package_outside_pypi(self) -> None:
+        self.make(base=(("package-lock.json", "Left", "1.0.0", ()),), head=(("package-lock.json", "left", "5.0.0", ()),))
+        r = self.run_gate()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_package_that_moves_to_another_lockfile_of_its_ecosystem_still_needs_a_patch_or_minor_step(self) -> None:
+        base = (("package-lock.json", "lodash", "4.17.15", ()), ("package-lock.json", "a", "1.0.0", ()), ("yarn.lock", "b", "1.0.0", ()))
+        moved = lambda version: (("package-lock.json", "a", "1.0.0", ()), ("yarn.lock", "b", "1.0.0", ()),  # noqa: E731
+                                 ("yarn.lock", "lodash", version, ()))
+        self.make(base=base, head=moved("5.0.0"))
+        self.assertRefused(self.run_gate(), "lodash in yarn.lock")
+        self.fresh()
+        self.make(base=base, head=moved("4.17.16"))
+        r = self.run_gate()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_package_that_appears_in_a_lockfile_of_another_ecosystem_is_new(self) -> None:
+        self.make(base=(("package-lock.json", "six", "1.0.0", ()), ("requirements.txt", "keep", "1.0.0", ())),
+                  head=(("package-lock.json", "six", "1.0.0", ()), ("requirements.txt", "keep", "1.0.0", ()),
+                        ("requirements.txt", "six", "9.0.0", ())))
+        self.assertEqual(self.run_gate().returncode, 0)
+
     def test_a_package_without_a_version_is_refused(self) -> None:
         self.make(head=(("package-lock.json", "lodash", "4.17.16", ()), ("package-lock.json", "mystery", "", ())))
         self.assertRefused(self.run_gate(), "mystery")
@@ -563,6 +700,49 @@ class GateTest(unittest.TestCase):
         self.make()
         self.assertCouldNotRun(self.run_gate(osv=False), "osv-scanner")
 
+    # --- programs planted in the pull request -----------------------------------------------------------------------
+
+    def planted(self, *names: str) -> dict[str, str]:
+        """Files that would record themselves in <temp>/planted.txt when run (put in the base commit, so they sit in the
+        checkout without being part of the pull request's diff)."""
+        marker = self.base / "planted.txt"
+        return {name: (f'@echo %~f0>> "{marker}"\r\n@exit /b 1\r\n' if name.endswith(".bat")
+                       else f'#!/bin/sh\necho "$0" >> "{marker.as_posix()}"\nexit 1\n') for name in names}
+
+    def test_a_program_planted_in_the_pull_request_is_never_run_in_place_of_gh_or_osv_scanner(self) -> None:
+        # Windows searches the current directory before PATH; an entry for the checkout or `.` must not count either
+        for name in ("current directory only", "checkout and . on PATH", "checkout subfolder on PATH"):
+            with self.subTest(name=name):
+                self.fresh()
+                stubs_first = path_without("osv-scanner", "gh", first=self.base / "stubs-on-path")
+                path = {"current directory only": None,
+                        "checkout and . on PATH": os.pathsep.join([str(self.repo), ".", stubs_first]),
+                        "checkout subfolder on PATH": os.pathsep.join([str(self.repo / "bin"), stubs_first])}[name]
+                files = {}
+                for folder in ("", "bin/"):
+                    for file, body in self.planted("gh.bat", "gh", "osv-scanner.bat", "osv-scanner").items():
+                        files[folder + file] = body
+                self.make(base_files=files)
+                r = self.run_gate(path=path)
+                marker = self.base / "planted.txt"
+                self.assertFalse(marker.exists(), f"code from the pull request ran: {marker.read_text() if marker.exists() else ''}")
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(len(self.merge_calls()), 1)
+
+    # --- the shell of the check command ------------------------------------------------------------------------------
+
+    @unittest.skipUnless(os.name == "nt", "the cmd fallback only exists on Windows")
+    def test_the_check_command_runs_through_cmd_when_git_has_no_bash(self) -> None:
+        # GIT_EXEC_PATH makes `git --exec-path` name a folder with no bash beside it; git's own builtins still work
+        nowhere = str(self.base / "nowhere" / "libexec" / "git-core")
+        # `if exist` is a syntax error for bash, so a pass proves cmd ran it
+        self.make(base_claude="Check everything: `if exist requirements-stub.txt (exit /b 0) else (exit /b 1)`\n")
+        r = self.run_gate(GIT_EXEC_PATH=nowhere)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.fresh()
+        self.make(base_claude="Check everything: `if exist no-such-file (exit /b 0) else (exit /b 1)`\n")
+        self.assertRefused(self.run_gate(GIT_EXEC_PATH=nowhere), "check command failed")
+
     # --- housekeeping ------------------------------------------------------------------------------------------------
 
     def worktrees(self) -> list[str]:
@@ -594,6 +774,40 @@ class GateTest(unittest.TestCase):
         self.assertTrue(before, "the scan script should have stored a result")
         self.assertEqual(self.run_gate().returncode, 0)
         self.assertEqual({p.name: p.read_bytes() for p in state.glob("vuln-scan*")}, before)
+
+
+class LineReaderTest(unittest.TestCase):
+    """The opt-out line and the `Check everything:` line are read by one line reader: a shape one accepts, the other does."""
+
+    SHAPES = ("{}", "- {}", "* {}", "+ {}", "1. {}", "12) {}", "> {}", "> - {}", "- [ ] {}", "* [x] {}", "- [X] {}",
+              "   {}", "\t{}", "\u00a0{}", "{}\u00a0", "\u3000- {}", "\ufeff{}", "> > {}", "1. [ ] {}")
+    CHECK = "Check everything: `exit 0`"
+
+    def test_both_lines_are_accepted_in_every_shape(self) -> None:
+        for shape in self.SHAPES:
+            with self.subTest(shape=shape):
+                self.assertEqual(merge_gate.check_command(shape.format(self.CHECK) + "\n"), "exit 0")
+                with self.assertRaises(merge_gate.Refused):
+                    merge_gate.check_command(self.CHECK + "\n" + shape.format(OPT_OUT) + "\n")
+
+    def test_neither_line_is_accepted_when_the_text_is_not_the_whole_line(self) -> None:
+        for shape in ("-- {}", "x {}", "# {}", "`{}`", "**{}**", "[link]({})"):
+            with self.subTest(shape=shape):
+                with self.assertRaises(merge_gate.Refused) as no_check:
+                    merge_gate.check_command(shape.format(self.CHECK) + "\n")
+                self.assertIn("Check everything", str(no_check.exception))
+                self.assertEqual(merge_gate.check_command(self.CHECK + "\n" + shape.format(OPT_OUT) + "\n"), "exit 0")
+
+    def test_text_after_the_opt_out_makes_it_another_line_while_text_after_the_command_does_not(self) -> None:
+        for tail in (" (soon)", ".", ", please"):
+            with self.subTest(tail=tail):
+                self.assertEqual(merge_gate.check_command(self.CHECK + "\n" + OPT_OUT + tail + "\n"), "exit 0")
+                self.assertEqual(merge_gate.check_command(self.CHECK + tail + "\n"), "exit 0")
+
+    def test_the_opt_out_is_found_on_any_line_even_after_the_check_line(self) -> None:
+        with self.assertRaises(merge_gate.Refused) as caught:
+            merge_gate.check_command("Intro\n" + self.CHECK + "\n\n- " + OPT_OUT.upper() + "\n")
+        self.assertIn("no auto-merge", str(caught.exception))
 
 
 if __name__ == "__main__":
