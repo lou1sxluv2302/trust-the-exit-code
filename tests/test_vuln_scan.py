@@ -80,6 +80,8 @@ class ScanTest(unittest.TestCase):
         stdout_file.write_text(text, encoding="utf-8")
         env = dict(os.environ, PATH=self.path(stub), STUB_STDOUT=str(stdout_file), STUB_EXIT=str(exit_code),
                    STUB_ARGV=str(self.argv_file), PYTHONUTF8="1")
+        env.setdefault("VULN_SCAN_KEV_SOURCE", str(self.stubs / "no-kev.json"))  # no network: an absent file
+        env.setdefault("VULN_SCAN_KEV_CACHE", str(self.stubs / "kev-cache.json"))
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, env=env, capture_output=True,
                               text=True, encoding="utf-8", timeout=60)
 

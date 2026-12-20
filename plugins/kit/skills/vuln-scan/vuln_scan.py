@@ -33,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 PRUNE = {".git", "node_modules"}
@@ -49,6 +50,9 @@ INSTALL = (
     if sys.platform == "win32"
     else "brew install osv-scanner"
 )
+KEV_URL = "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json"
+KEV_MAX_AGE = 24 * 3600
+LABELS = {"CRITICAL": 4, "HIGH": 3, "MODERATE": 2, "MEDIUM": 2, "LOW": 1}
 
 
 class NotScanned(Exception):
@@ -196,22 +200,147 @@ def render_packages(packages: list[dict]) -> str:
                       *(f"  {p['package']} {p['version']}  {p['path']}" for p in packages)])
 
 
-def render(advisories: list[dict]) -> str:
+
+
+# --- urgency -----------------------------------------------------------------------------------------------------
+
+
+def kev_cache_path(root: Path) -> Path | None:
+    """VULN_SCAN_KEV_CACHE, else a file in the git common directory; None outside a git repository."""
+    if os.environ.get("VULN_SCAN_KEV_CACHE"):
+        return Path(os.environ["VULN_SCAN_KEV_CACHE"])
+    try:
+        proc = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root,
+                              capture_output=True, text=True, encoding="utf-8")
+    except OSError:
+        return None
+    return Path(proc.stdout.strip(), "vuln-scan-kev.json") if proc.returncode == 0 and proc.stdout.strip() else None
+
+
+def kev_ids(text: str) -> set[str]:
+    """The CVE ids of a KEV catalog file, uppercased; ValueError when the text is not a catalog."""
+    entries = json.loads(text)["vulnerabilities"]
+    return {str(e["cveID"]).strip().upper() for e in entries}
+
+
+def kev_fetch(source: str) -> str:
+    if "://" in source:
+        with urllib.request.urlopen(source, timeout=15) as response:  # noqa: S310 (fixed https mirror or a test file)
+            return response.read().decode("utf-8")
+    return Path(source).read_text(encoding="utf-8")
+
+
+def load_kev(root: Path, now: float | None = None) -> tuple[set[str] | None, dict]:
+    """(ids, status). Status: fresh (cache under 24 hours old), downloaded, stale (download failed, old cache used,
+    age_hours), missing (no usable cache either; ids is None)."""
+    now = time.time() if now is None else now
+    cache = kev_cache_path(root)
+    cached: tuple[set[str], float] | None = None
+    if cache and cache.is_file():
+        try:
+            cached = (kev_ids(cache.read_text(encoding="utf-8")), max(0.0, now - cache.stat().st_mtime))
+        except (OSError, ValueError, KeyError, TypeError):
+            cached = None
+    if cached and cached[1] < KEV_MAX_AGE:
+        return cached[0], {"status": "fresh", "age_hours": int(cached[1] // 3600)}
+    try:
+        text = kev_fetch(os.environ.get("VULN_SCAN_KEV_SOURCE") or KEV_URL)
+        ids = kev_ids(text)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        if cached:
+            return cached[0], {"status": "stale", "age_hours": int(cached[1] // 3600), "reason": str(error)}
+        return None, {"status": "missing", "reason": str(error)}
+    if cache:
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(text, encoding="utf-8")
+        except OSError:
+            pass
+    return ids, {"status": "downloaded"}
+
+
+def severities(data: dict) -> dict[str, tuple[float | None, str | None]]:
+    """id -> (highest numeric max_severity, highest database_specific.severity label, lowercase) from the scanner output."""
+    found: dict[str, list] = {}
+
+    def note(ids: list[str], number: float | None, label: str | None) -> None:
+        for i in ids:
+            entry = found.setdefault(i, [None, None])
+            if number is not None and (entry[0] is None or number > entry[0]):
+                entry[0] = number
+            if label and (entry[1] is None or LABELS.get(label.upper(), 0) > LABELS.get(entry[1].upper(), 0)):
+                entry[1] = label.lower()
+
+    for res in data["results"]:
+        for pkg in res.get("packages") or []:
+            for grp in pkg.get("groups") or []:
+                try:
+                    number = float(grp.get("max_severity"))
+                except (TypeError, ValueError):
+                    number = None
+                note(ids_of(grp), number, None)
+            for record in pkg.get("vulnerabilities") or []:
+                label = (record.get("database_specific") or {}).get("severity")
+                note(ids_of(record), None, label if isinstance(label, str) else None)
+    return {i: (v[0], v[1]) for i, v in found.items()}
+
+
+def urgency_of(number: float | None, label: str | None, kev: bool) -> tuple[str, str | None]:
+    """(urgency, severity text): a number is read before a label; no score gives normal."""
+    if number is not None:
+        level = "critical" if number >= 9 else "high" if number >= 7 else "normal"
+        text = f"{number:g}" if number != int(number) else f"{number:.1f}"
+    elif label:
+        level, text = (label if label in ("critical", "high") else "normal"), label
+    else:
+        level, text = "normal", None
+    return ("urgent" if kev or level == "critical" else "high" if level == "high" else "normal"), text
+
+
+def add_urgency(advisories: list[dict], data: dict, root: Path, use_kev: bool = True) -> dict:
+    """Set severity, urgency and kev on each Advisory and urgency on its Findings; returns the KEV status."""
+    kev, status = load_kev(root) if advisories and use_kev else (None, {"status": "not needed"})
+    by_id = severities(data)
+    for adv in advisories:
+        ids = [adv["id"], *adv["aliases"]]
+        numbers = [by_id[i][0] for i in ids if i in by_id and by_id[i][0] is not None]
+        labels = [by_id[i][1] for i in ids if i in by_id and by_id[i][1]]
+        label = max(labels, key=lambda x: LABELS.get(x.upper(), 0)) if labels else None
+        adv["kev"] = None if kev is None else any(i.upper() in kev for i in ids)
+        adv["urgency"], adv["severity"] = urgency_of(max(numbers) if numbers else None, label, bool(adv["kev"]))
+        for f in adv["findings"]:
+            f["urgency"] = adv["urgency"]
+    return status
+
+
+def kev_note(status: dict) -> str | None:
+    if status["status"] == "stale":
+        return f"vuln-scan: KEV data is stale (age {status['age_hours']} hours): download failed ({status['reason']})"
+    if status["status"] == "missing":
+        return f"vuln-scan: KEV data is missing (download failed: {status['reason']}); urgency uses severity only"
+    return None
+
+
+def render(advisories: list[dict], kev: dict | None = None) -> str:
     if not advisories:
         return "vuln-scan: clean, no findings"
     lines = []
     for adv in advisories:
-        lines.append(" ".join([adv["id"], *adv["aliases"]]))
+        lines.append(" ".join([adv["id"], *adv["aliases"]]) + f"  [{adv['urgency']}, {adv['severity'] or 'no score'}"
+                     + (", in KEV" if adv["kev"] else "") + "]")
         for f in adv["findings"]:
             lines.append(f"  {f['package']} {f['version']}  {f['path']}")
+    note = kev_note(kev) if kev else None
+    if note:
+        lines.append(note)
     total = sum(len(a["findings"]) for a in advisories)
     lines.append(f"vuln-scan: {total} findings in {len(advisories)} advisories")
     return "\n".join(lines)
 
 
-def scan(root: Path, all_packages: bool = False, info: dict | None = None) -> list[dict]:
-    """Advisories of the tree. When `info` is given it receives `sources` (every path the scanner listed) and, with
-    `all_packages`, `packages` (every resolved package)."""
+def scan(root: Path, all_packages: bool = False, info: dict | None = None) -> tuple[list[dict], dict]:
+    """(advisories, KEV status). When `info` is given it receives `sources` (every path the scanner listed) and, with
+    `all_packages`, `packages` (every resolved package). All-packages mode needs no KEV data and fetches none."""
     scanner = find_scanner()
     nested = nested_configs(root)
     if nested:
@@ -222,7 +351,8 @@ def scan(root: Path, all_packages: bool = False, info: dict | None = None) -> li
         info["sources"] = source_paths(data, root)
         if all_packages:
             info["packages"] = build_packages(data, root)
-    return build_advisories(data, root)
+    advisories = build_advisories(data, root)
+    return advisories, add_urgency(advisories, data, root, use_kev=not all_packages)
 
 
 def run(argv: list[str], all_packages: bool = False, sources: list[str] | None = None) -> int:
@@ -233,7 +363,7 @@ def run(argv: list[str], all_packages: bool = False, sources: list[str] | None =
     root = Path.cwd().resolve()
     info: dict = {}
     try:
-        advisories = scan(root, all_packages, info)
+        advisories, kev = scan(root, all_packages, info)
     except NotScanned as error:
         if args.json:
             print(json.dumps({"status": "not_scanned", "reason": str(error), "advisories": []}, indent=2))
@@ -245,10 +375,10 @@ def run(argv: list[str], all_packages: bool = False, sources: list[str] | None =
     status = "findings" if advisories else "clean"
     packages = info.get("packages")
     if args.json:
-        print(json.dumps({"status": status, "advisories": advisories, **({} if packages is None else {"packages": packages})},
-                         indent=2))
+        print(json.dumps({"status": status, "kev": kev, "advisories": advisories,
+                          **({} if packages is None else {"packages": packages})}, indent=2))
     else:
-        print(render(advisories))
+        print(render(advisories, kev))
         if packages is not None:
             print(render_packages(packages))
     return 1 if advisories else 0
