@@ -1112,7 +1112,9 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
 # `["gh", "pr", "merge"]`, `gh "pr" merge` and a command split over lines are the same as `gh pr merge`; `gh api` on a
 # `/pulls/<n>/merge` path and the GraphQL `mergePullRequest` mutation merge too. A variable that holds the word is not
 # found: this reads text, it does not run the code.
-MERGE_RE = re.compile(r"\bgh\s+pr\s+merge\b|\bgh\s+api\b[^\n]*?\bpulls/[^\s/]+/merge\b|\bmergePullRequest\b", re.I)
+MERGE_RE = re.compile(r"\bgh(?:\.exe|\.cmd|\.bat)?\s+pr\s+merge\b|\bgh(?:\.exe|\.cmd|\.bat)?\s+api\b[^\n]*?\bpulls/[^\s/]+/merge\b"
+                      r"|\bmergePullRequest\b", re.I)
+MERGE_SKIP_DIRS = {"__pycache__"}  # build output only: `.claude` and other hidden folders of the plugin (hook templates) are read
 MERGE_SCRIPT = "skills/vuln-scan/merge_gate.py"
 CONTINUATION_RE = re.compile(r"[\\`][ \t\r]*\n")
 PUNCTUATION_RE = re.compile(r"[\"',\[\]()]")
@@ -1133,7 +1135,7 @@ def check_merge_only_in_gate(kit: Kit) -> list[Finding]:
     out = []
     for path in sorted(kit.plugin.rglob("*")):
         rel = path.relative_to(kit.plugin)
-        if SKIP_DIRS & set(rel.parts) or not path.is_file() or rel.as_posix() == MERGE_SCRIPT:
+        if MERGE_SKIP_DIRS & set(rel.parts) or not path.is_file() or rel.as_posix() == MERGE_SCRIPT:
             continue
         text = read_for_merge_scan(path)
         if text is None:

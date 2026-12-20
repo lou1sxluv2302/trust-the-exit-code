@@ -67,7 +67,9 @@ class NotScanned(Exception):
 
 
 def find_scanner() -> str:
-    found = shutil.which("osv-scanner")
+    # merge_gate hands over the absolute path it found outside the checkout: the PATH search below also looks in the
+    # current directory on Windows, which is the pull request's own tree there
+    found = os.environ.get("VULN_SCAN_OSV_SCANNER") or shutil.which("osv-scanner")
     if not found:
         raise NotScanned(f"osv-scanner is not installed. Install it with {INSTALL}, or from the release binaries "
                          "(https://github.com/google/osv-scanner/releases).")

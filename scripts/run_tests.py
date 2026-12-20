@@ -71,6 +71,7 @@ ALLOWED_SKIPS = {
         "UNC loopback shares only exist on Windows",  # tests/test_guard_hook.py
         "Volume GUID paths only exist on Windows",  # tests/test_guard_hook.py
         "directory junctions are Windows-only",  # tests/test_kickoff_stage.py
+        "the cmd fallback only exists on Windows",  # tests/test_merge_gate.py
     },
     "win32": {
         "on Windows //?/ is the extended-length prefix",  # tests/test_guard_hook.py

@@ -786,14 +786,26 @@ class CheckKitTest(unittest.TestCase):
             "api.sh": "gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=squash\n",
             "api_split.sh": "gh api \\\n  -X PUT repos/o/r/pulls/5/merge\n",
             "graphql.sh": "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'\n",
+            "exe.cmd": "gh.exe pr merge 5 --squash\n",
+            "cmd_suffix.cmd": "gh.cmd pr merge 5\n",
+            "exe_list.py": 'subprocess.run(["gh.exe", "pr", "merge", n])\n',
+            "exe_api.sh": "gh.exe api -X PUT repos/o/r/pulls/5/merge\n",
         }
         for name, text in cases.items():
             with self.subTest(name=name):
+                self.tearDown()  # each case starts from a new repository; the one the last case made is closed
                 self.setUp()
                 self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
                 self.repo.write("plugins/kit/skills/alpha/" + name, text)
                 self.assertFailsWith(f"alpha/{name}: mentions")
-                self.tearDown()
+
+    def test_gh_pr_merge_in_a_hidden_folder_of_the_plugin_is_found(self) -> None:
+        # hook templates live under `.claude/` inside a skill; only build output is skipped
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        for folder in (".claude/hooks", ".github/workflows", ".hidden"):
+            with self.subTest(folder=folder):
+                self.repo.write(f"plugins/kit/skills/alpha/templates/{folder}/merge.sh", "gh pr merge 5 --squash\n")
+                self.assertFailsWith(f"templates/{folder}/merge.sh: mentions")
 
     def test_gh_pr_merge_in_utf16_with_a_bom_is_found(self) -> None:
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
