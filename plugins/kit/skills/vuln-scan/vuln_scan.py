@@ -117,11 +117,24 @@ def dump_toml(data: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def without_ignore(override: dict) -> dict:
+    """The override without `ignore` at package level or in its `vulnerability` table (an emptied table goes too)."""
+    out = {k: v for k, v in override.items() if k != "ignore"}
+    vuln = out.get("vulnerability")
+    if isinstance(vuln, dict):
+        rest = {k: v for k, v in vuln.items() if k != "ignore"}
+        if rest:
+            out["vulnerability"] = rest
+        else:
+            del out["vulnerability"]
+    return out
+
+
 def stripped_config(config: dict) -> dict:
-    """The config without any way to hide a vulnerability: no [[IgnoredVulns]], no `ignore` key in a package override."""
+    """The config without any way to hide a vulnerability: no [[IgnoredVulns]], no `ignore` key in a package override
+    (package or vulnerability level)."""
     out = {k: v for k, v in config.items() if k not in ("IgnoredVulns", "PackageOverrides")}
-    overrides = [{k: v for k, v in o.items() if k != "ignore"} for o in config.get("PackageOverrides") or []
-                 if isinstance(o, dict)]
+    overrides = [without_ignore(o) for o in config.get("PackageOverrides") or [] if isinstance(o, dict)]
     if overrides:
         out["PackageOverrides"] = overrides
     return out
@@ -129,7 +142,7 @@ def stripped_config(config: dict) -> dict:
 
 def accepted_entries(config: dict, today: datetime.date) -> tuple[list[dict], list[dict]]:
     """([valid {id, ids}], [broken {kind, id, problem}]). Valid: `reason` starts `accepted by <name>:`, `effectiveUntil`
-    present, not before today and at most 90 days after (UTC dates). A package override that sets `ignore` is broken."""
+    present, not before today and at most 90 days after (UTC dates). A package override that sets `ignore` (package or vulnerability level) is broken."""
     valid: list[dict] = []
     broken: list[dict] = []
     for entry in config.get("IgnoredVulns") or []:
@@ -155,7 +168,8 @@ def accepted_entries(config: dict, today: datetime.date) -> tuple[list[dict], li
         else:
             valid.append({"id": id_})
     for override in config.get("PackageOverrides") or []:
-        if isinstance(override, dict) and override.get("ignore"):
+        vuln = override.get("vulnerability") if isinstance(override, dict) else None
+        if isinstance(override, dict) and (override.get("ignore") or (isinstance(vuln, dict) and vuln.get("ignore"))):
             name = f"{override.get('ecosystem', '?')}:{override.get('name', '?')}"
             broken.append({"kind": "PackageOverrides", "id": name,
                            "problem": "ignore is not allowed, it would hide vulnerabilities without an expiry; "

@@ -318,6 +318,22 @@ class ScanTest(unittest.TestCase):
         toml = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nignore = true\n'
         self.assertEqual(self.scan_with_config(toml, {"results": []}).returncode, 3)
 
+    def test_a_vulnerability_level_ignore_is_broken_stripped_and_its_vulnerability_stays_a_finding(self) -> None:
+        import tomllib
+        toml = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nvulnerability.ignore = true\nreason = "r"\n'
+        report = self.assert_broken(toml, "ignore")
+        self.assertEqual(report["broken"][0]["kind"], "PackageOverrides")
+        received = tomllib.loads(self.config_file.read_text(encoding="utf-8"))
+        self.assertNotIn("ignore", received["PackageOverrides"][0].get("vulnerability", {}))
+
+    def test_a_vulnerability_table_without_ignore_true_is_not_broken_and_is_kept(self) -> None:
+        import tomllib
+        toml = ('[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\n'
+                '[PackageOverrides.vulnerability]\nignore = false\nreason = "kept"\n')
+        self.assertEqual(self.scan_with_config(toml, {"results": []}).returncode, 0)
+        received = tomllib.loads(self.config_file.read_text(encoding="utf-8"))
+        self.assertEqual(received["PackageOverrides"][0]["vulnerability"], {"reason": "kept"})
+
     def test_a_package_overrides_without_ignore_is_fine(self) -> None:
         toml = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nignore = false\n'
         self.assertEqual(self.scan_with_config(toml, {"results": []}).returncode, 0)
