@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_vuln_scan as base  # noqa: E402
+from stub_tools import ScanHarness  # noqa: E402
 
 URGENT = base.package("urllib3", "1.23.0", [base.group(["GHSA-aaaa-aaaa-aaaa"], ["GHSA-aaaa-aaaa-aaaa", "CVE-2020-1111"], "9.8")])
 NORMAL = base.package("idna", "2.7.0", [base.group(["GHSA-bbbb-bbbb-bbbb"], ["GHSA-bbbb-bbbb-bbbb"], "5.0")])
@@ -27,9 +28,8 @@ def today() -> datetime.date:
 
 class IssueBodyTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.h = base.ScanTest("test_clean_scan_exits_zero")
-        self.h.setUp()
-        self.addCleanup(self.h.tearDown)
+        self.h = ScanHarness()
+        self.addCleanup(self.h.close)
         self.previous = self.h.repo.parent / "previous.md"
 
     def body(self, packages: list[dict], previous: str | None = "", code: int = 1):

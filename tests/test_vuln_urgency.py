@@ -18,6 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also importable as tests.test_vuln_urgency
 import test_vuln_scan as base  # noqa: E402
+from stub_tools import ScanHarness  # noqa: E402
+import git_env  # noqa: E402  (stub_tools puts scripts/ on sys.path)
 
 KEV = Path(__file__).resolve().parent / "fixtures/kev_sample.json"
 
@@ -34,18 +36,14 @@ def advisory_data(ids: list[str], severity: str | None = None, label: str | None
 
 class UrgencyTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.h = base.ScanTest("test_clean_scan_exits_zero")
-        self.h.setUp()
-        self.addCleanup(self.h.tearDown)
+        self.h = ScanHarness()
+        self.addCleanup(self.h.close)
         self.cache = self.h.repo.parent / "kev-cache.json"
         self.source = KEV
 
     def scan(self, data: dict, *args: str) -> subprocess.CompletedProcess:
-        os.environ["VULN_SCAN_KEV_SOURCE"] = str(self.source)
-        os.environ["VULN_SCAN_KEV_CACHE"] = str(self.cache)
-        self.addCleanup(os.environ.pop, "VULN_SCAN_KEV_SOURCE", None)
-        self.addCleanup(os.environ.pop, "VULN_SCAN_KEV_CACHE", None)
-        return self.h.run_scan(data, 1, *args)
+        return self.h.run_scan(data, 1, *args, env={"VULN_SCAN_KEV_SOURCE": str(self.source),
+                                                    "VULN_SCAN_KEV_CACHE": str(self.cache)})
 
     def advisory(self, data: dict) -> dict:
         r = self.scan(data, "--json")
@@ -151,11 +149,23 @@ class UrgencyTest(unittest.TestCase):
 
     def test_a_clean_scan_does_not_fetch_kev(self) -> None:
         self.source = self.h.repo.parent / "gone.json"
-        os.environ["VULN_SCAN_KEV_SOURCE"] = str(self.source)
-        self.addCleanup(os.environ.pop, "VULN_SCAN_KEV_SOURCE", None)
-        r = self.h.run_scan({"results": []}, 0)
+        r = self.h.run_scan({"results": []}, 0, env={"VULN_SCAN_KEV_SOURCE": str(self.source)})
         self.assertEqual(r.returncode, 0)
         self.assertNotIn("KEV", r.stdout + r.stderr)
+
+
+    def test_the_kev_cache_lives_in_this_repositorys_git_directory_even_when_git_dir_points_elsewhere(self) -> None:
+        # a session or hook may export GIT_DIR; git for the cache path must start without it
+        decoy = self.h.repo.parent / "decoy"
+        decoy.mkdir()
+        git_env.run_git("init", "-q", cwd=decoy, capture_output=True)
+        git_env.run_git("init", "-q", cwd=self.h.repo, capture_output=True)
+        r = self.h.run_scan(advisory_data(["GHSA-aaaa-aaaa-aaaa"]), 1, "--force",
+                            env={"VULN_SCAN_KEV_CACHE": None, "VULN_SCAN_KEV_SOURCE": str(KEV),
+                                 "GIT_DIR": str(decoy / ".git")})
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertTrue((self.h.repo / ".git" / "vuln-scan-kev.json").is_file())
+        self.assertFalse((decoy / ".git" / "vuln-scan-kev.json").exists())
 
 
 if __name__ == "__main__":

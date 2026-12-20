@@ -14,21 +14,20 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import test_vuln_scan_replay as replay  # noqa: E402
-from test_vuln_scan import SCRIPT  # noqa: E402
+from stub_tools import SCRIPT, RepoHarness  # noqa: E402
+from test_vuln_scan_replay import CLEAN  # noqa: E402
 
 DIFFERS, NO_WORKFLOW, LOCAL = "differs from the plugin's", "no weekly CI scan", "no weekly CI scan in local mode"
 
 
 class NoticeTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.h = replay.ReplayTest("test_a_clean_result_is_replayed_too")
-        self.h.setUp()
-        self.addCleanup(self.h.tearDown)
+        self.h = RepoHarness()
+        self.addCleanup(self.h.close)
         self.repo = self.h.repo
 
     def scan(self, *args: str):
-        r = self.h.scan(replay.CLEAN, 0, *args)
+        r = self.h.scan(CLEAN, 0, *args)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r
 

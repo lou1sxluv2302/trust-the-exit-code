@@ -11,29 +11,15 @@ from __future__ import annotations
 
 import datetime
 import json
-import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "plugins/kit/skills/vuln-scan/vuln_scan.py"
-PROBE = Path(__file__).resolve().parent / "fixtures/osv_scanner_probe.json"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from stub_tools import ScanHarness  # noqa: E402
 
-STUB = '''\
-import json, os, sys
-with open(os.environ["STUB_ARGV"], "w", encoding="utf-8") as f:
-    json.dump(sys.argv[1:], f)
-if "--config" in sys.argv:
-    with open(sys.argv[sys.argv.index("--config") + 1], encoding="utf-8") as src, \
-            open(os.environ["STUB_CONFIG"], "w", encoding="utf-8") as dst:
-        dst.write(src.read())
-root = sys.argv[-1]
-text = open(os.environ["STUB_STDOUT"], encoding="utf-8").read().replace("{ROOT}", root.replace("\\\\", "/"))
-sys.stdout.write(text)
-sys.exit(int(os.environ["STUB_EXIT"]))
-'''
+PROBE = Path(__file__).resolve().parent / "fixtures/osv_scanner_probe.json"
 
 
 def package(name: str, version: str, groups: list[dict], vulnerabilities: list[dict] | None = None) -> dict:
@@ -54,42 +40,13 @@ def group(ids: list[str], aliases: list[str], severity: str = "5.0") -> dict:
 
 class ScanTest(unittest.TestCase):
     def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        base = Path(self._tmp.name)
-        self.repo = base / "repo"
-        self.repo.mkdir()
-        self.stubs = base / "stubs"
-        self.stubs.mkdir()
-        (self.stubs / "stub_osv.py").write_text(STUB, encoding="utf-8")
-        if os.name == "nt":
-            (self.stubs / "osv-scanner.bat").write_text(f'@"{sys.executable}" "%~dp0stub_osv.py" %*\r\n', encoding="utf-8")
-        else:
-            launcher = self.stubs / "osv-scanner"
-            launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$(dirname "$0")/stub_osv.py" "$@"\n', encoding="utf-8")
-            launcher.chmod(0o755)
-        self.argv_file = base / "argv.json"
-        self.config_file = base / "config_received.toml"
+        self.h = ScanHarness()
+        self.addCleanup(self.h.close)
+        self.repo, self.stubs = self.h.repo, self.h.stubs
+        self.argv_file, self.config_file = self.h.argv_file, self.h.config_file
 
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
-
-    def path(self, stub: bool = True) -> str:
-        """PATH for the script: the stub first, or with every real osv-scanner taken out."""
-        keep = [p for p in os.environ.get("PATH", "").split(os.pathsep)
-                if p and not any((Path(p) / n).exists() for n in ("osv-scanner", "osv-scanner.exe", "osv-scanner.bat"))]
-        return os.pathsep.join(([str(self.stubs)] if stub else []) + keep)
-
-    def run_scan(self, payload: str | dict | None = None, exit_code: int = 0, *args: str,
-                 stub: bool = True) -> subprocess.CompletedProcess:
-        stdout_file = self.stubs / "stdout.txt"
-        text = payload if isinstance(payload, str) else json.dumps(payload if payload is not None else {"results": []})
-        stdout_file.write_text(text, encoding="utf-8")
-        env = dict(os.environ, PATH=self.path(stub), STUB_STDOUT=str(stdout_file), STUB_EXIT=str(exit_code),
-                   STUB_ARGV=str(self.argv_file), STUB_CONFIG=str(self.config_file), PYTHONUTF8="1")
-        env.setdefault("VULN_SCAN_KEV_SOURCE", str(self.stubs / "no-kev.json"))  # no network: an absent file
-        env.setdefault("VULN_SCAN_KEV_CACHE", str(self.stubs / "kev-cache.json"))
-        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, env=env, capture_output=True,
-                              text=True, encoding="utf-8", timeout=60)
+    def run_scan(self, *args, **kw) -> subprocess.CompletedProcess:
+        return self.h.run_scan(*args, **kw)
 
     def probe(self) -> dict:
         return json.loads(PROBE.read_text(encoding="utf-8"))
@@ -142,8 +99,41 @@ class ScanTest(unittest.TestCase):
         head = next(i for i, line in enumerate(lines) if line.startswith("GHSA-x84v-xcm2-53pg"))
         self.assertIn("CVE-2018-18074", lines[head])
         self.assertIn("PYSEC-2018-28", lines[head])
-        self.assertEqual(lines[head + 1].strip(), "requests 2.19.1  requirements.txt")
+        self.assertEqual(lines[head + 1].strip(), "requests 2.19.1  requirements.txt  fixed in 2.20.0")
         self.assertIn("36 findings in 24 advisories", lines[-1])
+
+    def test_a_finding_names_the_first_fixed_version_from_the_real_osv_record(self) -> None:
+        # Read off the fixture (osv-scanner 2.8.0 output; `affected[].ranges[].events[].fixed` of each record).
+        advisories = json.loads(self.run_scan(self.probe(), 1, "--json").stdout)["advisories"]
+        by_id = {a["id"]: a for a in advisories}
+        self.assertEqual(by_id["GHSA-x84v-xcm2-53pg"]["findings"][0]["fixed"], "2.20.0")
+        self.assertEqual(by_id["GHSA-29mw-wpgm-hmr9"]["findings"][0]["fixed"], "4.17.21")
+        self.assertTrue(all("fixed" in f for a in advisories for f in a["findings"]))
+
+    def fixed_of(self, version: str, affected: list[dict], name: str = "a") -> str | None:
+        record = {"id": "GHSA-aaaa-aaaa-aaaa", "aliases": [], "affected": affected}
+        data = {"results": [result("requirements.txt", [package(name, version, [group(["GHSA-aaaa-aaaa-aaaa"], [])],
+                                                                [record])])]}
+        report = json.loads(self.run_scan(data, 1, "--json").stdout)
+        return report["advisories"][0]["findings"][0]["fixed"]
+
+    def test_the_fixed_version_is_the_lowest_one_above_the_version_in_use_for_this_package_only(self) -> None:
+        pkg = {"ecosystem": "PyPI", "name": "a"}
+        branches = [{"package": pkg, "ranges": [{"type": "ECOSYSTEM", "events": [
+            {"introduced": "1.0"}, {"fixed": "1.5.2"}, {"introduced": "2.0"}, {"fixed": "2.3.1"}]}]},
+            {"package": {"ecosystem": "PyPI", "name": "other"}, "ranges": [{"type": "ECOSYSTEM", "events": [
+                {"introduced": "0"}, {"fixed": "2.1.1"}]}]},
+            {"package": pkg, "ranges": [{"type": "GIT", "events": [{"introduced": "0"}, {"fixed": "deadbeef"}]}]}]
+        self.assertEqual(self.fixed_of("2.1.0", branches), "2.3.1")
+        self.assertEqual(self.fixed_of("1.2.0", branches), "1.5.2")
+
+    def test_a_record_without_a_fixed_version_gives_none_and_the_text_says_so(self) -> None:
+        pkg = {"ecosystem": "PyPI", "name": "a"}
+        self.assertIsNone(self.fixed_of("1.0.0", [{"package": pkg, "ranges": [{"type": "ECOSYSTEM",
+                                                                                "events": [{"introduced": "0"}]}]}]))
+        self.assertIsNone(self.fixed_of("1.0.0", []))
+        data = {"results": [result("requirements.txt", [package("a", "1.0.0", [group(["GHSA-aaaa-aaaa-aaaa"], [])])])]}
+        self.assertIn("a 1.0.0  requirements.txt  no fixed version", self.run_scan(data, 1).stdout)
 
     def test_ids_in_different_groups_that_share_an_alias_are_one_advisory(self) -> None:
         data = {"results": [result("requirements.txt", [package("a", "1.0.0", [

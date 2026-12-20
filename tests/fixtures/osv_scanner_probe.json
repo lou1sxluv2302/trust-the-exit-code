@@ -90,7 +90,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Regular Expression Denial of Service (ReDoS) in lodash"
+       "summary": "Regular Expression Denial of Service (ReDoS) in lodash",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "npm",
+          "name": "lodash"
+         },
+         "ranges": [
+          {
+           "type": "SEMVER",
+           "events": [
+            {
+             "introduced": "4.0.0"
+            },
+            {
+             "fixed": "4.17.21"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -116,7 +137,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Command Injection in lodash"
+       "summary": "Command Injection in lodash",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "npm",
+          "name": "lodash"
+         },
+         "ranges": [
+          {
+           "type": "SEMVER",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "4.17.21"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -142,7 +184,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Prototype Pollution in lodash"
+       "summary": "Prototype Pollution in lodash",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "npm",
+          "name": "lodash"
+         },
+         "ranges": [
+          {
+           "type": "SEMVER",
+           "events": [
+            {
+             "introduced": "3.7.0"
+            },
+            {
+             "fixed": "4.17.19"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -167,7 +230,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "lodash vulnerable to Code Injection via `_.template` imports key names"
+       "summary": "lodash vulnerable to Code Injection via `_.template` imports key names",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "npm",
+          "name": "lodash"
+         },
+         "ranges": [
+          {
+           "type": "SEMVER",
+           "events": [
+            {
+             "introduced": "4.0.0"
+            },
+            {
+             "fixed": "4.18.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -196,7 +280,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions"
+       "summary": "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "npm",
+          "name": "lodash"
+         },
+         "ranges": [
+          {
+           "type": "SEMVER",
+           "events": [
+            {
+             "introduced": "4.0.0"
+            },
+            {
+             "fixed": "4.17.23"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       }
      ]
     }
@@ -286,7 +391,39 @@
        "id": "PYSEC-2018-28",
        "modified": "2023-11-08T04:00:04.815794Z",
        "published": "2018-10-09T17:29:00Z",
-       "schema_version": "1.7.3"
+       "schema_version": "1.7.3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "c45d7c49ea75133e52ab22a8e9e13173938e36ff"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.20.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -296,7 +433,39 @@
        "id": "PYSEC-2023-74",
        "modified": "2023-11-08T04:12:35.436175Z",
        "published": "2023-05-26T18:15:00Z",
-       "schema_version": "1.7.3"
+       "schema_version": "1.7.3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "74ea7cf7a6a27a4eeb2ae24e162bcc942a6706d5"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.3.0"
+            },
+            {
+             "fixed": "2.31.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -313,7 +482,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs"
+       "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.32.4"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -330,7 +520,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Requests `Session` object does not verify requests after making first request with verify=False"
+       "summary": "Requests `Session` object does not verify requests after making first request with verify=False",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.32.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -345,6 +556,27 @@
         {
          "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N",
          "type": "CVSS_V3"
+        }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.33.0"
+            }
+           ]
+          }
+         ]
         }
        ]
       },
@@ -372,7 +604,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs"
+       "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.32.4"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -398,7 +651,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Requests `Session` object does not verify requests after making first request with verify=False"
+       "summary": "Requests `Session` object does not verify requests after making first request with verify=False",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.32.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -424,7 +698,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function"
+       "summary": "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.33.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -450,7 +745,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Unintended leak of Proxy-Authorization header in requests"
+       "summary": "Unintended leak of Proxy-Authorization header in requests",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.3.0"
+            },
+            {
+             "fixed": "2.31.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -476,7 +792,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "Insufficiently Protected Credentials in Requests"
+       "summary": "Insufficiently Protected Credentials in Requests",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "requests"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.20.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       }
      ]
     },
@@ -642,7 +979,28 @@
        "id": "PYSEC-2019-132",
        "modified": "2023-11-08T04:01:00.047784Z",
        "published": "2019-04-15T15:29:00Z",
-       "schema_version": "1.7.3"
+       "schema_version": "1.7.3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.3"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -652,7 +1010,28 @@
        "id": "PYSEC-2019-133",
        "modified": "2023-11-08T04:01:00.967964Z",
        "published": "2019-04-18T21:29:00Z",
-       "schema_version": "1.7.3"
+       "schema_version": "1.7.3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -662,7 +1041,39 @@
        "id": "PYSEC-2020-148",
        "modified": "2023-11-08T04:03:14.251187Z",
        "published": "2020-09-30T18:15:00Z",
-       "schema_version": "1.7.3"
+       "schema_version": "1.7.3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1dd69c5c5982fae7c87a620d487c2ebf7a6b436b"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.25.9"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -677,6 +1088,47 @@
         {
          "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
          "type": "CVSS_V3"
+        }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "644124ecd0b6e417c527191f866daa05a5a2056d"
+            },
+            {
+             "fixed": "01220354d389cd05474713f8c982d05c9b17aafb"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.0.6"
+            },
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.17"
+            }
+           ]
+          }
+         ]
         }
        ]
       },
@@ -694,6 +1146,38 @@
          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
          "type": "CVSS_V3"
         }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "adb358f8e06865406d1f05e581a16cbea2136fbc"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.2"
+            }
+           ]
+          }
+         ]
+        }
        ]
       },
       {
@@ -710,6 +1194,44 @@
          "score": "CVSS:3.1/AV:A/AC:H/PR:H/UI:N/S:U/C:H/I:N/A:N",
          "type": "CVSS_V3"
         }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "4e98d57809dacab1cbe625fddeec1a290c478ea9"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.0.7"
+            },
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.18"
+            }
+           ]
+          }
+         ]
+        }
        ]
       },
       {
@@ -725,6 +1247,27 @@
         {
          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
          "type": "CVSS_V3"
+        }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.23"
+            },
+            {
+             "fixed": "2.7.0"
+            }
+           ]
+          }
+         ]
         }
        ]
       },
@@ -743,7 +1286,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3 streaming API improperly handles highly compressed data"
+       "summary": "urllib3 streaming API improperly handles highly compressed data",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.0"
+            },
+            {
+             "fixed": "2.6.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -760,7 +1324,34 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects"
+       "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.19"
+            },
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.2.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -781,7 +1372,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)"
+       "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.22"
+            },
+            {
+             "fixed": "2.6.3"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -798,7 +1410,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation"
+       "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.5.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -815,7 +1448,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory"
+       "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.10.3"
+            },
+            {
+             "fixed": "2.8.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -841,7 +1495,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3 streaming API improperly handles highly compressed data"
+       "summary": "urllib3 streaming API improperly handles highly compressed data",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.0"
+            },
+            {
+             "fixed": "2.6.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -867,7 +1542,47 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects"
+       "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.19"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.2.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -897,7 +1612,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)"
+       "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.22"
+            },
+            {
+             "fixed": "2.6.3"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -927,7 +1663,47 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3's request body not stripped after redirect from 303 status changes request method to GET"
+       "summary": "urllib3's request body not stripped after redirect from 303 status changes request method to GET",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.0.7"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.18"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -958,7 +1734,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Authorization Header forwarded on redirect"
+       "summary": "Authorization Header forwarded on redirect",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -988,7 +1785,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Improper Certificate Validation in urllib3"
+       "summary": "Improper Certificate Validation in urllib3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1014,7 +1832,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation"
+       "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.5.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1044,7 +1883,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3: Sensitive headers forwarded across origins in proxied low-level redirects"
+       "summary": "urllib3: Sensitive headers forwarded across origins in proxied low-level redirects",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.23"
+            },
+            {
+             "fixed": "2.7.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1074,7 +1934,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Improper Neutralization of CRLF Sequences in urllib3 library for Python"
+       "summary": "Improper Neutralization of CRLF Sequences in urllib3 library for Python",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.3"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1104,7 +1985,47 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "`Cookie` HTTP header isn't stripped on cross-origin redirects"
+       "summary": "`Cookie` HTTP header isn't stripped on cross-origin redirects",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.0.6"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.17"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1130,7 +2051,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory"
+       "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.10.3"
+            },
+            {
+             "fixed": "2.8.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1160,7 +2102,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "CRLF injection in urllib3"
+       "summary": "CRLF injection in urllib3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.25.9"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       }
      ]
     }
@@ -1220,6 +2183,38 @@
          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
          "type": "CVSS_V3"
         }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "idna"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1d365e17e10d72d0b7876316fc7b9ca0eebdd38d"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0.1"
+            },
+            {
+             "fixed": "3.7"
+            }
+           ]
+          }
+         ]
+        }
        ]
       },
       {
@@ -1235,6 +2230,27 @@
         {
          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
          "type": "CVSS_V3"
+        }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "idna"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "3.15"
+            }
+           ]
+          }
+         ]
         }
        ]
       },
@@ -1266,7 +2282,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Internationalized Domain Names in Applications (IDNA): Specially crafted inputs to idna.encode() can bypass CVE-2024-3651 fix"
+       "summary": "Internationalized Domain Names in Applications (IDNA): Specially crafted inputs to idna.encode() can bypass CVE-2024-3651 fix",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "idna"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "3.15"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1297,7 +2334,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Internationalized Domain Names in Applications (IDNA) vulnerable to denial of service from specially crafted inputs to idna.encode"
+       "summary": "Internationalized Domain Names in Applications (IDNA) vulnerable to denial of service from specially crafted inputs to idna.encode",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "idna"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "3.7"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       }
      ]
     }
@@ -1471,7 +2529,28 @@
        "id": "PYSEC-2019-132",
        "modified": "2023-11-08T04:01:00.047784Z",
        "published": "2019-04-15T15:29:00Z",
-       "schema_version": "1.7.3"
+       "schema_version": "1.7.3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.3"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1481,7 +2560,28 @@
        "id": "PYSEC-2019-133",
        "modified": "2023-11-08T04:01:00.967964Z",
        "published": "2019-04-18T21:29:00Z",
-       "schema_version": "1.7.3"
+       "schema_version": "1.7.3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1491,7 +2591,39 @@
        "id": "PYSEC-2020-148",
        "modified": "2023-11-08T04:03:14.251187Z",
        "published": "2020-09-30T18:15:00Z",
-       "schema_version": "1.7.3"
+       "schema_version": "1.7.3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1dd69c5c5982fae7c87a620d487c2ebf7a6b436b"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.25.9"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1506,6 +2638,47 @@
         {
          "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
          "type": "CVSS_V3"
+        }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "644124ecd0b6e417c527191f866daa05a5a2056d"
+            },
+            {
+             "fixed": "01220354d389cd05474713f8c982d05c9b17aafb"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.0.6"
+            },
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.17"
+            }
+           ]
+          }
+         ]
         }
        ]
       },
@@ -1523,6 +2696,38 @@
          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
          "type": "CVSS_V3"
         }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "adb358f8e06865406d1f05e581a16cbea2136fbc"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.2"
+            }
+           ]
+          }
+         ]
+        }
        ]
       },
       {
@@ -1539,6 +2744,44 @@
          "score": "CVSS:3.1/AV:A/AC:H/PR:H/UI:N/S:U/C:H/I:N/A:N",
          "type": "CVSS_V3"
         }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "GIT",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "4e98d57809dacab1cbe625fddeec1a290c478ea9"
+            }
+           ]
+          },
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.0.7"
+            },
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.18"
+            }
+           ]
+          }
+         ]
+        }
        ]
       },
       {
@@ -1554,6 +2797,27 @@
         {
          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
          "type": "CVSS_V3"
+        }
+       ],
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.23"
+            },
+            {
+             "fixed": "2.7.0"
+            }
+           ]
+          }
+         ]
         }
        ]
       },
@@ -1572,7 +2836,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3 streaming API improperly handles highly compressed data"
+       "summary": "urllib3 streaming API improperly handles highly compressed data",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.0"
+            },
+            {
+             "fixed": "2.6.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1589,7 +2874,34 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects"
+       "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.19"
+            },
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.2.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1610,7 +2922,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)"
+       "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.22"
+            },
+            {
+             "fixed": "2.6.3"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1627,7 +2960,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation"
+       "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.5.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1644,7 +2998,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory"
+       "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.10.3"
+            },
+            {
+             "fixed": "2.8.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1670,7 +3045,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3 streaming API improperly handles highly compressed data"
+       "summary": "urllib3 streaming API improperly handles highly compressed data",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.0"
+            },
+            {
+             "fixed": "2.6.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1696,7 +3092,47 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects"
+       "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.19"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.2.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1726,7 +3162,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)"
+       "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.22"
+            },
+            {
+             "fixed": "2.6.3"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1756,7 +3213,47 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3's request body not stripped after redirect from 303 status changes request method to GET"
+       "summary": "urllib3's request body not stripped after redirect from 303 status changes request method to GET",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.0.7"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.18"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1787,7 +3284,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Authorization Header forwarded on redirect"
+       "summary": "Authorization Header forwarded on redirect",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1817,7 +3335,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Improper Certificate Validation in urllib3"
+       "summary": "Improper Certificate Validation in urllib3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.2"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1843,7 +3382,28 @@
          "type": "CVSS_V3"
         }
        ],
-       "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation"
+       "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "2.5.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1873,7 +3433,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3: Sensitive headers forwarded across origins in proxied low-level redirects"
+       "summary": "urllib3: Sensitive headers forwarded across origins in proxied low-level redirects",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.23"
+            },
+            {
+             "fixed": "2.7.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1903,7 +3484,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "Improper Neutralization of CRLF Sequences in urllib3 library for Python"
+       "summary": "Improper Neutralization of CRLF Sequences in urllib3 library for Python",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.24.3"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1933,7 +3535,47 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "`Cookie` HTTP header isn't stripped on cross-origin redirects"
+       "summary": "`Cookie` HTTP header isn't stripped on cross-origin redirects",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "2.0.0"
+            },
+            {
+             "fixed": "2.0.6"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.26.17"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1959,7 +3601,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory"
+       "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "1.10.3"
+            },
+            {
+             "fixed": "2.8.0"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       },
       {
        "aliases": [
@@ -1989,7 +3652,28 @@
          "type": "CVSS_V4"
         }
        ],
-       "summary": "CRLF injection in urllib3"
+       "summary": "CRLF injection in urllib3",
+       "affected": [
+        {
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "urllib3"
+         },
+         "ranges": [
+          {
+           "type": "ECOSYSTEM",
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.25.9"
+            }
+           ]
+          }
+         ]
+        }
+       ]
       }
      ]
     }

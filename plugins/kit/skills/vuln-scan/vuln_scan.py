@@ -15,12 +15,9 @@ not-scanned reason prints once per fingerprint (the `notified` record next to th
 --issue-body scans at once like --force and prints the body of the weekly CI issue (see `issue_body`) given the previous
 body read from the file; the exit code is the scan's.
 
-Terms (GLOSSARY.md): an Advisory is the set of ids (CVE, GHSA, PYSEC, ...) joined through aliases; a Finding is one
+Terms: an Advisory is the set of ids (CVE, GHSA, PYSEC, ...) joined through aliases; a Finding is one
 Advisory in one lockfile for one package version. The canonical id of an Advisory is its GHSA id, else its CVE id, else
 the smallest id; ids are compared case-insensitively (see `normalize`).
-
-Later tickets extend `scan` (urgency, accepted findings, replay, all-packages mode) and `main` (flags); each result
-passes through `build_advisories` and `render`, so those hooks need no change to the scanner call.
 """
 from __future__ import annotations
 
@@ -50,7 +47,7 @@ PRUNE = {".git", "node_modules"}
 REPLAY_SECONDS = 24 * 3600
 STATE_NAME, LOCK_NAME, NOTIFIED_NAME = "vuln-scan.json", "vuln-scan.lock", "vuln-scan-notified.json"
 LOCK_WAIT_S = 2.0
-REPOSITORY_LOCATING = (  # git is started without these, as scripts/git_env.py does (this file imports nothing from there)
+REPOSITORY_LOCATING = (  # git is started without these: they would point it at another repository
     "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES",
 )
@@ -263,6 +260,15 @@ def canonical_id(ids: set[str]) -> str:
     return min(ids)
 
 
+def utc_today() -> datetime.date:
+    return datetime.datetime.now(datetime.timezone.utc).date()
+
+
+def exit_code(advisories: list[dict], broken: list[dict]) -> int:
+    """1 Findings, 3 no Findings but a broken Accepted finding, 0 clean."""
+    return 1 if advisories else 3 if broken else 0
+
+
 def relative_path(path: str, root: Path) -> str:
     try:
         return Path(path).resolve().relative_to(root).as_posix()
@@ -270,38 +276,77 @@ def relative_path(path: str, root: Path) -> str:
         return path
 
 
+def package_key(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def version_key(text: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in re.findall(r"\d+", text))
+
+
+def fixed_versions(record: dict, name: str, ecosystem: str) -> list[str]:
+    """Every `fixed` event of the record's `affected[].ranges[]` for this package and ecosystem (GIT ranges hold commits)."""
+    out = []
+    for affected in record.get("affected") or []:
+        pkg = affected.get("package") or {}
+        if package_key(str(pkg.get("name", ""))) != package_key(name):
+            continue
+        if pkg.get("ecosystem") and ecosystem and str(pkg["ecosystem"]).lower() != ecosystem.lower():
+            continue
+        for rng in affected.get("ranges") or []:
+            if rng.get("type") == "GIT":
+                continue
+            out += [e["fixed"] for e in rng.get("events") or [] if isinstance(e, dict) and isinstance(e.get("fixed"), str)]
+    return out
+
+
+def first_fixed(candidates: list[str], version: str) -> str | None:
+    """The lowest fixed version above the one in use (numeric parts compared); with none above, the lowest listed."""
+    ordered = sorted(set(candidates), key=version_key)
+    later = [c for c in ordered if version_key(c) > version_key(version)]
+    return (later or ordered or [None])[0]
+
+
 def build_advisories(data: dict, root: Path) -> list[dict]:
-    """[{id, aliases, findings: [{path, package, version, ecosystem}]}], advisories and findings sorted."""
+    """[{id, aliases, findings: [{path, package, version, ecosystem, fixed}]}], advisories and findings sorted. `fixed`
+    is the first fixed version the vulnerability records name for the package, or None."""
     joiner = Joiner()
-    seen: list[tuple[str, str, str, str, str, list[str]]] = []  # (path, name, version, ecosystem, anchor, ids)
+    seen: list[tuple[str, str, str, str, str, list[str], list[str]]] = []  # (path, name, version, ecosystem, anchor, ids, fixed)
     for res in data["results"]:
-        path = relative_path(str((res.get("source") or {}).get("path", "")), root)
+        path = source_path(res, root)
         for pkg in res.get("packages") or []:
             info = pkg.get("package") or {}
             groups = [ids_of(g) for g in pkg.get("groups") or []]
+            fixed: list[list[str]] = [[] for _ in groups]
             for record in pkg.get("vulnerabilities") or []:
                 groups.append(ids_of(record))
+                fixed.append(fixed_versions(record, str(info.get("name", "")), str(info.get("ecosystem", ""))))
             for ids in groups:
                 joiner.join(ids)
-            for ids in groups:
+            for ids, fixes in zip(groups, fixed):
                 if ids:
                     seen.append((path, str(info.get("name", "")), str(info.get("version", "")),
-                                 str(info.get("ecosystem", "")), ids[0], ids))
+                                 str(info.get("ecosystem", "")), ids[0], ids, fixes))
     members: dict[str, set[str]] = {}
-    for *_, ids in seen:
+    for *_, ids, _fixes in seen:
         for i in ids:
             members.setdefault(joiner.find(i), set()).add(i)
     advisories: dict[str, dict] = {}
-    for path, name, version, ecosystem, anchor, _ in seen:
+    candidates: dict[tuple[str, str, str, str], list[str]] = {}  # (advisory, path, name, version) -> fixed versions
+    for path, name, version, ecosystem, anchor, _, fixes in seen:
         ids = members[joiner.find(anchor)]
         canon = canonical_id(ids)
         entry = advisories.setdefault(canon, {"id": canon, "aliases": sorted(ids - {canon}), "findings": {}})
         entry["findings"][(path, name, version)] = {"path": path, "package": name, "version": version,
                                                     "ecosystem": ecosystem}
+        candidates.setdefault((canon, path, name, version), []).extend(fixes)
     out = []
     for canon in sorted(advisories):
         entry = advisories[canon]
-        entry["findings"] = [entry["findings"][k] for k in sorted(entry["findings"])]
+        found = [entry["findings"][k] for k in sorted(entry["findings"])]
+        for f in found:
+            f["fixed"] = first_fixed(candidates[(canon, f["path"], f["package"], f["version"])], f["version"])
+        entry["findings"] = found
         out.append(entry)
     return out
 
@@ -310,7 +355,7 @@ def build_packages(data: dict, root: Path) -> list[dict]:
     """Every (lockfile, package, version) the scanner resolved, vulnerable or not, sorted, each once."""
     found = {}
     for res in data["results"]:
-        path = relative_path(str((res.get("source") or {}).get("path", "")), root)
+        path = source_path(res, root)
         for pkg in res.get("packages") or []:
             info = pkg.get("package") or {}
             key = (path, str(info.get("name", "")), str(info.get("version", "")))
@@ -318,8 +363,13 @@ def build_packages(data: dict, root: Path) -> list[dict]:
     return [found[k] for k in sorted(found)]
 
 
+def source_path(res: dict, root: Path) -> str:
+    """The lockfile (or other source) of one scanner result, relative to the root, forward slashes."""
+    return relative_path(str((res.get("source") or {}).get("path", "")), root)
+
+
 def source_paths(data: dict, root: Path) -> list[str]:
-    return sorted({relative_path(str((r.get("source") or {}).get("path", "")), root) for r in data["results"]})
+    return sorted({source_path(r, root) for r in data["results"]})
 
 
 def render_packages(packages: list[dict]) -> str:
@@ -336,12 +386,8 @@ def kev_cache_path(root: Path) -> Path | None:
     """VULN_SCAN_KEV_CACHE, else a file in the git common directory; None outside a git repository."""
     if os.environ.get("VULN_SCAN_KEV_CACHE"):
         return Path(os.environ["VULN_SCAN_KEV_CACHE"])
-    try:
-        proc = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root,
-                              capture_output=True, text=True, encoding="utf-8")
-    except OSError:
-        return None
-    return Path(proc.stdout.strip(), "vuln-scan-kev.json") if proc.returncode == 0 and proc.stdout.strip() else None
+    common = git_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(common, "vuln-scan-kev.json") if common else None
 
 
 def kev_ids(text: str) -> set[str]:
@@ -456,7 +502,8 @@ def render(advisories: list[dict], kev: dict | None = None) -> str:
         lines.append(" ".join([adv["id"], *adv["aliases"]]) + f"  [{adv['urgency']}, {adv['severity'] or 'no score'}"
                      + (", in KEV" if adv["kev"] else "") + "]")
         for f in adv["findings"]:
-            lines.append(f"  {f['package']} {f['version']}  {f['path']}")
+            lines.append(f"  {f['package']} {f['version']}  {f['path']}  "
+                         + (f"fixed in {f['fixed']}" if f.get("fixed") else "no fixed version"))
     note = kev_note(kev) if kev else None
     if note:
         lines.append(note)
@@ -480,7 +527,7 @@ def scan(root: Path, all_packages: bool = False, info: dict | None = None,
         raise NotScanned(f"{', '.join(nested)}: an {CONFIG_NAME} below the root would not apply there; "
                          "keep the one at the root")
     config = read_config(root)
-    valid, bad = accepted_entries(config, datetime.datetime.now(datetime.timezone.utc).date())
+    valid, bad = accepted_entries(config, utc_today())
     if broken is not None:
         broken.extend(bad)
     # The scanner never sees an ignore (in every mode, all-packages included, so no package is hidden): it gets a
@@ -543,7 +590,7 @@ def issue_body(advisories: list[dict], broken: list[dict], previous: str, today:
 
 
 def run(argv: list[str], all_packages: bool = False, sources: list[str] | None = None) -> int:
-    """One scan, printed (the former `main`). `sources` receives the paths the scanner listed."""
+    """One scan, printed. `sources` receives the paths the scanner listed."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--json", action="store_true", help="print a machine-readable report")
     parser.add_argument("--issue-body", metavar="PREVIOUS_FILE", help="print the weekly CI issue body")
@@ -574,8 +621,8 @@ def run(argv: list[str], all_packages: bool = False, sources: list[str] | None =
     packages = info.get("packages")
     if args.issue_body:
         if advisories or broken:
-            print(issue_body(advisories, broken, previous, datetime.datetime.now(datetime.timezone.utc).date()), end="")
-        return 1 if advisories else 3 if broken else 0
+            print(issue_body(advisories, broken, previous, utc_today()), end="")
+        return exit_code(advisories, broken)
     if args.json:
         print(json.dumps({"status": status, "kev": kev, "advisories": advisories, "broken": broken,
                           **({} if packages is None else {"packages": packages})}, indent=2))
@@ -585,7 +632,7 @@ def run(argv: list[str], all_packages: bool = False, sources: list[str] | None =
             print(render_broken(broken))
         if packages is not None:
             print(render_packages(packages))
-    return 1 if advisories else 3 if broken else 0
+    return exit_code(advisories, broken)
 
 
 # --- daily limit, replay, lock, one-time notices ------------------------------------------------------------------
@@ -613,7 +660,7 @@ def fingerprint(root: Path, sources: list[str]) -> dict:
     return {
         "head": git_out(root, "rev-parse", "HEAD") or "none",
         "config": file_hash(root / CONFIG_NAME),
-        "date": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
+        "date": utc_today().isoformat(),
         "sources": {p: file_hash(root / p) for p in sources},
     }
 

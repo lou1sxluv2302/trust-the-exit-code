@@ -10,19 +10,15 @@ from __future__ import annotations
 # State lives in the git common directory: vuln-scan.json (result), vuln-scan.lock, vuln-scan-notified.json.
 
 import json
-import os
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent / "scripts"))
-import git_env  # noqa: E402
-from test_vuln_scan import SCRIPT, STUB, group, package, result  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from stub_tools import RepoHarness  # noqa: E402
+from test_vuln_scan import group, package, result  # noqa: E402
 
 FINDING = {"results": [result("requirements.txt", [package(
     "urllib3", "1.23.0", [group(["GHSA-aaaa-aaaa-aaaa"], ["CVE-2020-0001", "GHSA-aaaa-aaaa-aaaa"])])])]}
@@ -49,59 +45,25 @@ sys.stdin.readline()
 
 class ReplayTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.holders: list[subprocess.Popen] = []
-        self._tmp = tempfile.TemporaryDirectory()
-        base = Path(self._tmp.name)
-        self.repo = base / "repo"
-        self.repo.mkdir()
-        self.stubs = base / "stubs"
-        self.stubs.mkdir()
-        (self.stubs / "stub_osv.py").write_text(STUB, encoding="utf-8")
-        if os.name == "nt":
-            (self.stubs / "osv-scanner.bat").write_text(f'@"{sys.executable}" "%~dp0stub_osv.py" %*\r\n', encoding="utf-8")
-        else:
-            launcher = self.stubs / "osv-scanner"
-            launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$(dirname "$0")/stub_osv.py" "$@"\n', encoding="utf-8")
-            launcher.chmod(0o755)
-        self.argv_file = base / "argv.json"
-        (self.repo / "requirements.txt").write_text("urllib3==1.23\n", encoding="utf-8")
-        self.git("init", "-q")
-        self.commit("first")
-        self.state_dir = Path(self.git("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip())
+        self.h = RepoHarness()
+        self.addCleanup(self.h.close)
+        self.repo, self.stubs, self.state_dir = self.h.repo, self.h.stubs, self.h.state_dir
+        self.argv_file = self.h.argv_file
 
-    def tearDown(self) -> None:
-        for proc in self.holders:  # a held lock file cannot be deleted on Windows
-            if not proc.stdin.closed:
-                proc.stdin.close()
-            proc.wait(timeout=10)
-        self._tmp.cleanup()
+    def scan(self, *args, **kw) -> subprocess.CompletedProcess:
+        return self.h.scan(*args, **kw)
 
     def git(self, *args: str) -> subprocess.CompletedProcess:
-        done = git_env.run_git("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
-                               *args, cwd=self.repo, capture_output=True, text=True, encoding="utf-8")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        return done
+        return self.h.git(*args)
 
     def commit(self, message: str) -> None:
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", message)
-
-    def scan(self, payload: dict | str, exit_code: int, *args: str, **env: str) -> subprocess.CompletedProcess:
-        stdout_file = self.stubs / "stdout.txt"
-        stdout_file.write_text(payload if isinstance(payload, str) else json.dumps(payload), encoding="utf-8")
-        self.argv_file.unlink(missing_ok=True)
-        keep = [p for p in os.environ.get("PATH", "").split(os.pathsep)
-                if p and not any((Path(p) / n).exists() for n in ("osv-scanner", "osv-scanner.exe", "osv-scanner.bat"))]
-        full = dict(os.environ, PATH=os.pathsep.join([str(self.stubs), *keep]), STUB_STDOUT=str(stdout_file),
-                    STUB_EXIT=str(exit_code), STUB_ARGV=str(self.argv_file), STUB_CONFIG=str(self.stubs / "config.toml"), PYTHONUTF8="1", **env)
-        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, env=git_env.scrubbed_env(full),
-                              capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.h.commit(message)
 
     def scanner_ran(self) -> bool:
-        return self.argv_file.exists()
+        return self.h.scanner_ran()
 
     def stored(self) -> dict:
-        return json.loads((self.state_dir / "vuln-scan.json").read_text(encoding="utf-8"))
+        return self.h.stored()
 
     # --- replay -------------------------------------------------------------------------------------------------
 
@@ -193,15 +155,15 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
 
     def test_outside_a_git_repository_every_run_scans_and_nothing_is_stored(self) -> None:
-        plain = Path(self._tmp.name) / "plain"
+        plain = self.h.repo.parent / "plain"
         plain.mkdir()
-        self.repo, kept = plain, self.repo
+        self.h.repo, kept = plain, self.h.repo
         try:
             self.scan(CLEAN, 0)
             self.scan(CLEAN, 0)
             self.assertTrue(self.scanner_ran())
         finally:
-            self.repo = kept
+            self.h.repo = kept
 
     # --- force and all-packages ---------------------------------------------------------------------------------
 
@@ -246,7 +208,7 @@ class ReplayTest(unittest.TestCase):
         holder.write_text(HOLDER, encoding="utf-8")
         proc = subprocess.Popen([sys.executable, str(holder), str(self.state_dir / "vuln-scan.lock")],
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        self.holders.append(proc)
+        self.h.holders.append(proc)
         self.assertEqual(proc.stdout.readline().strip(), "held")
         return proc
 
