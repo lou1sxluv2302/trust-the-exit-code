@@ -495,14 +495,170 @@ class GateTest(unittest.TestCase):
         self.assertRefused(self.run_gate(), "src/app.py")
 
     def test_manifests_and_lockfiles_in_any_directory_are_allowed(self) -> None:
-        self.make(files=("package.json", "web/yarn.lock", "api/requirements-dev.txt", "svc/go.sum", "Cargo.lock",
-                         "a/b/pyproject.toml", "uv.lock", "Gemfile.lock", "composer.lock"))
+        self.make(files=("web/yarn.lock", "api/requirements-dev.txt", "svc/go.sum", "Cargo.lock", "uv.lock",
+                         "Gemfile.lock", "composer.lock"),
+                  head_files={"package.json": "{}\n", "a/b/pyproject.toml": "\n", "go.mod": "x\n", "Pipfile": "x\n"})
         self.assertEqual(self.run_gate().returncode, 0)
 
     def test_a_pull_request_with_no_files_is_refused(self) -> None:
         same = (("package-lock.json", "lodash", "4.17.15", ()),)
         self.make(head=same)
         self.assertRefused(self.run_gate(), "no changed files")
+
+    # --- a changed manifest keeps everything outside its dependency declarations ------------------------------------
+
+    def manifest(self, path: str, before: str, after: str) -> subprocess.CompletedProcess:
+        self.fresh()
+        self.make(base_files={path: before}, head_files={path: after})
+        return self.run_gate()
+
+    PACKAGE = '{"name": "app", "scripts": {"test": "jest"}, "dependencies": {"left": "1.0.0"}}'
+    COMPOSER = '{"name": "a/b", "scripts": {"test": "phpunit"}, "require": {"x/y": "1.0.0"}}'
+    PYPROJECT = '[project]\nname = "app"\ndependencies = ["left==1.0.0"]\n[tool.pytest]\naddopts = "-q"\n'
+    CARGO = '[package]\nname = "app"\n[dependencies]\nleft = "1.0.0"\n'
+
+    def test_a_dependency_version_change_in_each_manifest_merges(self) -> None:
+        for path, before, after in (
+                ("package.json", self.PACKAGE, self.PACKAGE.replace("1.0.0", "1.0.1")),
+                ("composer.json", self.COMPOSER, self.COMPOSER.replace("1.0.0", "1.0.1")),
+                ("pyproject.toml", self.PYPROJECT, self.PYPROJECT.replace("1.0.0", "1.0.1")),
+                ("Cargo.toml", self.CARGO, self.CARGO.replace("1.0.0", "1.0.1"))):
+            with self.subTest(path=path):
+                r = self.manifest(path, before, after)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_change_outside_the_dependency_declarations_refuses_naming_the_keys(self) -> None:
+        for path, before, after, key in (
+                ("package.json", self.PACKAGE, self.PACKAGE.replace("jest", "true"), "scripts.test"),
+                ("composer.json", self.COMPOSER, self.COMPOSER.replace("phpunit", "true"), "scripts.test"),
+                ("pyproject.toml", self.PYPROJECT, self.PYPROJECT.replace("-q", "-x"), "tool.pytest.addopts"),
+                ("Cargo.toml", self.CARGO, self.CARGO.replace('"app"', '"other"'), "package.name")):
+            with self.subTest(path=path):
+                self.assertRefused(self.manifest(path, before, after),
+                                   f"{path}: changes outside the dependency declarations: {key}")
+
+    def test_a_dependency_change_together_with_one_outside_still_refuses(self) -> None:
+        after = self.PACKAGE.replace("1.0.0", "1.0.1").replace("jest", "true")
+        self.assertRefused(self.manifest("package.json", self.PACKAGE, after), "scripts.test")
+
+    def test_key_order_and_whitespace_do_not_count_as_a_change(self) -> None:
+        reordered = '{\n  "dependencies": {"left": "1.0.1"},\n  "scripts": {"test": "jest"},\n  "name": "app"\n}\n'
+        self.assertEqual(self.manifest("package.json", self.PACKAGE, reordered).returncode, 0)
+        toml = '[tool.pytest]\naddopts   =   "-q"\n[project]\ndependencies = ["left==1.0.2"]\nname = "app"\n'
+        self.assertEqual(self.manifest("pyproject.toml", self.PYPROJECT, toml).returncode, 0)
+
+    def test_every_dependency_section_of_every_manifest_may_change(self) -> None:
+        """Function level (one process per section would cost minutes): the sections come from the owner's list."""
+        def stripped(name: str, text: str) -> object:
+            return merge_gate.parse_manifest(name, text)
+
+        for key, value in [("dependencies", {"a": "1"}), ("devDependencies", {"a": "1"}),
+                           ("optionalDependencies", {"a": "1"}), ("peerDependencies", {"a": "1"}),
+                           ("peerDependenciesMeta", {"a": {"optional": True}}), ("bundleDependencies", ["a"]),
+                           ("bundledDependencies", ["a"]), ("overrides", {"a": "1"}), ("resolutions", {"a": "1"})]:
+            with self.subTest(file="package.json", key=key):
+                self.assertEqual(stripped("package.json", json.dumps({"name": "a", key: value})),
+                                 stripped("package.json", '{"name": "a"}'))
+        with self.subTest(file="package.json", key="pnpm.overrides"):
+            self.assertEqual(stripped("package.json", '{"name": "a", "pnpm": {"overrides": {"a": "1"}}}'),
+                             stripped("package.json", '{"name": "a"}'))
+        for key in ("require", "require-dev", "conflict", "replace", "provide"):
+            with self.subTest(file="composer.json", key=key):
+                self.assertEqual(stripped("composer.json", json.dumps({"name": "a", key: {"a/b": "1"}})),
+                                 stripped("composer.json", '{"name": "a"}'))
+        stems = {"pyproject.toml": '[project]\nname = "a"\n', "Cargo.toml": '[package]\nname = "a"\n'}
+        bodies = {
+            "pyproject.toml": ['dependencies = ["x"]\n', '[project.optional-dependencies]\ndev = ["x"]\n',
+                               '[dependency-groups]\ndev = ["x"]\n', '[tool.poetry.dependencies]\nx = "1"\n',
+                               '[tool.poetry.dev-dependencies]\nx = "1"\n',
+                               '[tool.poetry.group.lint.dependencies]\nx = "1"\n',
+                               '[tool.uv]\nconstraint-dependencies = ["x"]\n',
+                               '[tool.uv]\noverride-dependencies = ["x"]\n',
+                               '[tool.pdm]\ndev-dependencies = {a = ["x"]}\n'],
+            "Cargo.toml": ['[dependencies]\nx = "1"\n', '[dev-dependencies]\nx = "1"\n',
+                           '[build-dependencies]\nx = "1"\n', '[target."cfg(unix)".dependencies]\nx = "1"\n',
+                           '[target."cfg(unix)".dev-dependencies]\nx = "1"\n',
+                           '[target."cfg(unix)".build-dependencies]\nx = "1"\n',
+                           '[workspace.dependencies]\nx = "1"\n', '[patch.crates-io]\nx = {path = "y"}\n'],
+        }
+        for name, items in bodies.items():
+            for body in items:
+                with self.subTest(file=name, body=body):
+                    self.assertEqual(stripped(name, stems[name] + body), stripped(name, stems[name]))
+
+    def test_a_sibling_of_a_dependency_section_is_not_one(self) -> None:
+        for name, before, after, key in (
+                ("package.json", '{"pnpm": {"overrides": {"a": "1"}, "onlyBuiltDependencies": []}}',
+                 '{"pnpm": {"overrides": {"a": "1"}, "onlyBuiltDependencies": ["x"]}}', "pnpm.onlyBuiltDependencies"),
+                ("package.json", '{"pnpm": {"overrides": {"a": "1"}}}', '{"pnpm": {"overrides": {"a": "1"}, "x": 1}}',
+                 "pnpm.x"),
+                ("pyproject.toml", '[tool.uv]\nconstraint-dependencies = ["a"]\n', '[tool.uv]\nindex-url = "u"\n',
+                 "tool.uv.index-url"),
+                ("pyproject.toml", '[tool.poetry.group.lint]\noptional = false\n',
+                 '[tool.poetry.group.lint]\noptional = true\n', "tool.poetry.group.lint.optional"),
+                ("Cargo.toml", '[workspace]\nmembers = ["a"]\n', '[workspace]\nmembers = ["b"]\n',
+                 "workspace.members"),
+                ("Cargo.toml", '[target."cfg(unix)"]\nlinker = "a"\n', '[target."cfg(unix)"]\nlinker = "b"\n',
+                 "target.cfg(unix).linker"),
+                ("Cargo.toml", '[profile.dev]\nopt-level = 0\n', '[profile.dev]\nopt-level = 3\n',
+                 "profile.dev.opt-level")):
+            with self.subTest(file=name, after=after):
+                self.assertEqual(merge_gate.differing_keys(merge_gate.parse_manifest(name, before),
+                                                           merge_gate.parse_manifest(name, after)), [key])
+
+    def test_pnpm_overrides_change_merges_and_another_pnpm_key_refuses(self) -> None:
+        before = '{"pnpm": {"overrides": {"a": "1"}, "onlyBuiltDependencies": []}}'
+        r = self.manifest("package.json", before, before.replace('"1"', '"2"'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertRefused(self.manifest("package.json", before, before.replace("[]", '["x"]')),
+                           "package.json: changes outside the dependency declarations: pnpm.onlyBuiltDependencies")
+
+    def test_a_gemfile_change_refuses_because_a_gemfile_is_code(self) -> None:
+        self.assertRefused(self.manifest("app/Gemfile", 'gem "a", "1.0.0"\n', 'gem "a", "1.0.1"\n'), "app/Gemfile: Gemfile is code")
+
+    def test_a_manifest_that_does_not_parse_on_either_side_refuses(self) -> None:
+        good, bad = self.PACKAGE, "{not json"
+        self.assertRefused(self.manifest("package.json", good, bad), "package.json: cannot be read")
+        self.assertRefused(self.manifest("package.json", bad, good), "package.json: cannot be read")
+        self.assertRefused(self.manifest("pyproject.toml", self.PYPROJECT, "[project\n"), "pyproject.toml: cannot be read")
+        self.assertRefused(self.manifest("Cargo.toml", "= 1\n", self.CARGO), "Cargo.toml: cannot be read")
+
+    def test_an_added_manifest_is_compared_with_an_empty_one(self) -> None:
+        self.fresh()
+        self.make(head_files={"package.json": '{"dependencies": {"a": "1"}}'})
+        self.assertEqual(self.run_gate().returncode, 0)
+        self.fresh()
+        self.make(head_files={"package.json": '{"scripts": {"test": "true"}}'})
+        self.assertRefused(self.run_gate(), "package.json: changes outside the dependency declarations: scripts")
+
+    def test_a_manifest_that_is_deleted_is_compared_with_an_empty_one(self) -> None:
+        self.fresh()
+        self.make(base_files={"package.json": '{"dependencies": {"a": "1"}}'}, head_files={"package.json": None})
+        self.assertEqual(self.run_gate().returncode, 0)
+        self.fresh()
+        self.make(base_files={"package.json": '{"scripts": {"test": "jest"}}'}, head_files={"package.json": None})
+        self.assertRefused(self.run_gate(), "package.json: changes outside the dependency declarations: scripts")
+
+    def test_a_renamed_manifest_is_compared_with_its_old_content(self) -> None:
+        self.fresh()
+        long = json.dumps({"name": "app", "version": "1.0.0", "description": "a long enough file for rename detection",
+                           "scripts": {"test": "jest", "lint": "eslint .", "build": "tsc"}, "license": "MIT"}, indent=2)
+        self.make(base_files={"package.json": long},
+                  head_files={"web/package.json": long.replace("jest", "true"), "package.json": None})
+        self.assertRefused(self.run_gate(), "web/package.json: changes outside the dependency declarations: scripts.test")
+
+    def test_a_manifest_renamed_into_another_kind_of_file_is_refused(self) -> None:
+        long = json.dumps({"name": "app", "version": "1.0.0", "description": "a long enough file for rename detection",
+                           "scripts": {"test": "jest", "lint": "eslint .", "build": "tsc"}, "license": "MIT"}, indent=2)
+        self.make(base_files={"package.json": long}, head_files={"yarn.lock": long, "package.json": None})
+        self.assertRefused(self.run_gate(), "yarn.lock: renamed between kinds of file")
+
+    def test_requirements_go_pipfile_and_lockfiles_are_dependency_only_files(self) -> None:
+        self.make(base_files={"requirements.txt": "a==1\n", "go.mod": "module m\n", "Pipfile": "[scripts]\na = 'b'\n",
+                              "yarn.lock": "a\n"},
+                  head_files={"requirements.txt": "a==2\n--index-url u\n", "go.mod": "module other\n",
+                              "Pipfile": "[scripts]\na = 'c'\n", "yarn.lock": "b\n"})
+        self.assertEqual(self.run_gate().returncode, 0)
 
     # --- pull request checks ---------------------------------------------------------------------------------------
 
@@ -564,7 +720,7 @@ class GateTest(unittest.TestCase):
                               ("1.2.3", "1.2.3")):
             with self.subTest(step=f"{before} to {after}"):
                 self.fresh()
-                r = self.step(before, after, files=("package.json",))
+                r = self.step(before, after, head_files={"package.json": "{}\n"})
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_major_pre_1_0_minor_pre_0_1_and_non_semver_steps_refuse(self) -> None:

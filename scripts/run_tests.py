@@ -85,7 +85,7 @@ MEASURED_SECONDS = {
     "test_guard_hook": 59.2,
     "test_frontmatter_yaml": 16.8,
     "test_prose_gate_base_replay": 11.0,
-    "test_merge_gate": 103.1,
+    "test_merge_gate": 209.3,
     "test_check_svg": 5.8,
     "test_kickoff_stage": 3.8,
     "test_check_kit": 2.8,

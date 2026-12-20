@@ -17,6 +17,10 @@ all hold:
   - every path in `git diff --raw -M <base commit> <head commit>` (both paths of a rename), read with submodules never
     ignored, is a dependency manifest or lockfile, matched case-sensitively on the file name in any directory, and none
     is a submodule (mode 160000);
+  - every changed `package.json`, `composer.json`, `pyproject.toml` or `Cargo.toml` equals its base version outside its
+    dependency declarations (JSON_DECLARATIONS, TOML_DECLARATIONS), compared as parsed data (a file that does not exist
+    is empty; one that does not parse refuses), and no `Gemfile` changed (it is code); `requirements*.txt`, `go.mod`,
+    `Pipfile` and lockfiles hold only dependencies;
   - the check command, run in the repository root through Git's bash on Windows (found next to git, never the WSL
     bash of System32; else `cmd /c`) or bash (else sh) elsewhere, exits 0;
   - the version step of every package is patch or minor, from all-packages scans of the base and head trees (below):
@@ -50,6 +54,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -236,8 +241,9 @@ def check_command(text: str) -> str:
     raise Refused("CLAUDE.md on the default branch has no `Check everything:` line with a backticked command")
 
 
-def changed_paths(root: Path, base: str, head: str) -> tuple[list[str], list[str]]:
-    """(every path, the paths of submodules) of `git diff --raw -M base head`: both paths of a rename; a
+def changed_paths(root: Path, base: str, head: str) -> tuple[list[str], list[str], list[tuple[str | None, str | None]]]:
+    """(every path, the paths of submodules, (base path, head path) of every entry: None on the side where the file does
+    not exist) of `git diff --raw -M base head`: both paths of a rename; a
     submodule is a path with mode 160000 on either side. Submodules are never ignored, whatever `.gitmodules`, the
     repository or the user's git config say."""
     done = git(root, "-c", "diff.ignoreSubmodules=none", "diff", "--raw", "-z", "-M", "--no-abbrev",
@@ -245,7 +251,7 @@ def changed_paths(root: Path, base: str, head: str) -> tuple[list[str], list[str
     if done.returncode != 0:
         raise CouldNotRun(f"cannot read the pull request's diff: {tail(done.stderr)} (fetch it: `git fetch origin`)")
     parts = done.stdout.split("\0")
-    paths, submodules, i = [], [], 0
+    paths, submodules, pairs, i = [], [], [], 0
     while i < len(parts) and parts[i]:
         fields = parts[i].lstrip(":").split(" ")
         if not parts[i].startswith(":") or len(fields) < 5:
@@ -254,8 +260,9 @@ def changed_paths(root: Path, base: str, head: str) -> tuple[list[str], list[str
         paths += these
         if "160000" in fields[:2]:
             submodules += these
+        pairs.append((None if fields[4] == "A" else these[0], None if fields[4] == "D" else these[-1]))
         i += 1 + len(these)
-    return paths, submodules
+    return paths, submodules, pairs
 
 
 def check_files(files: list[str], submodules: list[str] = ()) -> None:
@@ -267,6 +274,105 @@ def check_files(files: list[str], submodules: list[str] = ()) -> None:
     if off:
         raise Refused("the pull request changes files that are not dependency manifests or lockfiles: "
                       + ", ".join(off) + " (the owner reviews code changes)")
+
+
+# --- a changed manifest keeps everything outside its dependency declarations --------------------------------------
+
+# Dependency declarations per manifest, as key paths; a `*` stands for any one key (a cfg of `target`, a group name).
+JSON_DECLARATIONS = {
+    "package.json": [("dependencies",), ("devDependencies",), ("optionalDependencies",), ("peerDependencies",),
+                     ("peerDependenciesMeta",), ("bundleDependencies",), ("bundledDependencies",), ("overrides",),
+                     ("resolutions",), ("pnpm", "overrides")],
+    "composer.json": [("require",), ("require-dev",), ("conflict",), ("replace",), ("provide",)],
+}
+TOML_DECLARATIONS = {
+    "pyproject.toml": [("project", "dependencies"), ("project", "optional-dependencies"), ("dependency-groups",),
+                       ("tool", "poetry", "dependencies"), ("tool", "poetry", "dev-dependencies"),
+                       ("tool", "poetry", "group", "*", "dependencies"), ("tool", "uv", "constraint-dependencies"),
+                       ("tool", "uv", "override-dependencies"), ("tool", "pdm", "dev-dependencies")],
+    "Cargo.toml": [("dependencies",), ("dev-dependencies",), ("build-dependencies",),
+                   ("target", "*", "dependencies"), ("target", "*", "dev-dependencies"),
+                   ("target", "*", "build-dependencies"), ("workspace", "dependencies"), ("patch",)],
+}
+
+
+MISSING = object()  # a key that one side does not have (None is a value in JSON)
+
+
+def drop_declaration(data: object, path: tuple[str, ...]) -> None:
+    if not isinstance(data, dict):
+        return
+    head, rest = path[0], path[1:]
+    for key in (list(data) if head == "*" else [head]):
+        if key in data:
+            if rest:
+                filled = bool(data[key])
+                drop_declaration(data[key], rest)
+                if filled and not data[key]:  # a table that held only declarations is gone, as if never written
+                    del data[key]
+            else:
+                del data[key]
+
+
+def parse_manifest(name: str, text: str | None) -> object:
+    """The manifest as parsed data with its dependency declarations removed; a file that does not exist is empty."""
+    if text is None:
+        return {}
+    json_kind = name in JSON_DECLARATIONS
+    data = json.loads(text) if json_kind else tomllib.loads(text)
+    for path in (JSON_DECLARATIONS if json_kind else TOML_DECLARATIONS)[name]:
+        drop_declaration(data, path)
+    return data
+
+
+def differing_keys(before: object, after: object, prefix: str = "") -> list[str]:
+    """Dotted paths of the keys that differ; a table present on one side only is listed by its keys."""
+    if isinstance(before, dict) and isinstance(after, dict):
+        return [k for key in sorted(set(before) | set(after))
+                for k in differing_keys(before.get(key, MISSING), after.get(key, MISSING), f"{prefix}{key}.")]
+    for table, other in ((before, after), (after, before)):
+        if isinstance(table, dict) and other is MISSING:
+            return differing_keys(table, {}, prefix) if table else [prefix.rstrip(".")]
+    return [] if before == after else [prefix.rstrip(".")]
+
+
+def show_blob(root: Path, sha: str, path: str | None) -> str | None:
+    if path is None:
+        return None
+    shown = git(root, "show", f"{sha}:{path}")
+    if shown.returncode != 0:
+        raise CouldNotRun(f"cannot read {path} at {sha[:12]}: {tail(shown.stderr)} (fetch it: `git fetch origin`)")
+    return shown.stdout
+
+
+def check_manifests(root: Path, base: str, head: str, pairs: list[tuple[str | None, str | None]]) -> None:
+    """Every changed manifest must equal its base version outside the dependency declarations, compared as parsed
+    data (key order and whitespace do not count). A Gemfile is code, so a changed one never merges here."""
+    problems = []
+    for old, new in pairs:
+        names = {p.rsplit("/", 1)[-1] for p in (old, new) if p}
+        if "Gemfile" in names:
+            problems.append(f"{new or old}: Gemfile is code (the owner reviews it)")
+            continue
+        if not names & (JSON_DECLARATIONS.keys() | TOML_DECLARATIONS.keys()):
+            continue
+        shown = new or old
+        if len(names) != 1:  # a rename from or to another kind of file: nothing to compare key by key
+            problems.append(f"{shown}: renamed between kinds of file ({', '.join(sorted(names))})")
+            continue
+        (name,) = names
+        try:
+            before, after = parse_manifest(name, show_blob(root, base, old)), parse_manifest(name, show_blob(root, head, new))
+        except (ValueError, KeyError) as error:  # JSON and TOML errors, UnicodeDecodeError are ValueErrors
+            problems.append(f"{shown}: cannot be read ({tail(str(error), 120)}), so a change outside its "
+                            "dependency declarations cannot be ruled out")
+            continue
+        keys = differing_keys(before, after)
+        if keys:
+            problems.append(f"{shown}: changes outside the dependency declarations: " + ", ".join(keys[:10])
+                            + (" ..." if len(keys) > 10 else ""))
+    if problems:
+        raise Refused("a manifest changes more than its dependencies:\n  " + "\n  ".join(problems))
 
 
 def git_bash() -> str | None:
@@ -486,7 +592,9 @@ def gate(number: str) -> str:
         raise Refused(f"local HEAD {local[:12]} is not the pull request head {head_sha[:12]}: check out the pull request")
     if git(root, "status", "--porcelain", "--untracked-files=no").stdout.strip():
         raise Refused("the working tree has uncommitted changes to tracked files, so the check would not test the pull request")
-    check_files(*changed_paths(root, base_sha, head_sha))
+    paths, submodules, pairs = changed_paths(root, base_sha, head_sha)
+    check_files(paths, submodules)
+    check_manifests(root, base_sha, head_sha, pairs)
 
     run_check_command(command, root)
 
