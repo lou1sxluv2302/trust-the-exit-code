@@ -9,6 +9,7 @@ from __future__ import annotations
 # Fixture: tests/fixtures/osv_scanner_probe.json is real osv-scanner 2.8.0 output (2026-12-20) on a probe repository,
 # `affected`, `references` and `details` dropped from each vulnerability, the repository path replaced by `{ROOT}`.
 
+import datetime
 import json
 import os
 import subprocess
@@ -24,6 +25,10 @@ STUB = '''\
 import json, os, sys
 with open(os.environ["STUB_ARGV"], "w", encoding="utf-8") as f:
     json.dump(sys.argv[1:], f)
+if "--config" in sys.argv:
+    with open(sys.argv[sys.argv.index("--config") + 1], encoding="utf-8") as src, \
+            open(os.environ["STUB_CONFIG"], "w", encoding="utf-8") as dst:
+        dst.write(src.read())
 root = sys.argv[-1]
 text = open(os.environ["STUB_STDOUT"], encoding="utf-8").read().replace("{ROOT}", root.replace("\\\\", "/"))
 sys.stdout.write(text)
@@ -63,6 +68,7 @@ class ScanTest(unittest.TestCase):
             launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$(dirname "$0")/stub_osv.py" "$@"\n', encoding="utf-8")
             launcher.chmod(0o755)
         self.argv_file = base / "argv.json"
+        self.config_file = base / "config_received.toml"
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -79,7 +85,7 @@ class ScanTest(unittest.TestCase):
         text = payload if isinstance(payload, str) else json.dumps(payload if payload is not None else {"results": []})
         stdout_file.write_text(text, encoding="utf-8")
         env = dict(os.environ, PATH=self.path(stub), STUB_STDOUT=str(stdout_file), STUB_EXIT=str(exit_code),
-                   STUB_ARGV=str(self.argv_file), PYTHONUTF8="1")
+                   STUB_ARGV=str(self.argv_file), STUB_CONFIG=str(self.config_file), PYTHONUTF8="1")
         env.setdefault("VULN_SCAN_KEV_SOURCE", str(self.stubs / "no-kev.json"))  # no network: an absent file
         env.setdefault("VULN_SCAN_KEV_CACHE", str(self.stubs / "kev-cache.json"))
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, env=env, capture_output=True,
@@ -207,6 +213,140 @@ class ScanTest(unittest.TestCase):
         report = json.loads(r.stdout)
         self.assertEqual(report["status"], "not_scanned")
         self.assertIn("no lockfile", report["reason"])
+
+    # --- accepted findings and the config the scanner receives -------------------------------------------------
+
+    def utc_today(self) -> datetime.date:
+        return datetime.datetime.now(datetime.timezone.utc).date()
+
+    def accepted(self, id_: str = "CVE-2020-0001", reason: str | None = "accepted by Ada: not reachable",
+                 days: int | None = 30) -> str:
+        lines = ["[[IgnoredVulns]]", f'id = "{id_}"']
+        if reason is not None:
+            lines.append(f'reason = "{reason}"')
+        if days is not None:
+            lines.append(f"effectiveUntil = {self.utc_today() + datetime.timedelta(days=days)}")
+        return "\n".join(lines) + "\n"
+
+    def two_lockfiles(self) -> dict:
+        pkg = package("a", "1.0.0", [group(["GHSA-aaaa-aaaa-aaaa"], ["CVE-2020-0001", "GHSA-aaaa-aaaa-aaaa"])])
+        return {"results": [result("requirements.txt", [pkg]), result("sub/requirements.txt", [pkg])]}
+
+    def scan_with_config(self, toml: str, payload: dict | None = None) -> subprocess.CompletedProcess:
+        (self.repo / "osv-scanner.toml").write_text(toml, encoding="utf-8")
+        data = self.two_lockfiles() if payload is None else payload
+        return self.run_scan(data, 1 if data["results"] else 0, "--json")
+
+    def test_a_valid_entry_removes_the_finding_in_every_lockfile(self) -> None:
+        r = self.scan_with_config(self.accepted())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        report = json.loads(r.stdout)
+        self.assertEqual((report["status"], report["advisories"], report["broken"]), ("clean", [], []))
+
+    def test_a_valid_entry_matches_on_any_alias_in_any_case(self) -> None:
+        self.assertEqual(self.scan_with_config(self.accepted("cve-2020-0001")).returncode, 0)
+        self.assertEqual(self.scan_with_config(self.accepted("GHSA-AAAA-AAAA-AAAA")).returncode, 0)
+
+    def test_a_valid_entry_removes_only_its_own_advisory(self) -> None:
+        data = self.two_lockfiles()
+        data["results"][0]["packages"].append(package("b", "1.0.0", [group(["GHSA-bbbb-bbbb-bbbb"], [])]))
+        r = self.scan_with_config(self.accepted(), data)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual([a["id"] for a in json.loads(r.stdout)["advisories"]], ["GHSA-bbbb-bbbb-bbbb"])
+
+    def assert_broken(self, toml: str, needle: str, exit_code: int = 1) -> dict:
+        r = self.scan_with_config(toml)
+        self.assertEqual(r.returncode, exit_code, r.stdout + r.stderr)
+        report = json.loads(r.stdout)
+        self.assertEqual(len(report["advisories"]), 1, "the vulnerability stays a Finding")
+        self.assertEqual(len(report["advisories"][0]["findings"]), 2)
+        self.assertEqual(len(report["broken"]), 1)
+        self.assertIn(needle, report["broken"][0]["problem"])
+        return report
+
+    def test_an_entry_without_a_name_removes_nothing(self) -> None:
+        self.assert_broken(self.accepted(reason="not reachable"), "accepted by")
+        self.assert_broken(self.accepted(reason="accepted by : not reachable"), "accepted by")
+        self.assert_broken(self.accepted(reason=None), "accepted by")
+
+    def test_an_entry_without_an_expiry_removes_nothing(self) -> None:
+        self.assert_broken(self.accepted(days=None), "effectiveUntil")
+
+    def test_an_expired_entry_removes_nothing_and_today_is_still_valid(self) -> None:
+        self.assert_broken(self.accepted(days=-1), "past")
+        self.assertEqual(self.scan_with_config(self.accepted(days=0)).returncode, 0)
+
+    def test_an_expiry_more_than_90_days_away_removes_nothing_and_90_is_valid(self) -> None:
+        self.assert_broken(self.accepted(days=91), "90 days")
+        self.assertEqual(self.scan_with_config(self.accepted(days=90)).returncode, 0)
+
+    def test_a_broken_entry_listed_text_output_names_the_id_and_the_problem(self) -> None:
+        (self.repo / "osv-scanner.toml").write_text(self.accepted(days=None), encoding="utf-8")
+        r = self.run_scan({"results": []}, 0)
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("CVE-2020-0001", r.stdout)
+        self.assertIn("effectiveUntil", r.stdout)
+
+    def test_only_broken_entries_exit_3_and_findings_with_broken_entries_exit_1(self) -> None:
+        r = self.scan_with_config(self.accepted("CVE-2099-1", days=None), {"results": []})
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        report = json.loads(r.stdout)
+        self.assertEqual((report["status"], len(report["broken"]), report["advisories"]), ("broken", 1, []))
+        both = self.scan_with_config(self.accepted("CVE-2099-1", days=None))
+        self.assertEqual(both.returncode, 1)
+        self.assertEqual(len(json.loads(both.stdout)["broken"]), 1)
+
+    def test_no_ignore_reaches_the_scanner(self) -> None:
+        toml = ('[[IgnoredVulns]]\nid = "CVE-2020-0001"\nreason = "accepted by Ada: x"\n'
+                f"effectiveUntil = {self.utc_today() + datetime.timedelta(days=5)}\n"
+                '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nignore = true\nreason = "r"\n'
+                '[[PackageOverrides]]\nname = "b"\necosystem = "PyPI"\nversion = "2"\n'
+                '[PackageOverrides.license]\noverride = ["MIT"]\n')
+        self.scan_with_config(toml)
+        received = self.config_file.read_text(encoding="utf-8")
+        self.assertNotIn("IgnoredVulns", received)
+        self.assertNotIn("ignore", received.replace("IgnoredVulns", ""))
+        import tomllib
+        parsed = tomllib.loads(received)
+        self.assertEqual([o["name"] for o in parsed["PackageOverrides"]], ["a", "b"])
+        self.assertEqual(parsed["PackageOverrides"][1]["license"], {"override": ["MIT"]})
+
+    def test_a_package_overrides_ignore_is_broken_and_its_vulnerability_stays_a_finding(self) -> None:
+        toml = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nignore = true\nreason = "r"\n'
+        report = self.assert_broken(toml, "ignore")
+        self.assertEqual(report["broken"][0]["kind"], "PackageOverrides")
+
+    def test_a_package_overrides_ignore_alone_exits_3_when_nothing_is_vulnerable(self) -> None:
+        toml = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nignore = true\n'
+        self.assertEqual(self.scan_with_config(toml, {"results": []}).returncode, 3)
+
+    def test_a_vulnerability_level_ignore_is_broken_stripped_and_its_vulnerability_stays_a_finding(self) -> None:
+        import tomllib
+        toml = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nvulnerability.ignore = true\nreason = "r"\n'
+        report = self.assert_broken(toml, "ignore")
+        self.assertEqual(report["broken"][0]["kind"], "PackageOverrides")
+        received = tomllib.loads(self.config_file.read_text(encoding="utf-8"))
+        self.assertNotIn("ignore", received["PackageOverrides"][0].get("vulnerability", {}))
+
+    def test_a_vulnerability_table_without_ignore_true_is_not_broken_and_is_kept(self) -> None:
+        import tomllib
+        toml = ('[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\n'
+                '[PackageOverrides.vulnerability]\nignore = false\nreason = "kept"\n')
+        self.assertEqual(self.scan_with_config(toml, {"results": []}).returncode, 0)
+        received = tomllib.loads(self.config_file.read_text(encoding="utf-8"))
+        self.assertEqual(received["PackageOverrides"][0]["vulnerability"], {"reason": "kept"})
+
+    def test_a_package_overrides_without_ignore_is_fine(self) -> None:
+        toml = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nignore = false\n'
+        self.assertEqual(self.scan_with_config(toml, {"results": []}).returncode, 0)
+
+    def test_without_a_root_config_the_scanner_gets_no_config(self) -> None:
+        self.run_scan({"results": []}, 0)
+        self.assertNotIn("--config", json.loads(self.argv_file.read_text(encoding="utf-8")))
+
+    def test_an_unreadable_root_config_is_not_scanned(self) -> None:
+        (self.repo / "osv-scanner.toml").write_text("[[IgnoredVulns\n", encoding="utf-8")
+        self.not_scanned(self.run_scan({"results": []}, 0), "osv-scanner.toml")
 
 
 if __name__ == "__main__":

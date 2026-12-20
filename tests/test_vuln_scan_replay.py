@@ -93,7 +93,7 @@ class ReplayTest(unittest.TestCase):
         keep = [p for p in os.environ.get("PATH", "").split(os.pathsep)
                 if p and not any((Path(p) / n).exists() for n in ("osv-scanner", "osv-scanner.exe", "osv-scanner.bat"))]
         full = dict(os.environ, PATH=os.pathsep.join([str(self.stubs), *keep]), STUB_STDOUT=str(stdout_file),
-                    STUB_EXIT=str(exit_code), STUB_ARGV=str(self.argv_file), PYTHONUTF8="1", **env)
+                    STUB_EXIT=str(exit_code), STUB_ARGV=str(self.argv_file), STUB_CONFIG=str(self.stubs / "config.toml"), PYTHONUTF8="1", **env)
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, env=git_env.scrubbed_env(full),
                               capture_output=True, text=True, encoding="utf-8", timeout=60)
 
@@ -118,6 +118,26 @@ class ReplayTest(unittest.TestCase):
         self.assertFalse(self.scanner_ran())
         self.assertEqual(second.returncode, 0)
         self.assertIn("clean", second.stdout)
+
+    def test_a_broken_accepted_finding_is_replayed_with_exit_3(self) -> None:
+        (self.repo / "osv-scanner.toml").write_text('[[IgnoredVulns]]\nid = "CVE-2020-0001"\n', encoding="utf-8")
+        first = self.scan(CLEAN, 0)
+        self.assertEqual(first.returncode, 3, first.stderr)
+        self.assertIn("broken", first.stdout)
+        second = self.scan(FINDING, 1)  # the world changed; a replay must not notice
+        self.assertFalse(self.scanner_ran())
+        self.assertEqual((second.returncode, second.stdout), (3, first.stdout))
+
+    def test_all_packages_gets_a_config_without_ignores(self) -> None:
+        (self.repo / "osv-scanner.toml").write_text(
+            '[[IgnoredVulns]]\nid = "CVE-2020-0001"\n\n[[PackageOverrides]]\nname = "certifi"\nignore = true\n',
+            encoding="utf-8")
+        self.scan(ALL_PACKAGES, 1, "--all-packages", "--json")
+        argv = json.loads(self.argv_file.read_text(encoding="utf-8"))
+        self.assertIn("--config", argv)
+        received = (self.stubs / "config.toml").read_text(encoding="utf-8")
+        self.assertNotIn("IgnoredVulns", received)
+        self.assertNotIn("ignore", received)
 
     def test_json_and_text_results_are_stored_separately(self) -> None:
         text = self.scan(FINDING, 1)
