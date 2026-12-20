@@ -17,10 +17,14 @@ all hold:
   - every path in `git diff --raw -M <base commit> <head commit>` (both paths of a rename), read with submodules never
     ignored, is a dependency manifest or lockfile, matched case-sensitively on the file name in any directory, and none
     is a submodule (mode 160000);
-  - every changed `package.json`, `composer.json`, `pyproject.toml` or `Cargo.toml` equals its base version outside its
-    dependency declarations (JSON_DECLARATIONS, TOML_DECLARATIONS), compared as parsed data (a file that does not exist
-    is empty; one that does not parse refuses), and no `Gemfile` changed (it is code); `requirements*.txt`, `go.mod`,
-    `Pipfile` and lockfiles hold only dependencies;
+  - default deny: the pull request's only effect is changing versions of packages from the same source. Every changed
+    file of a parsed kind (see the content rules below) equals its base outside its dependency declarations (parsed
+    data; a file that does not exist is empty; one that does not parse refuses), an entry inside them changes or is
+    added only as a registry version specifier (a small allowlist per ecosystem; a source such as `file:`, git, a URL,
+    an `npm:` alias, `path`, `package =`, `[patch]`, `@ url`, `-e`, `--index-url`, `replace` or `toolchain` refuses), a
+    lockfile entry keeps its base source and download host and its integrity changes only with its version. An added
+    manifest or lockfile, a `Gemfile` (code) and a file of a kind with no content rule (`yarn.lock`, `pnpm-lock.yaml`,
+    `Gemfile.lock`) never merge here;
   - the check command, run in the repository root through Git's bash on Windows (found next to git, never the WSL
     bash of System32; else `cmd /c`) or bash (else sh) elsewhere, exits 0;
   - the version step of every package is patch or minor, from all-packages scans of the base and head trees (below):
@@ -56,6 +60,8 @@ import tempfile
 import time
 import tomllib
 from pathlib import Path
+from typing import NamedTuple
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vuln_scan import REPOSITORY_LOCATING  # noqa: E402  (git is started without these)
@@ -276,26 +282,123 @@ def check_files(files: list[str], submodules: list[str] = ()) -> None:
                       + ", ".join(off) + " (the owner reviews code changes)")
 
 
-# --- a changed manifest keeps everything outside its dependency declarations --------------------------------------
+# --- content rules: a changed file may only change versions of packages from the same source ------------------------
+# Default deny (owner, 2026-12-20). Parsed kinds: package.json, composer.json, pyproject.toml, Cargo.toml, Pipfile,
+# requirements*.txt, go.mod (manifests) and package-lock.json, Pipfile.lock, composer.lock, poetry.lock, uv.lock,
+# Cargo.lock, go.sum (lockfiles). Any other kind on the allowlist (yarn.lock, pnpm-lock.yaml, Gemfile.lock, Gemfile) has
+# no content rule and never merges here.
 
-# Dependency declarations per manifest, as key paths; a `*` stands for any one key (a cfg of `target`, a group name).
-JSON_DECLARATIONS = {
-    "package.json": [("dependencies",), ("devDependencies",), ("optionalDependencies",), ("peerDependencies",),
-                     ("peerDependenciesMeta",), ("bundleDependencies",), ("bundledDependencies",), ("overrides",),
-                     ("resolutions",), ("pnpm", "overrides")],
-    "composer.json": [("require",), ("require-dev",), ("conflict",), ("replace",), ("provide",)],
+def spec(pattern: str, forbidden: str | None = None):
+    """A checker for one version specifier: a string that matches `pattern` (whole) and not `forbidden`."""
+    accepted, banned = re.compile(pattern), re.compile(forbidden) if forbidden else None
+
+    def check(value: object) -> str | None:
+        if isinstance(value, str) and accepted.fullmatch(value) and not (banned and banned.search(value)):
+            return None
+        return f"not a registry version specifier: {value!r}"
+    return check
+
+
+_OP, _VER = r"(?:===|==|!=|~=|<=|>=|<|>)", r"[A-Za-z0-9.*+!_-]+"
+PEP508 = (r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\s*(?:\[[A-Za-z0-9._, -]*\])?\s*"
+          rf"(?:\(?\s*{_OP}\s*{_VER}(?:\s*,\s*{_OP}\s*{_VER})*\s*\)?)?\s*(?:;[^@]*)?")
+requirement_item = spec(PEP508)
+npm_version = spec(r"[A-Za-z0-9_.+^~<>=*| -]+")
+composer_version = spec(r"[A-Za-z0-9_.+^~<>=*!,| -]+", r"(?i)dev")
+cargo_version = spec(r"[A-Za-z0-9.*+^~<>=, -]+")
+poetry_version = spec(r"[A-Za-z0-9_.+^~<>=*!,| -]+")
+pipfile_version = spec(r"[A-Za-z0-9_.+<>=*!~, -]+")
+
+
+def never(_: object) -> str:
+    return "a change here can replace a package by another or reroute it (the owner reviews it)"
+
+
+def npm_entry(value: object) -> str | None:
+    if isinstance(value, dict):  # nested overrides
+        return next((why for item in value.values() if (why := npm_entry(item))), None)
+    return npm_version(value)
+
+
+def npm_meta(value: object) -> str | None:
+    ok = isinstance(value, dict) and all(k == "optional" and isinstance(v, bool) for k, v in value.items())
+    return None if ok else "not an optional flag"
+
+
+def package_names(value: object) -> str | None:
+    ok = isinstance(value, (bool, str)) or (isinstance(value, list) and all(isinstance(v, str) for v in value))
+    return None if ok else "not a list of package names"
+
+
+def requirement_entry(value: object) -> str | None:
+    if isinstance(value, dict):  # a dependency group may include another one
+        return None if set(value) == {"include-group"} and isinstance(value["include-group"], str) else \
+            "not a registry requirement or a group include"
+    return requirement_item(value)
+
+
+def requirement_list(value: object) -> str | None:
+    if not isinstance(value, list):
+        return "not a list of requirements"
+    return next((why for item in value if (why := requirement_entry(item))), None)
+
+
+def table_entry(plain, fields: dict[str, str]):
+    """A checker for a dependency written as a version string or as a table (a list of tables for several constraints):
+    each key of the table must be one of `fields` ("spec" is checked by `plain`, "bool", "strings", "text"), so a key
+    that names a source (`path`, `git`, `url`, `registry`, `source`, `index`) or a rename (`package`) is refused."""
+    def check(value: object) -> str | None:
+        if isinstance(value, list):
+            return next((why for item in value if (why := check(item))), None)
+        if not isinstance(value, dict):
+            return plain(value)
+        for key, item in value.items():
+            kind = fields.get(key)
+            if kind is None:
+                return f"`{key}` is not part of a registry version (it names a source or renames the package)"
+            if kind == "spec" and plain(item):
+                return plain(item)
+            if (kind == "bool" and not isinstance(item, bool)) or (kind == "text" and not isinstance(item, str)) \
+                    or (kind == "strings" and not (isinstance(item, list) and all(isinstance(i, str) for i in item))):
+                return f"`{key}` has an unexpected value: {item!r}"
+        return None
+    return check
+
+
+cargo_entry = table_entry(cargo_version, {"version": "spec", "features": "strings", "default-features": "bool",
+                                          "default_features": "bool", "optional": "bool", "workspace": "bool"})
+poetry_entry = table_entry(poetry_version, {"version": "spec", "python": "spec", "markers": "text", "platform": "text",
+                                            "optional": "bool", "extras": "strings", "allow-prereleases": "bool"})
+pipfile_entry = table_entry(pipfile_version, {"version": "spec", "extras": "strings", "markers": "text"})
+
+# Dependency declarations per manifest: (key path, `*` for any one key (a cfg of `target`, a group name); the types the
+# section may have; the checker of an entry that is added or changes).
+DECLARATIONS = {
+    "package.json": [(("dependencies",), (dict,), npm_entry), (("devDependencies",), (dict,), npm_entry),
+                     (("optionalDependencies",), (dict,), npm_entry), (("peerDependencies",), (dict,), npm_entry),
+                     (("peerDependenciesMeta",), (dict,), npm_meta), (("bundleDependencies",), (list, bool), package_names),
+                     (("bundledDependencies",), (list, bool), package_names), (("overrides",), (dict,), npm_entry),
+                     (("resolutions",), (dict,), npm_entry), (("pnpm", "overrides"), (dict,), npm_entry)],
+    "composer.json": [(("require",), (dict,), composer_version), (("require-dev",), (dict,), composer_version),
+                      (("conflict",), (dict,), composer_version), (("replace",), (dict,), never),
+                      (("provide",), (dict,), never)],
+    "pyproject.toml": [(("project", "dependencies"), (list,), requirement_entry),
+                       (("project", "optional-dependencies"), (dict,), requirement_list),
+                       (("dependency-groups",), (dict,), requirement_list), (("build-system", "requires"), (list,), requirement_entry),
+                       (("tool", "poetry", "dependencies"), (dict,), poetry_entry),
+                       (("tool", "poetry", "dev-dependencies"), (dict,), poetry_entry),
+                       (("tool", "poetry", "group", "*", "dependencies"), (dict,), poetry_entry),
+                       (("tool", "uv", "constraint-dependencies"), (list,), requirement_entry),
+                       (("tool", "uv", "override-dependencies"), (list,), requirement_entry),
+                       (("tool", "pdm", "dev-dependencies"), (dict,), requirement_list)],
+    "Cargo.toml": [(("dependencies",), (dict,), cargo_entry), (("dev-dependencies",), (dict,), cargo_entry),
+                   (("build-dependencies",), (dict,), cargo_entry), (("target", "*", "dependencies"), (dict,), cargo_entry),
+                   (("target", "*", "dev-dependencies"), (dict,), cargo_entry),
+                   (("target", "*", "build-dependencies"), (dict,), cargo_entry),
+                   (("workspace", "dependencies"), (dict,), cargo_entry), (("patch",), (dict,), never)],
+    "Pipfile": [(("packages",), (dict,), pipfile_entry), (("dev-packages",), (dict,), pipfile_entry)],
 }
-TOML_DECLARATIONS = {
-    "pyproject.toml": [("project", "dependencies"), ("project", "optional-dependencies"), ("dependency-groups",),
-                       ("tool", "poetry", "dependencies"), ("tool", "poetry", "dev-dependencies"),
-                       ("tool", "poetry", "group", "*", "dependencies"), ("tool", "uv", "constraint-dependencies"),
-                       ("tool", "uv", "override-dependencies"), ("tool", "pdm", "dev-dependencies")],
-    "Cargo.toml": [("dependencies",), ("dev-dependencies",), ("build-dependencies",),
-                   ("target", "*", "dependencies"), ("target", "*", "dev-dependencies"),
-                   ("target", "*", "build-dependencies"), ("workspace", "dependencies"), ("patch",)],
-}
-
-
+JSON_MANIFESTS = {"package.json", "composer.json"}
 MISSING = object()  # a key that one side does not have (None is a value in JSON)
 
 
@@ -314,13 +417,17 @@ def drop_declaration(data: object, path: tuple[str, ...]) -> None:
                 del data[key]
 
 
-def parse_manifest(name: str, text: str | None) -> object:
-    """The manifest as parsed data with its dependency declarations removed; a file that does not exist is empty."""
+def load_manifest(name: str, text: str | None) -> object:
+    """The manifest as parsed data; a file that does not exist is empty."""
     if text is None:
         return {}
-    json_kind = name in JSON_DECLARATIONS
-    data = json.loads(text) if json_kind else tomllib.loads(text)
-    for path in (JSON_DECLARATIONS if json_kind else TOML_DECLARATIONS)[name]:
+    return json.loads(text) if name in JSON_MANIFESTS else tomllib.loads(text)
+
+
+def parse_manifest(name: str, text: str | None) -> object:
+    """The manifest as parsed data with its dependency declarations removed."""
+    data = load_manifest(name, text)
+    for path, _, _ in DECLARATIONS[name]:
         drop_declaration(data, path)
     return data
 
@@ -336,6 +443,295 @@ def differing_keys(before: object, after: object, prefix: str = "") -> list[str]
     return [] if before == after else [prefix.rstrip(".")]
 
 
+def resolve(data: object, path: tuple[str, ...], prefix: tuple[str, ...] = ()):
+    """(concrete key path, value) for every place `path` (with `*` for any one key) leads to."""
+    if not path:
+        yield prefix, data
+    elif isinstance(data, dict):
+        for key in (list(data) if path[0] == "*" else [path[0]]):
+            if key in data:
+                yield from resolve(data[key], path[1:], prefix + (key,))
+
+
+def lookup(data: object, path: tuple[str, ...]) -> object:
+    for key in path:
+        data = data.get(key, MISSING) if isinstance(data, dict) else MISSING
+    return data
+
+
+def new_entries(before: object, after: object) -> list[tuple[str | None, object]]:
+    """(key or None, value) of the entries of a declaration that are not as they were: added, or with another value."""
+    if isinstance(after, dict):
+        old = before if isinstance(before, dict) else {}
+        return [(k, v) for k, v in after.items() if k not in old or old[k] != v]
+    old = before if isinstance(before, list) else [] if before is MISSING else [before]
+    return [(None, item) for item in (after if isinstance(after, list) else [after]) if item not in old]
+
+
+def declaration_problems(name: str, before: object, after: object) -> list[str]:
+    out = []
+    for path, shapes, check in DECLARATIONS[name]:
+        for concrete, value in resolve(after, path):
+            where = ".".join(concrete)
+            if not isinstance(value, shapes):
+                out.append(f"{where}: is not a {' or '.join(s.__name__ for s in shapes)}")
+                continue
+            for key, entry in new_entries(lookup(before, concrete), value):
+                if (why := check(entry)):
+                    out.append(f"{where}.{key}: {why}" if key is not None else f"{where}: {why}")
+    return out
+
+
+def manifest_problems(name: str, before: str | None, after: str | None) -> list[str]:
+    out = []
+    keys = differing_keys(parse_manifest(name, before), parse_manifest(name, after))
+    if keys:
+        out.append("changes outside the dependency declarations: " + ", ".join(keys[:10]) + (" ..." if len(keys) > 10 else ""))
+    return out + declaration_problems(name, load_manifest(name, before), load_manifest(name, after))
+
+
+# --- requirements*.txt and go.mod: line by line -----------------------------------------------------------------------
+
+HASH_OPTION = re.compile(r"\s--hash=[A-Za-z0-9_]+:[0-9A-Fa-f]+")
+GO_REQUIRE = re.compile(r"[A-Za-z0-9._~/-]+ v\d+\.\d+\.\d+(?:-[0-9A-Za-z.+-]+)?(?:\+incompatible)?")
+
+
+def requirement_lines(text: str) -> list[str]:
+    """The requirements of a pip file: continuation lines joined, comments and blank lines dropped."""
+    lines, pending = [], ""
+    for raw in text.splitlines():
+        if raw.rstrip().endswith("\\"):
+            pending += raw.rstrip()[:-1] + " "
+            continue
+        line = re.sub(r"(^|\s)#.*$", "", pending + raw).strip()
+        pending = ""
+        if line:
+            lines.append(" ".join(line.split()))
+    return lines + ([" ".join(pending.split())] if pending.strip() else [])
+
+
+def requirement_problem(line: str) -> str | None:
+    if line.startswith("-"):
+        return "an option or an editable install can fetch from another source"
+    rest = HASH_OPTION.sub("", " " + line).strip()
+    if re.search(r"(^|\s)-{1,2}[A-Za-z]", rest):
+        return "an option on a requirement line can fetch from another source"
+    return None if re.fullmatch(PEP508, rest) else "not a registry requirement (name, version specifiers, hashes, markers)"
+
+
+def requirements_problems(before: str, after: str) -> list[str]:
+    old = set(requirement_lines(before))
+    return [f"{line}: {why}" for line in requirement_lines(after) if line not in old and (why := requirement_problem(line))]
+
+
+def go_mod_lines(text: str) -> list[tuple[str, str]]:
+    out, block = [], None
+    for raw in text.splitlines():
+        line = raw.split("//", 1)[0].strip()
+        if not line:
+            continue
+        if block:
+            if line == ")":
+                block = None
+            else:
+                out.append((block, " ".join(line.split())))
+            continue
+        directive, _, rest = line.partition(" ")
+        rest = " ".join(rest.split())
+        if rest == "(":
+            block = directive
+        else:
+            out.append((directive.split("\t")[0], rest or " ".join(line.split()[1:])))
+    return out
+
+
+def go_mod_problems(before: str, after: str) -> list[str]:
+    old, new = go_mod_lines(before), go_mod_lines(after)
+    other = lambda lines: {l for l in lines if l[0] != "require"}  # noqa: E731
+    out = [f"changes outside the require lines: {d} {r}" for d, r in sorted(other(old) ^ other(new))]
+    return out + [f"require {r}: not a registry module version" for d, r in new
+                  if d == "require" and (d, r) not in old and not GO_REQUIRE.fullmatch(r)]
+
+
+# --- lockfiles: an entry keeps its source, an integrity value changes only with the version ---------------------------
+
+class Entry(NamedTuple):
+    name: str
+    version: str
+    source: object  # where the package comes from (None: nowhere recorded, as for a crate of the workspace)
+    hosts: frozenset  # hosts its files are downloaded from
+    digest: object  # the checksum or hashes of its files
+
+
+def host(url: object) -> str | None:
+    name = urlsplit(url).hostname if isinstance(url, str) else None
+    return name.lower() if name else None
+
+
+def hosts_of(*urls: object) -> frozenset:
+    return frozenset(h for h in map(host, urls) if h)
+
+
+def pep503(name: object) -> str:
+    return re.sub(r"[-_.]+", "-", str(name)).lower()
+
+
+def npm_entries(data: dict) -> list[Entry]:
+    out = []
+
+    def add(name: str, e: dict) -> None:
+        resolved = e.get("resolved")
+        parts = urlsplit(resolved) if isinstance(resolved, str) else None
+        if parts is None:
+            source, hosts = None, frozenset()
+        elif parts.scheme in ("http", "https") and parts.hostname and f"/{name}/-/" in parts.path:
+            source, hosts = ("registry", host(resolved)), hosts_of(resolved)
+        else:
+            source, hosts = ("other", resolved), frozenset()
+        out.append(Entry(name, str(e.get("version", "")), source, hosts, e.get("integrity")))
+
+    def walk(dependencies: dict) -> None:
+        for name, e in dependencies.items():
+            add(name, e)
+            walk(e.get("dependencies") or {})
+
+    for key, e in (data.get("packages") or {}).items():
+        if key:
+            add(e.get("name") or key.rsplit("node_modules/", 1)[-1], e)
+    walk(data.get("dependencies") or {})
+    return out
+
+
+def pipenv_entries(data: dict) -> list[Entry]:
+    out = [Entry(f"source:{s.get('name')}", "", ("source", s.get("url")), hosts_of(s.get("url")), None)
+           for s in (data.get("_meta") or {}).get("sources") or []]
+    for group in ("default", "develop"):
+        for name, e in (data.get(group) or {}).items():
+            plain = set(e) <= {"version", "hashes", "index", "markers", "extras"}
+            other = {k: v for k, v in e.items() if k not in ("version", "hashes", "markers")}
+            out.append(Entry(pep503(name), str(e.get("version", "")).lstrip("="),
+                             ("index", e.get("index")) if plain else ("other", json.dumps(other, sort_keys=True)),
+                             frozenset(), tuple(sorted(e.get("hashes") or []))))
+    return out
+
+
+def composer_entries(data: dict) -> list[Entry]:
+    out = []
+    for group in ("packages", "packages-dev"):
+        for p in data.get(group) or []:
+            src, dist = p.get("source") or {}, p.get("dist") or {}
+            out.append(Entry(p["name"], str(p.get("version", "")),
+                             (src.get("type"), src.get("url"), dist.get("type"), host(dist.get("url"))),
+                             hosts_of(src.get("url"), dist.get("url")),
+                             (src.get("reference"), dist.get("reference"), dist.get("shasum"))))
+    return out
+
+
+def poetry_entries(data: dict) -> list[Entry]:
+    old_files = (data.get("metadata") or {}).get("files") or {}
+    out = []
+    for p in data.get("package") or []:
+        src = p.get("source")
+        files = p.get("files") if "files" in p else old_files.get(p["name"], [])
+        out.append(Entry(pep503(p["name"]), str(p.get("version", "")),
+                         (src.get("type"), src.get("url")) if src else ("pypi",), hosts_of(src.get("url")) if src else frozenset(),
+                         tuple(sorted(str(f.get("hash")) for f in files))))
+    return out
+
+
+def uv_entries(data: dict) -> list[Entry]:
+    out = []
+    for p in data.get("package") or []:
+        src = p.get("source") or {}
+        files = [*([p["sdist"]] if p.get("sdist") else []), *(p.get("wheels") or [])]
+        out.append(Entry(pep503(p["name"]), str(p.get("version", "")),
+                         tuple(sorted((k, str(v).split("#")[0]) for k, v in src.items())),
+                         hosts_of(*src.values(), *(f.get("url") for f in files)),
+                         tuple(sorted(str(f.get("hash")) for f in files))))
+    return out
+
+
+def cargo_entries(data: dict) -> list[Entry]:
+    out = []
+    for p in data.get("package") or []:
+        source = p.get("source")
+        out.append(Entry(p["name"], str(p.get("version", "")), source.split("#")[0] if source else None,
+                         hosts_of(source.split("+", 1)[-1]) if source else frozenset(), p.get("checksum")))
+    return out
+
+
+LOCKFILES = {"package-lock.json": (json.loads, npm_entries), "Pipfile.lock": (json.loads, pipenv_entries),
+             "composer.lock": (json.loads, composer_entries), "poetry.lock": (tomllib.loads, poetry_entries),
+             "uv.lock": (tomllib.loads, uv_entries), "Cargo.lock": (tomllib.loads, cargo_entries)}
+
+
+def lock_problems(old: list[Entry], new: list[Entry]) -> list[str]:
+    by_name: dict[str, list[Entry]] = {}
+    for o in old:
+        by_name.setdefault(o.name, []).append(o)
+    known_sources = {o.source for o in old if o.source is not None}
+    known_hosts = set().union(*(o.hosts for o in old))
+    out = []
+    for e in new:
+        same = by_name.get(e.name)
+        if same:
+            if e.source not in {o.source for o in same}:
+                out.append(f"{e.name} {e.version}: source changed from {sorted(map(str, {o.source for o in same}))} to {e.source}")
+            if any(o.version == e.version for o in same) and e.digest not in {o.digest for o in same if o.version == e.version}:
+                out.append(f"{e.name} {e.version}: integrity changed without a version change")
+        elif e.source is None or e.source not in known_sources:
+            out.append(f"{e.name} {e.version}: a new package from a source this lockfile did not use before ({e.source})")
+        out += [f"{e.name} {e.version}: downloads from {h}, a host this lockfile did not use before"
+                for h in sorted(e.hosts - known_hosts)]
+    return out
+
+
+def go_sum_lines(text: str) -> dict[tuple[str, str], str]:
+    out = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split()
+        if len(parts) != 3 or not parts[2].startswith("h1:"):
+            raise ValueError(f"unreadable line {line!r}")
+        out[(parts[0], parts[1])] = parts[2]
+    return out
+
+
+def go_sum_problems(before: str, after: str) -> list[str]:
+    old = go_sum_lines(before)
+    return [f"{module} {version}: integrity changed without a version change" for (module, version), h in
+            go_sum_lines(after).items() if (module, version) in old and old[(module, version)] != h]
+
+
+# --- one entry point per file ------------------------------------------------------------------------------------------
+
+def content_problems(name: str, before: str | None, after: str | None) -> list[str]:
+    """Why the change of the file `name` (its text before and after, None where it does not exist) is not only a change
+    of versions of packages from the same source; an empty list when it is."""
+    if name == "Gemfile":
+        return ["Gemfile is code (the owner reviews it)"]
+    manifest = name in DECLARATIONS or fnmatch.fnmatchcase(name, "requirements*.txt") or name == "go.mod"
+    if not manifest and name not in LOCKFILES and name != "go.sum":
+        return ["no content rule for this kind of file, so it is not merged automatically (the owner reviews it)"]
+    if before is None:
+        return [f"{'a manifest' if manifest else 'a lockfile'} the pull request adds is never merged automatically "
+                "(the owner reviews it)"]
+    try:
+        if name in DECLARATIONS:
+            return manifest_problems(name, before, after)
+        if name == "go.mod":
+            return go_mod_problems(before, after or "")
+        if name == "go.sum":
+            return go_sum_problems(before, after or "")
+        if manifest:
+            return requirements_problems(before, after or "")
+        load, entries = LOCKFILES[name]
+        return lock_problems(entries(load(before)), entries(load(after)) if after is not None else [])
+    except (ValueError, KeyError, TypeError, AttributeError) as error:  # JSON and TOML errors are ValueErrors
+        return [f"cannot be read ({tail(str(error), 120)}), so a change outside the versions cannot be ruled out"]
+
+
 def show_blob(root: Path, sha: str, path: str | None) -> str | None:
     if path is None:
         return None
@@ -345,34 +741,20 @@ def show_blob(root: Path, sha: str, path: str | None) -> str | None:
     return shown.stdout
 
 
-def check_manifests(root: Path, base: str, head: str, pairs: list[tuple[str | None, str | None]]) -> None:
-    """Every changed manifest must equal its base version outside the dependency declarations, compared as parsed
-    data (key order and whitespace do not count). A Gemfile is code, so a changed one never merges here."""
+def check_contents(root: Path, base: str, head: str, pairs: list[tuple[str | None, str | None]]) -> None:
+    """Every changed file must pass its content rule (`content_problems`)."""
     problems = []
     for old, new in pairs:
         names = {p.rsplit("/", 1)[-1] for p in (old, new) if p}
-        if "Gemfile" in names:
-            problems.append(f"{new or old}: Gemfile is code (the owner reviews it)")
-            continue
-        if not names & (JSON_DECLARATIONS.keys() | TOML_DECLARATIONS.keys()):
-            continue
         shown = new or old
-        if len(names) != 1:  # a rename from or to another kind of file: nothing to compare key by key
+        if len(names) != 1:  # a rename from or to another kind of file: nothing to compare
             problems.append(f"{shown}: renamed between kinds of file ({', '.join(sorted(names))})")
             continue
         (name,) = names
-        try:
-            before, after = parse_manifest(name, show_blob(root, base, old)), parse_manifest(name, show_blob(root, head, new))
-        except (ValueError, KeyError) as error:  # JSON and TOML errors, UnicodeDecodeError are ValueErrors
-            problems.append(f"{shown}: cannot be read ({tail(str(error), 120)}), so a change outside its "
-                            "dependency declarations cannot be ruled out")
-            continue
-        keys = differing_keys(before, after)
-        if keys:
-            problems.append(f"{shown}: changes outside the dependency declarations: " + ", ".join(keys[:10])
-                            + (" ..." if len(keys) > 10 else ""))
+        problems += [f"{shown}: {why}" for why in content_problems(name, show_blob(root, base, old), show_blob(root, head, new))]
     if problems:
-        raise Refused("a manifest changes more than its dependencies:\n  " + "\n  ".join(problems))
+        raise Refused("the pull request changes more than versions of packages from the same source:\n  "
+                      + "\n  ".join(problems))
 
 
 def git_bash() -> str | None:
@@ -594,7 +976,7 @@ def gate(number: str) -> str:
         raise Refused("the working tree has uncommitted changes to tracked files, so the check would not test the pull request")
     paths, submodules, pairs = changed_paths(root, base_sha, head_sha)
     check_files(paths, submodules)
-    check_manifests(root, base_sha, head_sha, pairs)
+    check_contents(root, base_sha, head_sha, pairs)
 
     run_check_command(command, root)
 
