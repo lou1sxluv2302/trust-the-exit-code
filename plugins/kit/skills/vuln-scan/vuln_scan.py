@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
 """Scan the working tree with osv-scanner and report Findings.
 
-    python vuln_scan.py [--json]
+    python vuln_scan.py [--json] [--force] [--all-packages] [--renotify]
 
 Exit 0 clean, 1 Findings, 2 not scanned, 3 no Findings but a broken Accepted finding. Python 3.11+, standard library only.
+
+Without --force the script scans at most once a day: inside the git common directory it keeps the last result with a
+fingerprint (HEAD, hash of every file the scanner listed as a source, hash of the root osv-scanner.toml, UTC date) and
+replays it, exit code included, while the fingerprint is unchanged and the result under 24 hours old. A scan and the
+stored state sit under an exclusive lock with a bounded wait (`VULN_SCAN_LOCK_WAIT_S`, default 2 s); a session that
+cannot take it reports "scan already running". --force scans at once, takes no lock and never reads or writes the stored
+result; --all-packages also lists every (lockfile, package, version) the scanner resolved and implies --force. A
+not-scanned reason prints once per fingerprint (the `notified` record next to the result); --renotify prints it again.
 
 Terms (GLOSSARY.md): an Advisory is the set of ids (CVE, GHSA, PYSEC, ...) joined through aliases; a Finding is one
 Advisory in one lockfile for one package version. The canonical id of an Advisory is its GHSA id, else its CVE id, else
@@ -15,7 +23,10 @@ passes through `build_advisories` and `render`, so those hooks need no change to
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
+import hashlib
+import io
 import json
 import os
 import re
@@ -23,6 +34,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.request
 from pathlib import Path
 
 try:
@@ -32,12 +45,22 @@ except ImportError:  # Python < 3.11
 
 MAX_ACCEPT_DAYS = 90
 PRUNE = {".git", "node_modules"}
+REPLAY_SECONDS = 24 * 3600
+STATE_NAME, LOCK_NAME, NOTIFIED_NAME = "vuln-scan.json", "vuln-scan.lock", "vuln-scan-notified.json"
+LOCK_WAIT_S = 2.0
+REPOSITORY_LOCATING = (  # git is started without these, as scripts/git_env.py does (this file imports nothing from there)
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES",
+)
 CONFIG_NAME = "osv-scanner.toml"
 INSTALL = (
     "winget install Google.OSVScanner (or scoop install osv-scanner)"
     if sys.platform == "win32"
     else "brew install osv-scanner"
 )
+KEV_URL = "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json"
+KEV_MAX_AGE = 24 * 3600
+LABELS = {"CRITICAL": 4, "HIGH": 3, "MODERATE": 2, "MEDIUM": 2, "LOW": 1}
 
 
 class NotScanned(Exception):
@@ -62,8 +85,9 @@ def nested_configs(root: Path) -> list[str]:
     return found
 
 
-def run_scanner(scanner: str, root: Path, config: Path | None = None) -> dict:
-    cmd = [scanner, "scan", "-r", "--format", "json", *(["--config", str(config)] if config else []), str(root)]
+def run_scanner(scanner: str, root: Path, all_packages: bool = False, config: Path | None = None) -> dict:
+    cmd = [scanner, "scan", "-r", *(["--all-packages"] if all_packages else []), "--format", "json",
+           *(["--config", str(config)] if config else []), str(root)]
     try:
         proc = subprocess.run(cmd, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     except OSError as error:
@@ -280,14 +304,160 @@ def build_advisories(data: dict, root: Path) -> list[dict]:
     return out
 
 
-def render(advisories: list[dict]) -> str:
+def build_packages(data: dict, root: Path) -> list[dict]:
+    """Every (lockfile, package, version) the scanner resolved, vulnerable or not, sorted, each once."""
+    found = {}
+    for res in data["results"]:
+        path = relative_path(str((res.get("source") or {}).get("path", "")), root)
+        for pkg in res.get("packages") or []:
+            info = pkg.get("package") or {}
+            key = (path, str(info.get("name", "")), str(info.get("version", "")))
+            found[key] = {"path": key[0], "package": key[1], "version": key[2], "ecosystem": str(info.get("ecosystem", ""))}
+    return [found[k] for k in sorted(found)]
+
+
+def source_paths(data: dict, root: Path) -> list[str]:
+    return sorted({relative_path(str((r.get("source") or {}).get("path", "")), root) for r in data["results"]})
+
+
+def render_packages(packages: list[dict]) -> str:
+    return "\n".join([f"packages: {len(packages)} resolved",
+                      *(f"  {p['package']} {p['version']}  {p['path']}" for p in packages)])
+
+
+
+
+# --- urgency -----------------------------------------------------------------------------------------------------
+
+
+def kev_cache_path(root: Path) -> Path | None:
+    """VULN_SCAN_KEV_CACHE, else a file in the git common directory; None outside a git repository."""
+    if os.environ.get("VULN_SCAN_KEV_CACHE"):
+        return Path(os.environ["VULN_SCAN_KEV_CACHE"])
+    try:
+        proc = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root,
+                              capture_output=True, text=True, encoding="utf-8")
+    except OSError:
+        return None
+    return Path(proc.stdout.strip(), "vuln-scan-kev.json") if proc.returncode == 0 and proc.stdout.strip() else None
+
+
+def kev_ids(text: str) -> set[str]:
+    """The CVE ids of a KEV catalog file, uppercased; ValueError when the text is not a catalog."""
+    entries = json.loads(text)["vulnerabilities"]
+    return {str(e["cveID"]).strip().upper() for e in entries}
+
+
+def kev_fetch(source: str) -> str:
+    if "://" in source:
+        with urllib.request.urlopen(source, timeout=15) as response:  # noqa: S310 (fixed https mirror or a test file)
+            return response.read().decode("utf-8")
+    return Path(source).read_text(encoding="utf-8")
+
+
+def load_kev(root: Path, now: float | None = None) -> tuple[set[str] | None, dict]:
+    """(ids, status). Status: fresh (cache under 24 hours old), downloaded, stale (download failed, old cache used,
+    age_hours), missing (no usable cache either; ids is None)."""
+    now = time.time() if now is None else now
+    cache = kev_cache_path(root)
+    cached: tuple[set[str], float] | None = None
+    if cache and cache.is_file():
+        try:
+            cached = (kev_ids(cache.read_text(encoding="utf-8")), max(0.0, now - cache.stat().st_mtime))
+        except (OSError, ValueError, KeyError, TypeError):
+            cached = None
+    if cached and cached[1] < KEV_MAX_AGE:
+        return cached[0], {"status": "fresh", "age_hours": int(cached[1] // 3600)}
+    try:
+        text = kev_fetch(os.environ.get("VULN_SCAN_KEV_SOURCE") or KEV_URL)
+        ids = kev_ids(text)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        if cached:
+            return cached[0], {"status": "stale", "age_hours": int(cached[1] // 3600), "reason": str(error)}
+        return None, {"status": "missing", "reason": str(error)}
+    if cache:
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(text, encoding="utf-8")
+        except OSError:
+            pass
+    return ids, {"status": "downloaded"}
+
+
+def severities(data: dict) -> dict[str, tuple[float | None, str | None]]:
+    """id -> (highest numeric max_severity, highest database_specific.severity label, lowercase) from the scanner output."""
+    found: dict[str, list] = {}
+
+    def note(ids: list[str], number: float | None, label: str | None) -> None:
+        for i in ids:
+            entry = found.setdefault(i, [None, None])
+            if number is not None and (entry[0] is None or number > entry[0]):
+                entry[0] = number
+            if label and (entry[1] is None or LABELS.get(label.upper(), 0) > LABELS.get(entry[1].upper(), 0)):
+                entry[1] = label.lower()
+
+    for res in data["results"]:
+        for pkg in res.get("packages") or []:
+            for grp in pkg.get("groups") or []:
+                try:
+                    number = float(grp.get("max_severity"))
+                except (TypeError, ValueError):
+                    number = None
+                note(ids_of(grp), number, None)
+            for record in pkg.get("vulnerabilities") or []:
+                label = (record.get("database_specific") or {}).get("severity")
+                note(ids_of(record), None, label if isinstance(label, str) else None)
+    return {i: (v[0], v[1]) for i, v in found.items()}
+
+
+def urgency_of(number: float | None, label: str | None, kev: bool) -> tuple[str, str | None]:
+    """(urgency, severity text): a number is read before a label; no score gives normal."""
+    if number is not None:
+        level = "critical" if number >= 9 else "high" if number >= 7 else "normal"
+        text = f"{number:g}" if number != int(number) else f"{number:.1f}"
+    elif label:
+        level, text = (label if label in ("critical", "high") else "normal"), label
+    else:
+        level, text = "normal", None
+    return ("urgent" if kev or level == "critical" else "high" if level == "high" else "normal"), text
+
+
+def add_urgency(advisories: list[dict], data: dict, root: Path, use_kev: bool = True) -> dict:
+    """Set severity, urgency and kev on each Advisory and urgency on its Findings; returns the KEV status."""
+    kev, status = load_kev(root) if advisories and use_kev else (None, {"status": "not needed"})
+    by_id = severities(data)
+    for adv in advisories:
+        ids = [adv["id"], *adv["aliases"]]
+        numbers = [by_id[i][0] for i in ids if i in by_id and by_id[i][0] is not None]
+        labels = [by_id[i][1] for i in ids if i in by_id and by_id[i][1]]
+        label = max(labels, key=lambda x: LABELS.get(x.upper(), 0)) if labels else None
+        adv["kev"] = None if kev is None else any(i.upper() in kev for i in ids)
+        adv["urgency"], adv["severity"] = urgency_of(max(numbers) if numbers else None, label, bool(adv["kev"]))
+        for f in adv["findings"]:
+            f["urgency"] = adv["urgency"]
+    return status
+
+
+def kev_note(status: dict) -> str | None:
+    if status["status"] == "stale":
+        return f"vuln-scan: KEV data is stale (age {status['age_hours']} hours): download failed ({status['reason']})"
+    if status["status"] == "missing":
+        return f"vuln-scan: KEV data is missing (download failed: {status['reason']}); urgency uses severity only"
+    return None
+
+
+def render(advisories: list[dict], kev: dict | None = None) -> str:
     if not advisories:
         return "vuln-scan: clean, no findings"
     lines = []
     for adv in advisories:
-        lines.append(" ".join([adv["id"], *adv["aliases"]]))
+        lines.append(" ".join([adv["id"], *adv["aliases"]]) + f"  [{adv['urgency']}, {adv['severity'] or 'no score'}"
+                     + (", in KEV" if adv["kev"] else "") + "]")
         for f in adv["findings"]:
             lines.append(f"  {f['package']} {f['version']}  {f['path']}")
+    note = kev_note(kev) if kev else None
+    if note:
+        lines.append(note)
     total = sum(len(a["findings"]) for a in advisories)
     lines.append(f"vuln-scan: {total} findings in {len(advisories)} advisories")
     return "\n".join(lines)
@@ -297,8 +467,11 @@ def render_broken(broken: list[dict]) -> str:
     return "\n".join(f"broken {b['kind']} entry {b['id']}: {b['problem']}" for b in broken)
 
 
-def scan(root: Path, broken: list[dict] | None = None) -> list[dict]:
-    """Advisories left after valid Accepted findings; `broken` (if given) is filled with the broken entries."""
+def scan(root: Path, all_packages: bool = False, info: dict | None = None,
+         broken: list[dict] | None = None) -> tuple[list[dict], dict]:
+    """(advisories left after valid Accepted findings, KEV status). `broken` (if given) is filled with the broken
+    entries. When `info` is given it receives `sources` (every path the scanner listed) and, with `all_packages`,
+    `packages` (every resolved package). All-packages mode needs no KEV data and fetches none."""
     scanner = find_scanner()
     nested = nested_configs(root)
     if nested:
@@ -308,41 +481,210 @@ def scan(root: Path, broken: list[dict] | None = None) -> list[dict]:
     valid, bad = accepted_entries(config, datetime.datetime.now(datetime.timezone.utc).date())
     if broken is not None:
         broken.extend(bad)
-    if not (root / CONFIG_NAME).is_file():
-        return drop_accepted(build_advisories(run_scanner(scanner, root), root), valid)
-    # The scanner never sees an ignore: it gets a temporary copy without them and the script decides acceptance.
+    # The scanner never sees an ignore (in every mode, all-packages included, so no package is hidden): it gets a
+    # temporary copy without them and the script decides acceptance.
     with tempfile.TemporaryDirectory() as tmp:
-        copy = Path(tmp, CONFIG_NAME)
-        copy.write_text(dump_toml(stripped_config(config)), encoding="utf-8")
-        data = run_scanner(scanner, root, copy)
-    return drop_accepted(build_advisories(data, root), valid)
+        copy = None
+        if (root / CONFIG_NAME).is_file():
+            copy = Path(tmp, CONFIG_NAME)
+            copy.write_text(dump_toml(stripped_config(config)), encoding="utf-8")
+        data = run_scanner(scanner, root, all_packages, copy)
+    if info is not None:
+        info["sources"] = source_paths(data, root)
+        if all_packages:
+            info["packages"] = build_packages(data, root)
+    advisories = drop_accepted(build_advisories(data, root), valid)
+    return advisories, add_urgency(advisories, data, root, use_kev=not all_packages)
 
 
-def main(argv: list[str] | None = None) -> int:
+def run(argv: list[str], all_packages: bool = False, sources: list[str] | None = None) -> int:
+    """One scan, printed (the former `main`). `sources` receives the paths the scanner listed."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--json", action="store_true", help="print a machine-readable report")
     args = parser.parse_args(argv)
     root = Path.cwd().resolve()
     broken: list[dict] = []
+    info: dict = {}
     try:
         if tomllib is None:
             raise NotScanned(f"Python 3.11 or newer is required (tomllib reads {CONFIG_NAME}); this is "
                              f"{sys.version.split()[0]}")
-        advisories = scan(root, broken)
+        advisories, kev = scan(root, all_packages, info, broken)
     except NotScanned as error:
         if args.json:
             print(json.dumps({"status": "not_scanned", "reason": str(error), "advisories": []}, indent=2))
         else:
             print(f"vuln-scan: not scanned: {error}", file=sys.stderr)
         return 2
+    if sources is not None:
+        sources.extend(info.get("sources", []))
     status = "findings" if advisories else "broken" if broken else "clean"
+    packages = info.get("packages")
     if args.json:
-        print(json.dumps({"status": status, "advisories": advisories, "broken": broken}, indent=2))
+        print(json.dumps({"status": status, "kev": kev, "advisories": advisories, "broken": broken,
+                          **({} if packages is None else {"packages": packages})}, indent=2))
     else:
-        print(render(advisories) if advisories or not broken else "vuln-scan: no findings")
+        print(render(advisories, kev) if advisories or not broken else "vuln-scan: no findings")
         if broken:
             print(render_broken(broken))
+        if packages is not None:
+            print(render_packages(packages))
     return 1 if advisories else 3 if broken else 0
+
+
+# --- daily limit, replay, lock, one-time notices ------------------------------------------------------------------
+
+
+def git_out(root: Path, *args: str) -> str | None:
+    """stdout of `git -C root *args`, or None; started without the repository-locating variables."""
+    env = {k: v for k, v in os.environ.items() if k not in REPOSITORY_LOCATING}
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args], env=env, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def file_hash(path: Path) -> str:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return "missing"
+
+
+def fingerprint(root: Path, sources: list[str]) -> dict:
+    return {
+        "head": git_out(root, "rev-parse", "HEAD") or "none",
+        "config": file_hash(root / CONFIG_NAME),
+        "date": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
+        "sources": {p: file_hash(root / p) for p in sources},
+    }
+
+
+class LockBusy(Exception):
+    pass
+
+
+@contextlib.contextmanager
+def exclusive_lock(path: Path, wait: float):
+    """Exclusive lock on a sibling file, polled for at most `wait` seconds (the usage-log pattern of the guard hook);
+    raises LockBusy when it is not taken."""
+    with path.open("a+b") as lock:
+        deadline = time.monotonic() + wait
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise LockBusy(path.name) from None
+                time.sleep(0.01)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def read_json(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def write_json(path: Path, data: dict) -> None:
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(temp, path)
+
+
+def notify_once(state_dir: Path, key: str, renotify: bool) -> bool:
+    """True when the one-time notice `key` should print now; records it. Call under the lock."""
+    path = state_dir / NOTIFIED_NAME
+    keys = read_json(path).get("keys")
+    keys = keys if isinstance(keys, list) else []
+    show = renotify or key not in keys
+    if key not in keys:
+        write_json(path, {"keys": keys[-200:] + [key]})
+    return show
+
+
+def captured(argv: list[str], all_packages: bool, sources: list[str]) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = run(argv, all_packages, sources)
+    return code, out.getvalue(), err.getvalue()
+
+
+def emit(stdout: str, stderr: str) -> None:
+    sys.stdout.write(stdout)
+    sys.stderr.write(stderr)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--all-packages", action="store_true")
+    parser.add_argument("--renotify", action="store_true")
+    opts, rest = parser.parse_known_args(argv)
+    root = Path.cwd().resolve()
+    common = git_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if opts.force or opts.all_packages or not common:
+        code, out, err = captured(rest, opts.all_packages, [])
+        emit(out, err)
+        return code
+    state_dir = Path(common)
+    mode = "json" if "--json" in rest else "text"
+    try:
+        wait = float(os.environ.get("VULN_SCAN_LOCK_WAIT_S", LOCK_WAIT_S))
+    except ValueError:
+        wait = LOCK_WAIT_S
+    try:
+        with exclusive_lock(state_dir / LOCK_NAME, wait):
+            return locked_run(root, state_dir, rest, mode, opts.renotify)
+    except LockBusy:
+        print("vuln-scan: not scanned: scan already running (another session holds the lock); "
+              "try again in a minute", file=sys.stderr)
+        return 2
+
+
+def locked_run(root: Path, state_dir: Path, rest: list[str], mode: str, renotify: bool) -> int:
+    state = read_json(state_dir / STATE_NAME)
+    old = state.get("fingerprint") if isinstance(state.get("fingerprint"), dict) else {}
+    old_sources = sorted(old.get("sources") or {}) if isinstance(old.get("sources"), dict) else []
+    entry = (state.get("modes") or {}).get(mode) if isinstance(state.get("modes"), dict) else None
+    if (isinstance(entry, dict) and fingerprint(root, old_sources) == old
+            and 0 <= time.time() - float(entry.get("at", 0)) < REPLAY_SECONDS):
+        emit(entry.get("stdout", ""), entry.get("stderr", ""))
+        return int(entry.get("code", 2))
+    sources: list[str] = []
+    code, out, err = captured(rest, False, sources)
+    if code == 2:
+        key = "not_scanned:" + hashlib.sha256(json.dumps(fingerprint(root, old_sources), sort_keys=True).encode()).hexdigest()
+        if mode == "text" and not notify_once(state_dir, key, renotify):
+            print("vuln-scan: not scanned (the reason was reported for this state; --renotify shows it again)",
+                  file=sys.stderr)
+            return 2
+        if mode == "json":
+            notify_once(state_dir, key, renotify)
+        emit(out, err)
+        return 2
+    new = fingerprint(root, sources)
+    modes = state.get("modes") if isinstance(state.get("modes"), dict) and old == new else {}
+    modes[mode] = {"at": time.time(), "code": code, "stdout": out, "stderr": err}
+    write_json(state_dir / STATE_NAME, {"fingerprint": new, "modes": modes})
+    emit(out, err)
+    return code
 
 
 if __name__ == "__main__":

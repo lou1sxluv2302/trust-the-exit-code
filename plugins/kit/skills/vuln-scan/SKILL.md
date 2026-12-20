@@ -8,7 +8,7 @@ description: "Scan a project's dependencies for known vulnerabilities with osv-s
 One script does the scan; the verdict is its exit code, not a judgment. Run [vuln_scan.py](vuln_scan.py) from the project root (the scan covers the current working directory, recursively):
 
 ```
-python <skill folder>/vuln_scan.py [--json]
+python <skill folder>/vuln_scan.py [--json] [--force] [--all-packages] [--renotify]
 ```
 
 Needs Python and [`osv-scanner`](https://github.com/google/osv-scanner) on PATH. Never install tools yourself; when it is missing the script exits 2 and prints the install command, which is for the owner.
@@ -20,3 +20,11 @@ Needs Python and [`osv-scanner`](https://github.com/google/osv-scanner) on PATH.
 - **Exit 2**: not scanned, with the reason (scanner missing, no lockfile found, scanner crash, unreadable output, or an `osv-scanner.toml` below the root, which would silently not apply there). Say "not scanned" and the reason; never report it as clean.
 
 An **Advisory** is the set of ids (CVE, GHSA, PYSEC) joined through aliases; its canonical id is the GHSA id if there is one, else the CVE id, else the smallest. A **Finding** is one Advisory in one lockfile for one package version, so the same Advisory in two lockfiles is two Findings.
+
+## Daily limit, force and modes
+
+Without `--force` the script scans at most once a day: it keeps the last result in the git common directory and replays it, exit code included, while HEAD, the scanned lockfiles, the root `osv-scanner.toml` and the UTC date are unchanged. Opening many sessions does not rescan, and open Findings are never hidden. A scan holds a lock; a second session that cannot take it within a couple of seconds exits 2 with "scan already running", and must not start an agent for it.
+
+- `--force`: scan now, take no lock, never read or write the stored result. Use it to prove a fix (rescan after each upgrade).
+- `--all-packages`: also list every (lockfile, package, version) the scanner resolved; implies `--force`.
+- A not-scanned reason prints once per state; later runs say "not scanned" without repeating it (exit code stays 2). `--renotify` prints it again.
