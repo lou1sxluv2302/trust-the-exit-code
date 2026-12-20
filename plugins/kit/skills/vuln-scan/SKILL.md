@@ -8,7 +8,7 @@ description: "Scan a project's dependencies for known vulnerabilities with osv-s
 One script does the scan; the verdict is its exit code, not a judgment. Run [vuln_scan.py](vuln_scan.py) from the project root (the scan covers the current working directory, recursively):
 
 ```
-python <skill folder>/vuln_scan.py [--json] [--force] [--all-packages] [--renotify]
+python <skill folder>/vuln_scan.py [--json] [--force] [--all-packages] [--renotify] [--issue-body PREVIOUS_FILE]
 ```
 
 Needs Python and [`osv-scanner`](https://github.com/google/osv-scanner) on PATH. Never install tools yourself; when it is missing the script exits 2 and prints the install command, which is for the owner.
@@ -27,5 +27,6 @@ Without `--force` the script scans at most once a day: it keeps the last result 
 
 - `--force`: scan now, take no lock, never read or write the stored result. Use it to prove a fix (rescan after each upgrade).
 - `--all-packages`: also list every (lockfile, package, version) the scanner resolved; implies `--force`.
+- `--issue-body FILE`: the weekly CI mode (scans at once like `--force`). Reads the previous issue body from FILE and prints the new one: a line per Finding with its first-seen date (carried over by any shared alias, today for a new one) and deadline (urgent 3 days, others 30 days from first seen), fixed Findings dropped, broken accepted findings in their own section. The exit code is the scan's. `guardrails-bootstrap`'s workflow uses it.
 - A not-scanned reason prints once per state; later runs say "not scanned" without repeating it (exit code stays 2). `--renotify` prints it again.
 - Session-start notices: after a scan or replay (not with `--force`) the script prints, on stderr and once each, that the project's `tools/vuln_scan.py` differs from this script (copy this one over it, or rerun `kit:guardrails-bootstrap`), and that no workflow in `.github/workflows` runs the scan (`kit:guardrails-bootstrap` adds it; "no weekly CI scan in local mode" when the project copy is not tracked by git). `--renotify` prints them again.
