@@ -16,6 +16,7 @@ Mechanism detail lives in the docstring or comment of each enforcer; read it bef
 | Rule | Enforced by |
 |---|---|
 | Skill `name` equals its folder; agent `name` equals its file | check_kit |
+| `gh pr merge` appears in plugin files only inside `skills/vuln-scan/merge_gate.py` | check_kit `check_merge_only_in_gate` |
 | Every `kit:<name>` reference and relative link resolves | check_kit |
 | Agent `skills:` is a YAML block list (other forms are undocumented, may be silently ignored) and only lists kit skills or `plugins/kit/external-skills.txt` | check_kit |
 | No `hooks` / `mcpServers` / `permissionMode` in agents (ignored for plugin agents) | check_kit |
@@ -46,6 +47,7 @@ Mechanism detail lives in the docstring or comment of each enforcer; read it bef
 | The weekly `.github/workflows/upstream-watch.yml` opens or updates the issue `Upstream drift in forked skills` when upstream moved past a source's pinned sha; a fetch or parse failure fails the job | `scripts/sync_upstream.py` `moved --exit-code`, `tests/test_sync_upstream.py` |
 | Each "tested <date>" fact in this file records the Claude Code version it was tested on; one with an older or no version is listed (a report, not a gate; local only) | `scripts/check_cc_facts.py`, `tests/test_check_cc_facts.py` |
 | The vulnerability scan script (`kit:vuln-scan`) run as a real process with `osv-scanner` replaced by a stub on PATH: joins ids through aliases into one Advisory (canonical id GHSA, then CVE, then smallest), one Finding per (Advisory, lockfile, package), exit 0 clean, 1 Findings, 2 not scanned (scanner missing, exit 127 or 128, other failure, unreadable output, `osv-scanner.toml` below the root); fixture is real osv-scanner output | `tests/test_vuln_scan.py`, `tests/fixtures/osv_scanner_probe.json` |
+| The merge script (`merge_gate.py`, kit:vuln-scan) run as a real process with `gh` and `osv-scanner` stubbed on PATH in a throwaway git clone: merges only when CLAUDE.md on the default branch has a check command and no opt-out line, local HEAD is the pull request head, only dependency files changed, the check command and every pull request check pass (pending waits are bounded by `VULN_MERGE_WAIT_S`) and the version step between base and head scans is patch or minor; first allowed merge method, `--match-head-commit`, `--delete-branch`, never `--admin`; exit 0 merged, 1 refused, 2 could not run; the stored scan result is untouched | `tests/test_merge_gate.py` |
 | Third-party text keeps its licence notice | NOTICE + LICENSES/ (prose: check nested credits, e.g. `pr/CREDITS.md`, when vendoring) |
 
 ## Judgment calls

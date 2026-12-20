@@ -28,3 +28,20 @@ Without `--force` the script scans at most once a day: it keeps the last result 
 - `--force`: scan now, take no lock, never read or write the stored result. Use it to prove a fix (rescan after each upgrade).
 - `--all-packages`: also list every (lockfile, package, version) the scanner resolved; implies `--force`.
 - A not-scanned reason prints once per state; later runs say "not scanned" without repeating it (exit code stays 2). `--renotify` prints it again.
+
+## Merging a dependency pull request
+
+[merge_gate.py](merge_gate.py) is the only thing in the kit that merges a pull request; nothing else may run the merge command (`check_kit` fails on the text anywhere else). Run it from a checkout of the pull request's branch, in the shell tool's background mode, since it can wait up to 30 minutes for checks:
+
+```
+python <skill folder>/merge_gate.py <pull request number>
+```
+
+Needs `gh` (signed in, GitHub remote) and `osv-scanner` on PATH. It computes every condition itself and takes none from you: CLAUDE.md on the default branch (exists, no exact `Dependency PRs: no auto-merge` line, has a `Check everything:` command), local HEAD equals the pull request head, only dependency manifests and lockfiles changed, the check command passes here, every pull request check passes, and the version step of every package between the base tree and the head tree (all-packages scans) is patch or minor. Below 1.0 a minor step counts as major, below 0.1 any step does, and a version that is not plain numeric `MAJOR.MINOR.PATCH` does too.
+
+- **Exit 0**: merged.
+- **Exit 1**: refused, with the reason printed. The pull request stays open; report the reason and leave it for the owner.
+- **Exit 2**: could not run (no `gh`, not signed in, not GitHub, no `osv-scanner`, a scan that did not run). Report it; never merge by hand instead.
+
+Never pass it a different pull request than the checkout's, and never work around a refusal.
+

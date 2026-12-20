@@ -1106,6 +1106,28 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
     return out
 
 
+# The merge script is the only thing in the kit that may merge a pull request: it holds the checks. Any other plugin
+# file carrying the command text could be a second, unchecked way to merge.
+MERGE_RE = re.compile(r"\bgh\s+pr\s+merge\b", re.I)
+MERGE_SCRIPT = "skills/vuln-scan/merge_gate.py"
+
+
+def check_merge_only_in_gate(kit: Kit) -> list[Finding]:
+    out = []
+    for path in sorted(kit.plugin.rglob("*")):
+        if not path.is_file() or path.relative_to(kit.plugin).as_posix() == MERGE_SCRIPT:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if MERGE_RE.search(text):
+            out.append(Finding("ERROR", _rel(kit.root, path),
+                               f"mentions `gh pr merge`; only {MERGE_SCRIPT} may (it holds the merge checks): "
+                               "call merge_gate.py instead"))
+    return out
+
+
 # One ordered list: adding a rule is one function taking the Kit plus one entry here.
 RULES = [
     check_json,
@@ -1121,6 +1143,7 @@ RULES = [
     check_roster,
     check_prose_lint,
     check_worktree_checkout,
+    check_merge_only_in_gate,
 ]
 
 

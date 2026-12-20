@@ -755,6 +755,25 @@ class CheckKitTest(unittest.TestCase):
         self.assertFailsWith("malformed sha")
 
 
+    def test_gh_pr_merge_text_outside_the_merge_script_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Run gh pr merge 5.\n")
+        self.assertFailsWith("alpha/SKILL.md: mentions `gh pr merge`; only skills/vuln-scan/merge_gate.py may")
+
+    def test_gh_pr_merge_text_is_found_in_any_plugin_file_and_spacing(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.repo.write("plugins/kit/skills/alpha/run.sh", "gh   pr\tmerge --squash\n")
+        self.assertFailsWith("alpha/run.sh: mentions `gh pr merge`")
+
+    def test_gh_pr_merge_text_inside_the_merge_script_passes(self) -> None:
+        self.repo.write("plugins/kit/skills/vuln-scan/SKILL.md", GOOD_SKILL.format(name="vuln-scan"))
+        self.repo.write("plugins/kit/skills/vuln-scan/merge_gate.py", '"""Runs gh pr merge."""\n')
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_gh_pr_merge_text_in_another_script_of_the_same_skill_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/vuln-scan/SKILL.md", GOOD_SKILL.format(name="vuln-scan"))
+        self.repo.write("plugins/kit/skills/vuln-scan/other.py", "# gh pr merge\n")
+        self.assertFailsWith("vuln-scan/other.py: mentions `gh pr merge`")
+
     def test_prose_lint_skill_without_report_writer_reference_fails(self) -> None:
         self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", GOOD_SKILL.format(name="orchestrate"))
         self.assertFailsWith("must reference kit:prose-lint")
