@@ -28,3 +28,4 @@ Without `--force` the script scans at most once a day: it keeps the last result 
 - `--force`: scan now, take no lock, never read or write the stored result. Use it to prove a fix (rescan after each upgrade).
 - `--all-packages`: also list every (lockfile, package, version) the scanner resolved; implies `--force`.
 - A not-scanned reason prints once per state; later runs say "not scanned" without repeating it (exit code stays 2). `--renotify` prints it again.
+- Session-start notices: after a scan or replay (not with `--force`) the script prints, on stderr and once each, that the project's `tools/vuln_scan.py` differs from this script (copy this one over it, or rerun `kit:guardrails-bootstrap`), and that no workflow in `.github/workflows` runs the scan (`kit:guardrails-bootstrap` adds it; "no weekly CI scan in local mode" when the project copy is not tracked by git). `--renotify` prints them again.
