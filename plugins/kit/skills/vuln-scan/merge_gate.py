@@ -237,7 +237,7 @@ def check_command(text: str) -> str:
 
 
 def changed_paths(root: Path, base: str, head: str) -> tuple[list[str], list[str]]:
-    """(every path, the paths of submodules) of `git diff --raw -M base head`: both paths of a rename or copy; a
+    """(every path, the paths of submodules) of `git diff --raw -M base head`: both paths of a rename; a
     submodule is a path with mode 160000 on either side. Submodules are never ignored, whatever `.gitmodules`, the
     repository or the user's git config say."""
     done = git(root, "-c", "diff.ignoreSubmodules=none", "diff", "--raw", "-z", "-M", "--no-abbrev",
@@ -250,7 +250,7 @@ def changed_paths(root: Path, base: str, head: str) -> tuple[list[str], list[str
         fields = parts[i].lstrip(":").split(" ")
         if not parts[i].startswith(":") or len(fields) < 5:
             raise CouldNotRun(f"cannot read the pull request's diff: unexpected line {parts[i][:80]!r}")
-        these = parts[i + 1:i + 1 + (2 if fields[4][:1] in ("R", "C") else 1)]
+        these = parts[i + 1:i + 1 + (2 if fields[4][:1] == "R" else 1)]
         paths += these
         if "160000" in fields[:2]:
             submodules += these
@@ -442,7 +442,10 @@ def resolve_tools() -> tuple[str, str, Path]:
     (gh, osv-scanner, repository root)."""
     if os.name == "nt":
         os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"  # for the programs this process starts itself
-    HERE_DIR[:] = [Path.cwd().resolve()]
+    cwd = Path.cwd().resolve()
+    # the root is not known before git runs: take the nearest folder above the current directory that has a `.git`
+    guess = next((d for d in (cwd, *cwd.parents) if (d / ".git").exists()), None)
+    HERE_DIR[:] = [cwd, guess] if guess else [cwd]
     first = found_outside("git")
     if not first:
         raise CouldNotRun("git is not installed")
@@ -451,7 +454,7 @@ def resolve_tools() -> tuple[str, str, Path]:
     if top.returncode != 0:
         raise CouldNotRun("not inside a git checkout")
     root = Path(top.stdout.strip()).resolve()
-    HERE_DIR[:] = [Path.cwd().resolve(), root]
+    HERE_DIR[:] = [cwd, root]
     for name in ("git", "gh", "osv-scanner"):
         TOOLS.pop(name, None)
         found = found_outside(name)

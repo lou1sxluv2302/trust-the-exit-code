@@ -467,6 +467,25 @@ class GateTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("submodule", r.stdout)
 
+    def test_deleting_a_submodule_is_refused_even_when_it_is_named_like_a_manifest(self) -> None:
+        self.make()
+        git(self.repo, "switch", "-q", "main")
+        (self.repo / "web" / "package.json").mkdir(parents=True)
+        git(self.repo, "update-index", "--add", "--cacheinfo", f"160000,{self.base_sha},web/package.json")
+        git(self.repo, "commit", "-q", "-m", "base with a submodule")
+        git(self.repo, "push", "-q", "origin", "main")
+        self.base_sha = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "switch", "-q", "deps/x")
+        git(self.repo, "rebase", "-q", "main")
+        git(self.repo, "update-index", "--force-remove", "web/package.json")
+        git(self.repo, "commit", "-q", "--amend", "-m", "head without the submodule")
+        self.head_sha = git(self.repo, "rev-parse", "HEAD")
+        self.cfg["pr"].update(headRefOid=self.head_sha, baseRefOid=self.base_sha)
+        self.assertIn("D\tweb/package.json", git(self.repo, "diff", "--name-status", self.base_sha, self.head_sha))
+        r = self.run_gate()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("submodule", r.stdout)
+
     def test_a_pull_request_that_changes_gitmodules_is_refused(self) -> None:
         self.make(base_files={".gitmodules": self.GITMODULES}, head_files={".gitmodules": self.GITMODULES + "# x\n"})
         self.assertRefused(self.run_gate(), ".gitmodules")
@@ -711,19 +730,21 @@ class GateTest(unittest.TestCase):
 
     def test_a_program_planted_in_the_pull_request_is_never_run_in_place_of_gh_or_osv_scanner(self) -> None:
         # Windows searches the current directory before PATH; an entry for the checkout or `.` must not count either
-        for name in ("current directory only", "checkout and . on PATH", "checkout subfolder on PATH"):
+        for name in ("current directory only", "checkout and . on PATH", "checkout subfolder on PATH",
+                     "started in a subfolder that is on PATH"):
             with self.subTest(name=name):
                 self.fresh()
                 stubs_first = path_without("osv-scanner", "gh", first=self.base / "stubs-on-path")
                 path = {"current directory only": None,
                         "checkout and . on PATH": os.pathsep.join([str(self.repo), ".", stubs_first]),
-                        "checkout subfolder on PATH": os.pathsep.join([str(self.repo / "bin"), stubs_first])}[name]
+                        "checkout subfolder on PATH": os.pathsep.join([str(self.repo / "bin"), stubs_first]),
+                        "started in a subfolder that is on PATH": os.pathsep.join([str(self.repo / "bin"), stubs_first])}[name]
                 files = {}
                 for folder in ("", "bin/"):
-                    for file, body in self.planted("gh.bat", "gh", "osv-scanner.bat", "osv-scanner").items():
+                    for file, body in self.planted("gh.bat", "gh", "osv-scanner.bat", "osv-scanner", "git.bat", "git").items():
                         files[folder + file] = body
                 self.make(base_files=files)
-                r = self.run_gate(path=path)
+                r = self.run_gate(path=path, cwd=self.repo / "bin" if name.startswith("started") else None)
                 marker = self.base / "planted.txt"
                 self.assertFalse(marker.exists(), f"code from the pull request ran: {marker.read_text() if marker.exists() else ''}")
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
