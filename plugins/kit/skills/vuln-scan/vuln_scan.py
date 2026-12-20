@@ -3,7 +3,7 @@
 
     python vuln_scan.py [--json]
 
-Exit 0 clean, 1 Findings, 2 not scanned. Python standard library only.
+Exit 0 clean, 1 Findings, 2 not scanned, 3 no Findings but a broken Accepted finding. Python 3.11+, standard library only.
 
 Terms (GLOSSARY.md): an Advisory is the set of ids (CVE, GHSA, PYSEC, ...) joined through aliases; a Finding is one
 Advisory in one lockfile for one package version. The canonical id of an Advisory is its GHSA id, else its CVE id, else
@@ -15,13 +15,22 @@ passes through `build_advisories` and `render`, so those hooks need no change to
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
+try:
+    import tomllib
+except ImportError:  # Python < 3.11
+    tomllib = None  # type: ignore[assignment]
+
+MAX_ACCEPT_DAYS = 90
 PRUNE = {".git", "node_modules"}
 CONFIG_NAME = "osv-scanner.toml"
 INSTALL = (
@@ -53,8 +62,8 @@ def nested_configs(root: Path) -> list[str]:
     return found
 
 
-def run_scanner(scanner: str, root: Path) -> dict:
-    cmd = [scanner, "scan", "-r", "--format", "json", str(root)]
+def run_scanner(scanner: str, root: Path, config: Path | None = None) -> dict:
+    cmd = [scanner, "scan", "-r", "--format", "json", *(["--config", str(config)] if config else []), str(root)]
     try:
         proc = subprocess.run(cmd, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     except OSError as error:
@@ -70,6 +79,108 @@ def run_scanner(scanner: str, root: Path) -> dict:
     if not isinstance(data, dict) or not isinstance(data.get("results"), list):
         raise NotScanned("osv-scanner output is unreadable (no `results` list)")
     return data
+
+
+def read_config(root: Path) -> dict:
+    path = root / CONFIG_NAME
+    if not path.is_file():
+        return {}
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:  # tomllib.TOMLDecodeError and UnicodeDecodeError are ValueErrors
+        raise NotScanned(f"{CONFIG_NAME} at the root cannot be read: {error}") from error
+
+
+def toml_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
+        return value.isoformat()
+    if isinstance(value, list):
+        return "[" + ", ".join(toml_value(v) for v in value) + "]"
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{json.dumps(k)} = {toml_value(v)}" for k, v in value.items()) + "}"
+    return json.dumps(str(value), ensure_ascii=False)
+
+
+def dump_toml(data: dict) -> str:
+    """Write the tables the scanner reads: scalars and inline values per key, one [[array]] table per list of tables."""
+    lines = [f"{json.dumps(k)} = {toml_value(v)}" for k, v in data.items()
+             if not (isinstance(v, list) and v and all(isinstance(i, dict) for i in v))]
+    for key, items in data.items():
+        if isinstance(items, list) and items and all(isinstance(i, dict) for i in items):
+            for item in items:
+                lines += ["", f"[[{json.dumps(key)}]]"]
+                lines += [f"{json.dumps(k)} = {toml_value(v)}" for k, v in item.items()]
+    return "\n".join(lines) + "\n"
+
+
+def stripped_config(config: dict) -> dict:
+    """The config without any way to hide a vulnerability: no [[IgnoredVulns]], no `ignore` key in a package override."""
+    out = {k: v for k, v in config.items() if k not in ("IgnoredVulns", "PackageOverrides")}
+    overrides = [{k: v for k, v in o.items() if k != "ignore"} for o in config.get("PackageOverrides") or []
+                 if isinstance(o, dict)]
+    if overrides:
+        out["PackageOverrides"] = overrides
+    return out
+
+
+def accepted_entries(config: dict, today: datetime.date) -> tuple[list[dict], list[dict]]:
+    """([valid {id, ids}], [broken {kind, id, problem}]). Valid: `reason` starts `accepted by <name>:`, `effectiveUntil`
+    present, not before today and at most 90 days after (UTC dates). A package override that sets `ignore` is broken."""
+    valid: list[dict] = []
+    broken: list[dict] = []
+    for entry in config.get("IgnoredVulns") or []:
+        id_ = normalize(str(entry.get("id", "")))
+        reason, until = entry.get("reason"), entry.get("effectiveUntil")
+        problem = None
+        if not id_:
+            problem = "no id"
+        elif not (isinstance(reason, str) and re.match(r"accepted by [^:\s][^:]*:", reason)):
+            problem = "reason must start with `accepted by <name>:`"
+        elif until is None:
+            problem = "effectiveUntil is missing"
+        else:
+            day = until_date(until)
+            if day is None:
+                problem = f"effectiveUntil {until!r} is not a date"
+            elif day < today:
+                problem = f"effectiveUntil {day} is in the past"
+            elif day > today + datetime.timedelta(days=MAX_ACCEPT_DAYS):
+                problem = f"effectiveUntil {day} is more than {MAX_ACCEPT_DAYS} days away"
+        if problem:
+            broken.append({"kind": "IgnoredVulns", "id": id_, "problem": problem})
+        else:
+            valid.append({"id": id_})
+    for override in config.get("PackageOverrides") or []:
+        if isinstance(override, dict) and override.get("ignore"):
+            name = f"{override.get('ecosystem', '?')}:{override.get('name', '?')}"
+            broken.append({"kind": "PackageOverrides", "id": name,
+                           "problem": "ignore is not allowed, it would hide vulnerabilities without an expiry; "
+                                      "use an Accepted finding (IgnoredVulns)"})
+    return valid, broken
+
+
+def until_date(value: object) -> datetime.date | None:
+    if isinstance(value, datetime.datetime):
+        if value.tzinfo:
+            value = value.astimezone(datetime.timezone.utc)
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    if isinstance(value, str):
+        try:
+            return until_date(datetime.datetime.fromisoformat(value.strip().replace("Z", "+00:00")))
+        except ValueError:
+            return None
+    return None
+
+
+def drop_accepted(advisories: list[dict], valid: list[dict]) -> list[dict]:
+    accepted = {e["id"] for e in valid}
+    return [a for a in advisories if not accepted & {normalize(i) for i in [a["id"], *a["aliases"]]}]
 
 
 class Joiner:
@@ -168,13 +279,29 @@ def render(advisories: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def scan(root: Path) -> list[dict]:
+def render_broken(broken: list[dict]) -> str:
+    return "\n".join(f"broken {b['kind']} entry {b['id']}: {b['problem']}" for b in broken)
+
+
+def scan(root: Path, broken: list[dict] | None = None) -> list[dict]:
+    """Advisories left after valid Accepted findings; `broken` (if given) is filled with the broken entries."""
     scanner = find_scanner()
     nested = nested_configs(root)
     if nested:
         raise NotScanned(f"{', '.join(nested)}: an {CONFIG_NAME} below the root would not apply there; "
                          "keep the one at the root")
-    return build_advisories(run_scanner(scanner, root), root)
+    config = read_config(root)
+    valid, bad = accepted_entries(config, datetime.datetime.now(datetime.timezone.utc).date())
+    if broken is not None:
+        broken.extend(bad)
+    if not (root / CONFIG_NAME).is_file():
+        return drop_accepted(build_advisories(run_scanner(scanner, root), root), valid)
+    # The scanner never sees an ignore: it gets a temporary copy without them and the script decides acceptance.
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp, CONFIG_NAME)
+        copy.write_text(dump_toml(stripped_config(config)), encoding="utf-8")
+        data = run_scanner(scanner, root, copy)
+    return drop_accepted(build_advisories(data, root), valid)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -182,20 +309,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="print a machine-readable report")
     args = parser.parse_args(argv)
     root = Path.cwd().resolve()
+    broken: list[dict] = []
     try:
-        advisories = scan(root)
+        if tomllib is None:
+            raise NotScanned(f"Python 3.11 or newer is required (tomllib reads {CONFIG_NAME}); this is "
+                             f"{sys.version.split()[0]}")
+        advisories = scan(root, broken)
     except NotScanned as error:
         if args.json:
             print(json.dumps({"status": "not_scanned", "reason": str(error), "advisories": []}, indent=2))
         else:
             print(f"vuln-scan: not scanned: {error}", file=sys.stderr)
         return 2
-    status = "findings" if advisories else "clean"
+    status = "findings" if advisories else "broken" if broken else "clean"
     if args.json:
-        print(json.dumps({"status": status, "advisories": advisories}, indent=2))
+        print(json.dumps({"status": status, "advisories": advisories, "broken": broken}, indent=2))
     else:
-        print(render(advisories))
-    return 1 if advisories else 0
+        print(render(advisories) if advisories or not broken else "vuln-scan: no findings")
+        if broken:
+            print(render_broken(broken))
+    return 1 if advisories else 3 if broken else 0
 
 
 if __name__ == "__main__":
