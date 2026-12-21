@@ -32,6 +32,25 @@ claude plugin list                                  # xem bản đang cài
 
 Cập nhật xong thì mở session mới. Session đang mở vẫn dùng bản cũ.
 
+## Ghim một phiên bản
+
+Mỗi phiên bản kit được gắn tag `kit--v<version>` trên main (ví dụ `kit--v0.4.3`). [Trang tags](https://github.com/lou1sxluv2302/trust-the-exit-code/tags) liệt kê các bản đang có. Muốn ở yên một bản, thêm marketplace kèm tag sau dấu `#`:
+
+```bash
+claude plugin marketplace add lou1sxluv2302/trust-the-exit-code#kit--v0.4.3
+claude plugin install kit@claude-agent-kit
+```
+
+Muốn quay lại bản mới nhất, gỡ marketplace rồi thêm lại, lần này không có `#`. Gỡ marketplace cũng gỡ luôn plugin của nó, nên phải cài lại `kit`:
+
+```bash
+claude plugin marketplace remove claude-agent-kit
+claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
+claude plugin install kit@claude-agent-kit
+```
+
+Các bước này đọc từ tài liệu của Claude Code và chưa chạy thử; đoạn trích nguồn nằm trong [docs/research/github-releases.md](docs/research/github-releases.md).
+
 ## Lệnh hay dùng
 
 | Lệnh | Để làm gì |

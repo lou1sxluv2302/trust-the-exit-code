@@ -32,6 +32,25 @@ claude plugin list                                  # see which version you have
 
 Then start a new session: one that is already open keeps the version it started with.
 
+## Pin a version
+
+Each kit version is tagged `kit--v<version>` on main (for example `kit--v0.4.3`). The [tags page](https://github.com/lou1sxluv2302/trust-the-exit-code/tags) lists the versions that exist. To stay on one, add the marketplace with the tag after `#`:
+
+```bash
+claude plugin marketplace add lou1sxluv2302/trust-the-exit-code#kit--v0.4.3
+claude plugin install kit@claude-agent-kit
+```
+
+To go back to the latest version, remove the marketplace and add it again without the `#`. Removing a marketplace uninstalls its plugins, so install `kit` again:
+
+```bash
+claude plugin marketplace remove claude-agent-kit
+claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
+claude plugin install kit@claude-agent-kit
+```
+
+These steps were read in Claude Code's documentation and never run; the sources are quoted in [docs/research/github-releases.md](docs/research/github-releases.md).
+
 ## Everyday commands
 
 | Command | What it does |
