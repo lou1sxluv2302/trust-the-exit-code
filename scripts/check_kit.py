@@ -1106,6 +1106,75 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
     return out
 
 
+# No file of the plugin runs a merge of a pull request: the merge script only reports a verdict and the owner merges by
+# hand, so any text that merges one is a way around that. The text is read in several shapes. A line continuation (a
+# backslash or, in PowerShell, a backtick at the end of a line) is joined both ways, with a space (`gh pr \` + newline +
+# `merge`) and with nothing (`mer\` + newline + `ge`, which bash reads as one word). Flattened: quotes, commas and
+# brackets become spaces, so `["gh", "pr", "merge"]` and `gh "pr" merge` read as `gh pr merge`. Spliced: quotes,
+# backslashes and backticks are deleted and a quoted `+` concatenation is joined, so `'mer''ge'`, `mer\ge` and
+# `"gh pr " + "merge"` read as `gh pr merge`. Found: `gh pr merge` (also `gh.exe`, and flags before or after `pr`, such as
+# `gh -R o/r pr merge`, `gh -Ro/r pr merge` and `gh pr --body "all done" merge`: what stands between counts only when it
+# starts with a flag, `-x`, `--xx`, `--xx=v`, with up to 5 value words after it, or a PowerShell `@(` before the first word,
+# so prose such as "use gh to read the pr merge state" is not found; the price is that "gh --help to find the pr merge rules" is),
+# `gh api` on a `/merges` path, the REST merge endpoint `/pulls/<n>/merge` in any client (`gh api`, `hub api`, curl,
+# requests, Invoke-RestMethod, ...) and the octokit call `pulls.merge`, and the GraphQL mutations `mergePullRequest` and
+# `enablePullRequestAutoMerge`. `merge-base` and `merge-queue` are not a merge. Not found, by design: a variable or a command
+# substitution that builds the word (`m=merge; gh pr $m`, `gh pr $(echo merge)`), the merge call of a client library other
+# than octokit, and `git merge` or `git push` to the default branch (a git push is not a pull request merge; the branch
+# protection of the repository is what stops it). This reads text, it does not run code.
+GH = r"\bgh(?:\.exe|\.cmd|\.bat)?\b"
+_WORD = r"[^\s;|&]+"  # a token that does not end the command
+FLAGS = rf"(?:\s+@)?(?:\s+-(?:{_WORD})?(?:\s+(?!-){_WORD}){{0,5}})*"  # PowerShell `@(`, then flags, each with up to 5 value words
+MERGE_RE = re.compile(rf"{GH}{FLAGS}\s+pr{FLAGS}\s+merge(?![\w-])"
+                      rf"|{GH}{FLAGS}\s+api\b[\s\S]{{0,300}}?/merges(?![\w-])"
+                      r"|\bpulls/[^\s/]+/merge(?![\w-])|\bpulls\.merge\b"
+                      r"|\b(?:mergePullRequest|enablePullRequestAutoMerge)\b", re.I)
+MERGE_SKIP_DIRS = {"__pycache__"}  # build output only: `.claude` and other hidden folders of the plugin (hook templates) are read
+CONTINUATION_RE = re.compile(r"[\\`][ \t\r]*\n")
+PUNCTUATION_RE = re.compile(r"[\"',\[\]()]")
+SPLICING_RE = re.compile(r"[\"'\\`]")
+CONCAT_RE = re.compile(r"[\"']\s*\+\s*[\"']")
+
+
+def read_for_merge_scan(path: Path) -> str | None:
+    """The file's text (UTF-8, or UTF-16 when it starts with a BOM); None when it cannot be decoded."""
+    raw = path.read_bytes()
+    try:
+        if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+            return raw.decode("utf-16")
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+
+
+def mentions_merge(text: str) -> bool:
+    for joined in (CONTINUATION_RE.sub(" ", text), CONTINUATION_RE.sub("", text)):
+        for variant in (PUNCTUATION_RE.sub(" ", joined), PUNCTUATION_RE.sub(" ", SPLICING_RE.sub("", CONCAT_RE.sub("", joined)))):
+            if MERGE_RE.search(variant):
+                return True
+    return False
+
+
+def check_no_merge(kit: Kit) -> list[Finding]:
+    out = []
+    for path in sorted(kit.plugin.rglob("*")):
+        rel = path.relative_to(kit.plugin)
+        if MERGE_SKIP_DIRS & set(rel.parts) or not path.is_file():
+            continue
+        text = read_for_merge_scan(path)
+        if text is None:
+            out.append(Finding("ERROR", _rel(kit.root, path),
+                               "cannot be read as UTF-8 (or UTF-16 with a BOM), so it cannot be checked for a pull request "
+                               "merge: save it as UTF-8"))
+            continue
+        if mentions_merge(text):
+            out.append(Finding("ERROR", _rel(kit.root, path),
+                               "runs or names a pull request merge (`gh pr merge`, a merge through `gh api`, GraphQL or "
+                               "auto-merge); no file of the plugin may merge: skills/vuln-scan/merge_gate.py reports a "
+                               "verdict and the owner merges by hand"))
+    return out
+
+
 # One ordered list: adding a rule is one function taking the Kit plus one entry here.
 RULES = [
     check_json,
@@ -1121,6 +1190,7 @@ RULES = [
     check_roster,
     check_prose_lint,
     check_worktree_checkout,
+    check_no_merge,
 ]
 
 

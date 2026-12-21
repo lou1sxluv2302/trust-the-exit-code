@@ -1,0 +1,10 @@
+{
+  "title": "CISA Catalog of Known Exploited Vulnerabilities",
+  "catalogVersion": "2026.12.18",
+  "dateReleased": "2026-12-18T15:00:00.000Z",
+  "count": 2,
+  "vulnerabilities": [
+    {"cveID": "CVE-2018-18074", "vendorProject": "Python", "product": "Requests", "dateAdded": "2026-12-01", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "cve-2099-0001", "vendorProject": "Example", "product": "Example", "dateAdded": "2026-12-02", "knownRansomwareCampaignUse": "Unknown"}
+  ]
+}

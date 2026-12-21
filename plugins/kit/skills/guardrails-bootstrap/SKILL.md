@@ -44,9 +44,19 @@ Claude Code adds a `Co-Authored-By: Claude` trailer to commits it makes and a "G
 
 ### Local mode
 
-When the team will not have these files in the repo, install the same pieces without committing any of them: CLAUDE.md (Claude Code reads it tracked or not), `tools/check.py`, `.claude/hooks/guard.py`, `.claude/guardrails.json`, and the hooks in `.claude/settings.local.json` instead of `.claude/settings.json` (same `$CLAUDE_PROJECT_DIR` commands). Add each path to `.git/info/exclude` (local to this clone, never pushed), use `.git/hooks/pre-commit` running the check command instead of a committed pre-commit config, and skip CI. Prove it: `git status --porcelain` lists none of them.
+When the team will not have these files in the repo, install the same pieces without committing any of them: CLAUDE.md (Claude Code reads it tracked or not), `tools/check.py`, `.claude/hooks/guard.py`, `.claude/guardrails.json`, and the hooks in `.claude/settings.local.json` instead of `.claude/settings.json` (same `$CLAUDE_PROJECT_DIR` commands). Add each path to `.git/info/exclude` (local to this clone, never pushed), use `.git/hooks/pre-commit` running the check command instead of a committed pre-commit config, and skip CI (the weekly scan workflow too; `tools/vuln_scan.py` is installed and excluded like the rest). Prove it: `git status --porcelain` lists none of them.
 
 To make every session started at the repo root run as the coordinator, add `"agent": "kit:coordinator"` to the same settings file. Check it once: a new session there should answer as the coordinator and list its routing table.
+
+### Weekly vulnerability scan
+
+Install the dependency watch of `kit:vuln-scan`, so a project nobody opens for weeks is still scanned:
+
+- Copy `vuln_scan.py` from the `kit:vuln-scan` skill folder (its "Base directory for this skill") to `tools/vuln_scan.py`. Copy it again when the kit's copy changes: a session reports a project copy that differs.
+- `osv-scanner.toml` is already in the `protected` list of [templates/guardrails.json](templates/guardrails.json) (accepted risks are signed by a person, never by an agent's edit); keep it there when merging an existing config.
+- Copy [templates/ci/vuln-scan.yml](templates/ci/vuln-scan.yml) to `.github/workflows/vuln-scan.yml`. It runs weekly and by hand with `contents: read` and `issues: write`, installs a pinned `osv-scanner` release after checking its SHA-256, runs `tools/vuln_scan.py --force --issue-body <previous body>`, keeps one issue open while there are Findings or broken accepted findings, closes it when clean and fails the job when the scan cannot run. No Claude, no API key. Tell the owner two things the template says: GitHub disables scheduled workflows on a public repository after 60 days without activity, and `issues: write` should be confirmed with one manual run (Actions tab, "Run workflow") on the real repository.
+- Do not add Dependabot or Renovate configuration. A project that already has one keeps it.
+- Local mode: install the script and the protection, not the workflow, and say "no weekly CI scan in local mode" in the reply. The session notice says the same.
 
 ## 4. Optional heavier gates
 
@@ -63,4 +73,4 @@ Fill the template's impact checklist: what a change in this repo can affect beyo
 
 ## Reply
 
-The check command, what each gate enforces, the proof (command + failing output) per gate, the ratchet baselines left, and anything you did not install and why.
+The check command, what each gate enforces, whether the weekly scan was installed (or why not), the proof (command + failing output) per gate, the ratchet baselines left, and anything you did not install and why.

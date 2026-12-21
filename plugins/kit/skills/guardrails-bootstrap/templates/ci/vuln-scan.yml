@@ -1,0 +1,62 @@
+# Save as .github/workflows/vuln-scan.yml (not in local mode). Weekly scan of the dependencies with tools/vuln_scan.py,
+# the copy of kit:vuln-scan's script; keeps ONE issue in sync: opened or updated while there are Findings (exit 1) or
+# broken Accepted findings (exit 3), closed when the scan is clean (exit 0), job failed when the scan could not run
+# (exit 2). No Claude, no API key, no secret beyond the default token.
+#
+# Notes for the owner:
+# - GitHub disables scheduled workflows on a public repository after 60 days without repository activity; a quiet
+#   project has to be pushed to (or the workflow re-enabled in the Actions tab) to keep the weekly scan alive.
+#   "Run workflow" in the Actions tab runs it by hand at any time.
+# - `issues: write` is what `gh issue create/edit/close` need according to the GitHub docs (by inference: the docs name
+#   it for the issues API). Confirm it once with a manual run on this repository; when the job cannot write issues,
+#   its log says so and the job fails.
+# - osv-scanner is downloaded from a pinned release and its SHA-256 is checked before it runs. To upgrade it, take the
+#   new URL and the linux_amd64 line of osv-scanner_SHA256SUMS from the release page.
+name: vuln-scan
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: Install osv-scanner (pinned release, checksum verified)
+        run: |
+          curl -fsSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64
+          echo "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+          sudo mv osv-scanner /usr/local/bin/osv-scanner
+      - name: Scan and keep one issue in sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Vulnerable dependencies (weekly scan)"
+          number=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          previous=$(mktemp)
+          body=$(mktemp)
+          if [ -n "$number" ]; then gh issue view "$number" --json body --jq .body > "$previous"; else : > "$previous"; fi
+          code=0
+          python tools/vuln_scan.py --force --issue-body "$previous" > "$body" || code=$?
+          case "$code" in
+            1|3)
+              if [ -n "$number" ]; then
+                gh issue edit "$number" --body-file "$body"
+              else
+                gh issue create --title "$title" --body-file "$body"
+              fi
+              ;;
+            0)
+              if [ -n "$number" ]; then gh issue close "$number" --comment "The weekly scan is clean."; fi
+              ;;
+            *)
+              echo "vuln_scan.py could not scan (exit $code); the issue was left as it is" >&2
+              exit 1
+              ;;
+          esac
