@@ -1,14 +1,14 @@
-"""merge_gate: decide whether a dependency pull request may merge, and merge it only with proof.
+"""merge_gate: decide whether a dependency pull request is safe to merge, and report the verdict. It never merges.
 
-This is the only file in the kit allowed to run `gh pr merge`. Usage, from a checkout
-of the pull request's branch:
+The owner merges by hand after a `mergeable` verdict; no file in the kit runs a merge of any kind (the pull request
+command, the API, GraphQL, auto-merge). Usage, from a checkout of the pull request's branch:
 
     python merge_gate.py <pull request number>
 
 Every condition is read or computed here; none is taken from the caller. `git`, `gh` and `osv-scanner` are found first, on
 absolute PATH entries that are neither the current directory nor inside the repository (and on Windows with
-NoDefaultCurrentDirectoryInExePath set), so a program planted in the pull request is never started. It refuses unless
-all hold:
+NoDefaultCurrentDirectoryInExePath set), so a program planted in the pull request is never started. It reports `refused` with every reason
+unless all hold:
   - CLAUDE.md on origin/<default branch> (never the pull request's copy) exists, has no opt-out line (`Dependency PRs:
     no auto-merge`, any case) and has a `Check everything:` line with a backticked command. Both lines are read by one
     reader (`claude_lines`) that drops a byte order mark, any Unicode whitespace, blockquote marks, list markers (`-`,
@@ -45,7 +45,9 @@ all hold:
     a lockfile-only pull request that bumps a package and invents a dependency under it (a real package of the canonical
     registry) is not detected. The origin rule above limits who can open such a pull request;
   - the check command, run in the repository root through Git's bash on Windows (found next to git, never the WSL
-    bash of System32; else `cmd /c`) or bash (else sh) elsewhere, exits 0;
+    bash of System32; else `cmd /c`) or bash (else sh) elsewhere, exits 0. It is code of the repository, so it runs
+    last, after every other judgement is made, and only when nothing else refused; its result only adds a reason, and
+    HEAD and the tracked files are checked again after it;
   - the version step of every package is patch or minor, from all-packages scans of the base and head commits as committed (below):
     below 1.0 a minor step counts as major, below 0.1 any step, and a version that is not plain numeric
     `MAJOR[.MINOR[.PATCH]]` counts as major. A package is a (lockfile, ecosystem, name) with the name compared as the
@@ -58,16 +60,20 @@ all hold:
     lockfile is refused (a deleted lockfile compares as empty in the content rules, so this refusal is the one that
     catches it);
   - `gh pr checks` reports at least one check, none failed, was cancelled or is in an unknown state, at least one
-    passed (skipped checks alone are not a pass), waiting up to 30 minutes while some are pending.
-It then merges with the first allowed method (squash, merge, rebase), `--match-head-commit <head>` and `--delete-branch`,
-never `--admin`. Exit 0 merged, 1 refused (the reason is printed), 2 could not run (no git, not in a checkout, no gh
+    passed (skipped checks alone are not a pass), waiting up to 30 minutes while some are pending (not waited for when
+    something else already refused);
+  - a changed `package.json` or `pyproject.toml` whose folder has a `package-lock.json` or `uv.lock` comes with a change
+    of that lockfile (a manifest alone would leave the lockfile the tools install from unjudged);
+  - a new `package-lock.json` entry under `node_modules/<name>` names the same package in its `name` field, if it has one.
+On success it prints `mergeable: pull request <n> at <head sha>` and the owner merges by hand. Exit 0 mergeable, 1 refused
+(every reason is printed), 2 could not run (no git, not in a checkout, no gh
 outside the checkout, not signed in, not GitHub, no osv-scanner, no shell for the check command, a diff or a scan that
 could not be read, a base commit or `origin/<default>` that is not fetched, a wait setting that is not a finite
 non-negative number, data from gh or git of a shape this script does not expect).
 
 Environment, for tests: VULN_MERGE_WAIT_S (default 1800) and VULN_MERGE_POLL_S (default 30) set the check wait, in finite non-negative seconds.
-Each tree scanned is a temporary detached worktree of the base or the head commit, removed afterwards, never the working
-tree, which the check command may have changed. The scans run the
+Each tree scanned is a temporary detached worktree of the base or the head commit, added with git hooks switched off,
+removed afterwards, never the working tree, which the check command may have changed. The scans run the
 sibling vuln_scan.py with --all-packages, which takes no lock and never touches the stored scan result; its exit 3
 (no Findings, a broken Accepted finding) is a successful scan here.
 """
@@ -238,13 +244,21 @@ def wait_for_checks(gh: str, number: str, wait: float, poll: float) -> None:
 
 # --- CLAUDE.md, files, check command -----------------------------------------------------------------------------
 
+def claude_md_or_reason(root: Path, default: str) -> str | Refused:
+    """CLAUDE.md of the default branch, or the Refused that says why there is none to read."""
+    try:
+        return claude_md(root, default)
+    except Refused as why:
+        return why
+
+
 def claude_md(root: Path, default: str) -> str:
     ref = f"origin/{default}"
     if git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode != 0:
         raise CouldNotRun(f"{ref} is not known here: run `git fetch origin {default}` first")
     shown = git(root, "show", f"{ref}:CLAUDE.md")
     if shown.returncode != 0:
-        raise Refused("local mode: no auto-merge (no CLAUDE.md on the default branch, so no opt-out line and no "
+        raise Refused("local mode: no auto-merge verdict (no CLAUDE.md on the default branch, so no opt-out line and no "
                       "check command to trust)")
     return shown.stdout
 
@@ -268,7 +282,7 @@ def claude_lines(text: str) -> list[str]:
 def check_command(text: str) -> str:
     lines = claude_lines(text)
     if any(line.casefold() == OPT_OUT.casefold() for line in lines):
-        raise Refused(f"CLAUDE.md on the default branch says `{OPT_OUT}`: the owner merges this one")
+        raise Refused(f"CLAUDE.md on the default branch says `{OPT_OUT}`: the gate gives no `mergeable` verdict here")
     for line in lines:
         found = CHECK_LINE.match(line)
         if found:
@@ -572,8 +586,7 @@ def requirements_problems(before: str, after: str) -> list[str]:
 # for the new version, so a name invented there is a known limitation (the origin rule limits who can open such a pull request). An
 # entry new to the lockfile uses only its ecosystem's canonical registry URL and (uv) only the fields a registry package has.
 MASKED_FIELDS = {
-    "package-lock.json": {"changed": ("version", "integrity", "resolved"),
-                          "lists": ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "requires")},
+    "package-lock.json": {"lists": ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "requires")},
     "uv.lock": {"changed": ("version", "sdist", "wheels"), "lists": ("dependencies", "optional-dependencies", "dev-dependencies", "metadata"),
                 "grow": ("dependencies", "optional-dependencies"), "new": ("name", "version", "source", "sdist", "wheels", "dependencies",
                                                                            "optional-dependencies", "resolution-markers"),
@@ -715,6 +728,8 @@ def npm_problems(old_data: dict, new_data: dict) -> list[str]:
             out.append(f"{label}: not a version")
         if base is None:
             name = npm_name(where, e)
+            if where[0] == "packages" and "name" in e and e["name"] != where[1].rsplit("node_modules/", 1)[-1]:
+                out.append(f"{label}: a new entry whose name differs from the package its path names ({where[1]})")
             if e.get("resolved") != f"{NPM_REGISTRY}/{name}/-/{name.rsplit('/', 1)[-1]}-{version}.tgz":
                 out.append(f"{label}: a new package that does not come from its ecosystem's canonical registry URL ({e.get('resolved')})")
             continue
@@ -892,6 +907,23 @@ def check_contents(root: Path, base: str, head: str, pairs: list[tuple[str | Non
         raise Refused("the pull request changes more than version numbers:\n  " + "\n  ".join(problems))
 
 
+LOCKFILE_OF = {"package.json": "package-lock.json", "pyproject.toml": "uv.lock"}  # the lockfile the tool installs from
+
+
+def check_lockfiles_move_with_manifests(root: Path, base: str, head: str, paths: list[str]) -> None:
+    """A changed manifest whose folder has a lockfile of its kind (in either commit) comes with a change of that lockfile:
+    the manifest rules judge the specifiers, the lockfile rules and the version step judge what is installed."""
+    changed, alone = set(paths), []
+    for path in paths:
+        name = path.rsplit("/", 1)[-1]
+        lock = path[:len(path) - len(name)] + LOCKFILE_OF.get(name, "")
+        if name in LOCKFILE_OF and lock not in changed and any(
+                git(root, "cat-file", "-e", f"{sha}:{lock}").returncode == 0 for sha in (base, head)):
+            alone.append(f"{path}: changes without {lock}, which sits beside it, so what is installed is not judged")
+    if alone:
+        raise Refused("a manifest changed alone:\n  " + "\n  ".join(alone))
+
+
 def git_bash() -> str | None:
     """Git for Windows' bash, found from `git --exec-path` (<git>/mingw64/libexec/git-core): <git>/usr/bin/bash.exe or
     <git>/bin/bash.exe. Never the `bash.exe` of System32, which starts WSL."""
@@ -1046,9 +1078,10 @@ def with_worktree(root: Path, sha: str, work) -> object:
     """Run `work(tree)` on a temporary detached worktree of the commit `sha`, removed afterwards: the committed tree, never
     the working tree, which a check command can change."""
     parent = Path(tempfile.mkdtemp(prefix="merge-gate-"))
-    tree = parent / "tree"
+    tree, no_hooks = parent / "tree", parent / "no-hooks"
+    no_hooks.mkdir()  # defence in depth: a hook (post-checkout) of this repository must not run while the tree is made
     try:
-        added = git(root, "worktree", "add", "--detach", str(tree), sha)
+        added = git(root, "-c", f"core.hooksPath={no_hooks}", "worktree", "add", "--detach", str(tree), sha)
         if added.returncode != 0:
             raise CouldNotRun(f"cannot check out the commit {sha[:12]}: {tail(added.stderr)} (fetch it: `git fetch origin`)")
         try:
@@ -1062,14 +1095,6 @@ def with_worktree(root: Path, sha: str, work) -> object:
 
 
 # --- the gate ------------------------------------------------------------------------------------------------------
-
-def merge_method(repo: dict) -> str:
-    for key, flag in (("squashMergeAllowed", "--squash"), ("mergeCommitAllowed", "--merge"),
-                      ("rebaseMergeAllowed", "--rebase")):
-        if repo.get(key):
-            return flag
-    raise Refused("the repository allows no merge method (squash, merge commit or rebase)")
-
 
 def resolve_tools() -> tuple[str, str, Path]:
     """Find git, gh and osv-scanner on PATH, outside the checkout, before any code of the pull request can run; return
@@ -1135,43 +1160,75 @@ def require_checkout(root: Path, head_sha: str, after_check: bool = False) -> No
                       + " (the uncommitted changes to tracked files)")
 
 
+def judged(reasons: list[str], unknown: list[CouldNotRun], work, *args) -> bool:
+    """Run one judgement; a refusal is one more reason, a failure to read what it needs is kept for the end (it only
+    matters when nothing else refused). True when it found no reason."""
+    try:
+        work(*args)
+        return True
+    except Refused as why:
+        reasons.append(str(why))
+    except CouldNotRun as why:
+        unknown.append(why)
+    return False
+
+
 def gate(number: str) -> str:
+    """The verdict line when the pull request is mergeable; Refused with every reason otherwise. Nothing is merged."""
     wait, poll = seconds("VULN_MERGE_WAIT_S", WAIT_S), seconds("VULN_MERGE_POLL_S", POLL_S)
     gh, _, root = resolve_tools()
     if run([gh, "auth", "status"]).returncode != 0:
         raise CouldNotRun("gh is not authenticated: run `gh auth login`")
-    repo = gh_json(gh, "repo", "view", "--json", "defaultBranchRef,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed")
+    repo = gh_json(gh, "repo", "view", "--json", "defaultBranchRef")
     if not isinstance(repo, dict) or not (repo.get("defaultBranchRef") or {}).get("name"):
         raise CouldNotRun("`gh repo view` did not name the default branch")
     default = repo["defaultBranchRef"]["name"]
-    command = check_command(claude_md(root, default))
-    method = merge_method(repo)
-
     pr = gh_json(gh, "pr", "view", number, "--json", "headRefOid,baseRefOid,isCrossRepository,author,headRefName")
     if not isinstance(pr, dict) or not pr.get("headRefOid") or not pr.get("baseRefOid"):
         raise CouldNotRun("`gh pr view` did not give the head and base commits")
-    check_origin(pr)
     head_sha, base_sha = str(pr["headRefOid"]), str(pr["baseRefOid"])
-    require_checkout(root, head_sha)
-    paths, submodules, pairs = changed_paths(root, base_sha, head_sha)
-    check_files(paths, submodules)
-    check_contents(root, base_sha, head_sha, pairs)
+    text = claude_md_or_reason(root, default)
 
-    run_check_command(command, root)
-    require_checkout(root, head_sha, after_check=True)
+    # Every judgement first, none of it running code of the pull request: the diff, the content rules, both scans of the
+    # committed trees (git hooks off) and the version step. Then the checks of the pull request, then the check command.
+    reasons: list[str] = []
+    unknown: list[CouldNotRun] = []
+    command: list[str] = []
+    if isinstance(text, Refused):
+        reasons.append(str(text))
+    else:
+        judged(reasons, unknown, lambda: command.append(check_command(text)))
+    judged(reasons, unknown, check_origin, pr)
+    judged(reasons, unknown, require_checkout, root, head_sha)
 
-    head_scan = with_worktree(root, head_sha, scan_tree)
-    base_scan = with_worktree(root, base_sha, scan_tree)
-    problems = version_problems(base_scan, head_scan)  # type: ignore[arg-type]
-    if problems:
-        raise Refused("the version step is not patch or minor:\n  " + "\n  ".join(problems))
+    def contents() -> None:
+        paths, submodules, pairs = changed_paths(root, base_sha, head_sha)
+        judged(reasons, unknown, check_files, paths, submodules)
+        judged(reasons, unknown, check_contents, root, base_sha, head_sha, pairs)
+        judged(reasons, unknown, check_lockfiles_move_with_manifests, root, base_sha, head_sha, paths)
 
-    wait_for_checks(gh, number, wait, poll)
+    judged(reasons, unknown, contents)
 
-    merged = run([gh, "pr", "merge", number, method, "--match-head-commit", head_sha, "--delete-branch"])
-    if merged.returncode != 0:
-        raise Refused(f"the merge call failed: {tail(merged.stderr) or tail(merged.stdout)}")
-    return f"merged pull request {number} ({method.lstrip('-')}) at {head_sha[:12]}"
+    def versions_step() -> None:
+        head_scan = with_worktree(root, head_sha, scan_tree)
+        base_scan = with_worktree(root, base_sha, scan_tree)
+        problems = version_problems(base_scan, head_scan)  # type: ignore[arg-type]
+        if problems:
+            raise Refused("the version step is not patch or minor:\n  " + "\n  ".join(problems))
+
+    judged(reasons, unknown, versions_step)
+    if not reasons:  # a refused pull request is not waited for
+        judged(reasons, unknown, wait_for_checks, gh, number, wait, poll)
+    if not reasons and unknown:
+        raise unknown[0]
+    if not reasons:  # last: this is code of the repository; it can only add a reason
+        judged(reasons, unknown, run_check_command, command[0], root)
+        judged(reasons, unknown, require_checkout, root, head_sha, True)
+        if not reasons and unknown:
+            raise unknown[0]
+    if reasons:
+        raise Refused(reasons[0] if len(reasons) == 1 else f"{len(reasons)} reasons:\n- " + "\n- ".join(reasons))
+    return f"mergeable: pull request {number} at {head_sha}"
 
 
 def main(argv: list[str]) -> int:

@@ -2,16 +2,14 @@
 
 Seam 2 of docs/specs/vuln-response.md. `gh` and `osv-scanner` are stubs on PATH (per-platform launchers, as in
 tests/test_vuln_scan.py); the repository is a real throwaway git clone of a throwaway bare origin. The `gh` stub answers
-from a JSON file (the facts a real `gh` would read from GitHub: default branch, allowed merge methods, the pull request's
-head and base commits (the changed files come from `git diff`, not from gh), the check states over successive polls) and records every call, so a test sees the arguments of the
-merge call. The `osv-scanner` stub prints the `stub/package-lock.json` found in the scanned tree, so the head tree and the base
+from a JSON file (the facts a real `gh` would read from GitHub: default branch, the pull request's
+head and base commits (the changed files come from `git diff`, not from gh), the check states over successive polls) and records every call, so a test sees that the gate made no call but reads (the stub answers any other call with exit 4). The `osv-scanner` stub prints the `stub/package-lock.json` found in the scanned tree, so the head tree and the base
 tree (a detached worktree of the base commit) scan differently; a fixture package takes the ecosystem of its lockfile's
 name (PyPI for `requirements*.txt`, npm otherwise). Everything goes through the command line, except `LineReaderTest`,
 which calls `merge_gate.check_command` to show that the opt-out line and the `Check everything:` line accept the same
 line shapes. Facts `gh` and the scanner report are checked against
 the real tools: `gh pr checks --json bucket` buckets are pass, fail, pending, skipping, cancel and the command exits 8 while
-checks are pending (gh 2.102.0, `gh pr checks --help`); `gh pr merge` has `--match-head-commit`, `--delete-branch`,
-`--squash`, `--merge`, `--rebase`, `--admin` (`gh pr merge --help`); the all-packages scan lists non-vulnerable packages
+checks are pending (gh 2.102.0, `gh pr checks --help`); the all-packages scan lists non-vulnerable packages
 (osv-scanner 2.8.0 probe, 2026-12-20).
 """
 from __future__ import annotations
@@ -61,8 +59,6 @@ elif head == ["pr", "checks"]:
     print(json.dumps(states))
     buckets = [s["bucket"] for s in states]
     sys.exit(8 if "pending" in buckets else 1 if "fail" in buckets else 0)
-elif head == ["pr", "merge"]:
-    sys.exit(cfg.get("merge_exit", 0))
 else:
     sys.stderr.write("stub gh: unexpected call " + repr(argv) + "\\n")
     sys.exit(4)
@@ -83,7 +79,6 @@ sys.exit(1 if any(p.get("vulnerabilities") for r in json.loads(text)["results"] 
 CLAUDE = "# Project\n\nCheck everything: `exit 0`\n"
 OPT_OUT = "Dependency PRs: no auto-merge"
 PASS = [{"name": "ci", "state": "SUCCESS", "bucket": "pass"}]
-CHECKED = {"squashMergeAllowed": True, "mergeCommitAllowed": True, "rebaseMergeAllowed": True}
 
 
 def ecosystem_of(path: str) -> str:
@@ -186,7 +181,7 @@ class GateTest(unittest.TestCase):
             change["CLAUDE.md"] = head_claude
         head_sha = self.commit(change, "head")
         self.cfg = {
-            "repo": {"defaultBranchRef": {"name": "main"}, **CHECKED},
+            "repo": {"defaultBranchRef": {"name": "main"}},
             "pr": {"headRefOid": head_sha, "baseRefOid": base_sha, "isCrossRepository": False,
                    "author": {"is_bot": True, "login": "app/dependabot"}, "headRefName": "dependabot/npm/lodash"},
             "checks": [PASS],
@@ -218,8 +213,17 @@ class GateTest(unittest.TestCase):
             return []
         return [json.loads(line) for line in self.gh_log.read_text(encoding="utf-8").splitlines()]
 
+    READ_ONLY = (["auth", "status"], ["repo", "view"], ["pr", "view"], ["pr", "checks"])
+
     def merge_calls(self) -> list[list[str]]:
-        return [c for c in self.gh_calls() if c[:2] == ["pr", "merge"]]
+        """Every call of the gate to gh that is not a read: a merge by `gh pr merge`, by `gh api` or GraphQL, or auto-merge.
+        The stub answers any other call with exit 4, so a gate that tried one would also fail."""
+        return [c for c in self.gh_calls() if c[:2] not in self.READ_ONLY]
+
+    def assertMergeable(self, r: subprocess.CompletedProcess, number: str = "7") -> None:
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"mergeable: pull request {number} at {self.head_sha}", r.stdout)
+        self.assertEqual(self.merge_calls(), [], "the gate never merges")
 
     def assertRefused(self, r: subprocess.CompletedProcess, reason: str) -> None:
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
@@ -239,35 +243,11 @@ class GateTest(unittest.TestCase):
 
     # --- the merge ---------------------------------------------------------------------------------------------
 
-    def test_all_conditions_met_merges_with_the_first_method_the_head_commit_and_delete_branch(self) -> None:
+    def test_all_conditions_met_reports_mergeable_and_makes_no_merge_call(self) -> None:
         self.make()
         r = self.run_gate()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        (call,) = self.merge_calls()
-        self.assertEqual(call[:3], ["pr", "merge", "7"])
-        self.assertIn("--squash", call)
-        self.assertEqual(call[call.index("--match-head-commit") + 1], self.head_sha)
-        self.assertIn("--delete-branch", call)
-        self.assertNotIn("--admin", call)
-
-    def test_merge_method_is_the_first_allowed_squash_then_merge_then_rebase(self) -> None:
-        for allowed, flag in (({"squashMergeAllowed": False}, "--merge"),
-                              ({"squashMergeAllowed": False, "mergeCommitAllowed": False}, "--rebase")):
-            with self.subTest(flag=flag):
-                self.gh_log.unlink(missing_ok=True)
-                self.fresh()
-                self.make()
-                self.cfg["repo"].update(allowed)
-                r = self.run_gate()
-                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                (call,) = self.merge_calls()
-                self.assertIn(flag, call)
-                self.assertEqual(len([f for f in call if f in ("--squash", "--merge", "--rebase")]), 1)
-
-    def test_no_merge_method_allowed_is_refused(self) -> None:
-        self.make()
-        self.cfg["repo"].update(squashMergeAllowed=False, mergeCommitAllowed=False, rebaseMergeAllowed=False)
-        self.assertRefused(self.run_gate(), "merge method")
+        self.assertMergeable(r)
+        self.assertEqual(self.gh_calls()[-1][:2], ["pr", "checks"], "only reads, none of them a merge")
 
     # --- CLAUDE.md on the default branch ---------------------------------------------------------------------------
 
@@ -371,23 +351,13 @@ class GateTest(unittest.TestCase):
         (self.repo / "notes.txt").write_text("scratch\n", encoding="utf-8")
         self.assertEqual(self.run_gate().returncode, 0)
 
-    def test_a_merge_call_that_fails_is_a_refusal_and_not_a_merge(self) -> None:
-        self.make(merge_exit=1)
-        r = self.run_gate()
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("the merge call failed", r.stdout)
-        self.assertNotIn("merged pull request", r.stdout)
-        self.assertEqual(len(self.merge_calls()), 1)
-
     def test_a_git_dir_pointing_at_another_repository_does_not_change_what_the_gate_reads(self) -> None:
         self.make()
         other = self.base / "other"
         other.mkdir()
         git(other, "init", "-q", "-b", "main")
         git(other, "commit", "-q", "--allow-empty", "-m", "elsewhere")
-        r = self.run_gate(GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other))
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(len(self.merge_calls()), 1)
+        self.assertMergeable(self.run_gate(GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other)))
 
     def test_the_gate_and_the_scan_script_drop_the_variables_that_git_env_drops(self) -> None:
         import git_env
@@ -747,7 +717,7 @@ class GateTest(unittest.TestCase):
         self.make(checks=[pending, pending, PASS])
         r = self.run_gate(wait="30", poll="0.1")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(len(self.merge_calls()), 1)
+        self.assertEqual(self.merge_calls(), [])
 
     def test_a_check_that_fails_while_waiting_refuses_without_waiting_out_the_limit(self) -> None:
         pending = {"name": "ci", "state": "PENDING", "bucket": "pending"}
@@ -982,7 +952,7 @@ class GateTest(unittest.TestCase):
         self.make(base_files={"osv-scanner.toml": broken}, head_files={"osv-scanner.toml": broken})
         r = self.run_gate()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(len(self.merge_calls()), 1)
+        self.assertEqual(self.merge_calls(), [])
 
     def test_a_scan_with_only_broken_accepted_findings_still_has_its_versions_compared(self) -> None:
         broken = '[[IgnoredVulns]]\nid = "CVE-2020-0001"\n'
@@ -1041,7 +1011,7 @@ class GateTest(unittest.TestCase):
                 marker = self.base / "planted.txt"
                 self.assertFalse(marker.exists(), f"code from the pull request ran: {marker.read_text() if marker.exists() else ''}")
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                self.assertEqual(len(self.merge_calls()), 1)
+                self.assertEqual(self.merge_calls(), [])
 
     # --- the shell of the check command ------------------------------------------------------------------------------
 
@@ -1056,6 +1026,83 @@ class GateTest(unittest.TestCase):
         self.fresh()
         self.make(base_claude="Check everything: `if exist no-such-file (exit /b 0) else (exit /b 1)`\n")
         self.assertRefused(self.run_gate(GIT_EXEC_PATH=nowhere), "check command failed")
+
+    # --- Q11: the gate reports, judges before it runs anything of the pull request, and says every reason -------------
+
+    def test_every_reason_is_printed_not_only_the_first(self) -> None:
+        self.make(base=(("package-lock.json", "left", "1.0.0", ()),), head=(("package-lock.json", "left", "2.0.0", ()),),
+                  files=("src/app.py",), base_claude=CLAUDE + OPT_OUT + "\n")
+        r = self.run_gate()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        for reason in ("no auto-merge", "src/app.py", "major"):
+            self.assertIn(reason, r.stdout)
+        self.assertEqual(self.merge_calls(), [])
+
+    def marked_check(self, marker: Path) -> str:
+        return f"# P\n\nCheck everything: `echo ran > {marker.as_posix()}`\n"
+
+    def test_the_check_command_runs_after_the_judgement_and_only_for_a_pull_request_nothing_else_refused(self) -> None:
+        marker = self.base / "check-ran.txt"
+        self.make(base_claude=self.marked_check(marker))
+        self.assertMergeable(self.run_gate())
+        self.assertTrue(marker.exists(), "a mergeable pull request has passed the check command")
+        marker.unlink()
+        self.fresh()
+        self.make(base_claude=self.marked_check(marker), base=(("package-lock.json", "left", "1.0.0", ()),),
+                  head=(("package-lock.json", "left", "2.0.0", ()),))
+        self.assertRefused(self.run_gate(), "major")
+        self.assertFalse(marker.exists(), "no code of a refused pull request runs")
+
+    def test_a_check_command_that_plants_a_git_hook_cannot_change_what_the_scans_read(self) -> None:
+        # pass 7, V1: the check command ran before the scans and left a post-checkout hook that rewrote the scanned
+        # tree to the base lockfile; a major step then merged
+        plant = ("git show origin/main:stub/package-lock.json > stub/package-lock.json")
+        claude = (f"# P\n\nCheck everything: `printf '#!/bin/sh\\n{plant}\\n' > .git/hooks/post-checkout "
+                  "&& chmod +x .git/hooks/post-checkout`\n")
+        self.make(base_claude=claude, head=(("package-lock.json", "lodash", "5.0.0", ()),))
+        self.assertRefused(self.run_gate(), "major")
+
+    def test_a_hook_that_is_already_in_the_repository_does_not_run_when_the_scan_trees_are_made(self) -> None:
+        self.make()
+        marker = self.base / "hook-ran.txt"
+        hook = self.repo / ".git" / "hooks" / "post-checkout"
+        hook.write_text(f"#!/bin/sh\necho ran > {marker.as_posix()}\n", encoding="utf-8", newline="\n")
+        hook.chmod(0o755)
+        self.assertMergeable(self.run_gate())
+        self.assertFalse(marker.exists(), "git hooks are off while the scan trees are checked out")
+
+    # --- Q11e: a changed manifest comes with its lockfile --------------------------------------------------------------
+
+    NPM_MANIFEST = '{"name": "a", "dependencies": {"left": "%s"}}\n'
+    NPM_LOCK = ('{"lockfileVersion": 3, "packages": {"": {"name": "a", "dependencies": {"left": "%s"}}, "node_modules/left": '
+                '{"version": "%s", "resolved": "https://registry.npmjs.org/left/-/left-%s.tgz", "integrity": "sha512-%s"}}}\n')
+
+    def npm_files(self, version: str) -> dict[str, str]:
+        return {"package.json": self.NPM_MANIFEST % ("^" + version),
+                "package-lock.json": self.NPM_LOCK % ("^" + version, version, version, version)}
+
+    def test_a_manifest_that_changes_without_the_lockfile_beside_it_refuses(self) -> None:
+        # pass 7, V3: `^1.0.0` to `^9.0.0` in package.json alone; the scans of the unchanged lockfile see no step
+        self.make(base_files=self.npm_files("1.0.0"), head_files={"package.json": self.NPM_MANIFEST % "^9.0.0"})
+        self.assertRefused(self.run_gate(), "package-lock.json, which sits beside it")
+
+    def test_a_manifest_that_changes_together_with_its_lockfile_is_judged_by_the_other_rules(self) -> None:
+        self.make(base_files=self.npm_files("1.0.0"), head_files=self.npm_files("1.0.1"))
+        self.assertMergeable(self.run_gate())
+
+    def test_a_pyproject_that_changes_without_its_uv_lock_refuses(self) -> None:
+        toml = '[project]\nname = "a"\nversion = "0"\ndependencies = ["left>=%s"]\n'
+        self.make(base_files={"pyproject.toml": toml % "1.0", "uv.lock": "version = 1\n"}, head_files={"pyproject.toml": toml % "9.0"})
+        self.assertRefused(self.run_gate(), "uv.lock, which sits beside it")
+
+    def test_a_requirements_file_has_no_lockfile_to_move_with(self) -> None:
+        self.make(base_files={"requirements.txt": "left==1.0.0\n"}, head_files={"requirements.txt": "left==1.0.1\n"})
+        self.assertMergeable(self.run_gate())
+
+    def test_a_wait_of_zero_seconds_is_a_wait_the_gate_can_keep(self) -> None:
+        # pass 7, V7: a mutant that rejected 0 survived
+        self.make()
+        self.assertMergeable(self.run_gate(wait="0", poll="0"))
 
     # --- housekeeping ------------------------------------------------------------------------------------------------
 
@@ -1078,7 +1125,7 @@ class GateTest(unittest.TestCase):
     def test_a_check_command_that_rewrites_the_lockfile_does_not_hide_a_major_step(self) -> None:
         # pass 6, F4 (p6c): the head commit holds lodash 5.0.0; the check command put the base lockfile back before the scan
         self.make(base_claude=f"# P\n\nCheck everything: `{self.REWRITES}`\n", head=(("package-lock.json", "lodash", "5.0.0", ()),))
-        self.assertRefused(self.run_gate(), "the check command")
+        self.assertRefused(self.run_gate(), "major")  # judged before the check command, which then never runs
 
     def test_the_head_scan_reads_the_committed_tree_even_when_git_is_told_not_to_see_the_change(self) -> None:
         hide = "git show HEAD~1:stub/package-lock.json > stub/package-lock.json && git update-index --assume-unchanged stub/package-lock.json"
@@ -1086,6 +1133,10 @@ class GateTest(unittest.TestCase):
         r = self.run_gate()
         self.assertEqual(git(self.repo, "status", "--porcelain", "--untracked-files=no"), "", "the working tree must look clean here")
         self.assertRefused(r, "major")
+
+    def test_a_check_command_that_rewrites_a_tracked_file_after_the_judgement_adds_a_reason(self) -> None:
+        self.make(base_claude=f"# P\n\nCheck everything: `{self.REWRITES}`\n")
+        self.assertRefused(self.run_gate(), "the check command")
 
     def test_a_check_command_that_moves_head_refuses(self) -> None:
         self.make(base_claude="# P\n\nCheck everything: `git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m moved`\n")
@@ -1584,6 +1635,16 @@ class LockEntriesTest(ContentCase):
             with self.subTest(label=label):
                 self.refuses("package-lock.json", base, self.npm_lock(more={"node_modules/p": entry}), "canonical" if "version" not in label else "")
 
+    def test_a_new_npm_entry_cannot_name_another_package_than_its_path(self) -> None:
+        # pass 7, V2: `node_modules/ms` with `name: mkdirp` and mkdirp's own registry URL shadowed the real `ms` after `npm ci`
+        base = self.npm_lock()
+        bumped = dict(left=self.npm_entry("left", "1.0.1", **self.NPM_FIELDS), project={"dependencies": {"left": "^1.0.1"}})
+        shadow = {**self.npm_entry("mkdirp", "2.1.2"), "name": "mkdirp"}
+        self.accepts("package-lock.json", base, self.npm_lock(**bumped, more={"node_modules/mkdirp": {**shadow}}))
+        self.refuses("package-lock.json", base, self.npm_lock(**bumped, more={"node_modules/ms": shadow}), "differs from the package its path names")
+        self.refuses("package-lock.json", base, self.npm_lock(**bumped, more={"node_modules/a/node_modules/ms": shadow}),
+                     "differs from the package its path names")
+
     def test_an_npm_lockfile_v1_keeps_the_same_rules_for_its_nested_entries(self) -> None:
         def lock(version: str = "1.0.0", **extra: object) -> str:
             return json.dumps({"lockfileVersion": 1, "dependencies": {
@@ -1738,7 +1799,7 @@ class LockEntriesTest(ContentCase):
         self.refuses("uv.lock", self.uv_lock(), self.uv_lock(idna=bumped, project=project, more=(self.uv_package("six", "1.16.0"),)), "app")
 
 
-class PassSixTest(ContentCase):
+class VersionReadingTest(ContentCase):
     """The findings of adversarial pass 6 (2026-12-21) that are about how a version is read, and the mutants of that pass
     that survived."""
 
@@ -1796,6 +1857,10 @@ class PassSixTest(ContentCase):
             with self.subTest(spec=spec):
                 self.assertFalse(merge_gate.is_npm_spec(spec))
                 self.refuses("package.json", self.PACKAGE, self.package(spec), "dependencies.left")
+
+    def test_a_requirement_whose_name_is_an_egg_is_a_file_and_never_a_version_bump(self) -> None:
+        # pass 7, V7: a mutant that dropped `egg` from the archive extensions survived
+        self.refuses("requirements.txt", "left.egg==1.0.0\n", "left.egg==1.0.1\n", self.NO)
 
     def test_a_wildcard_followed_by_a_number_is_a_tag(self) -> None:
         for spec in ("x.1", "*.1.2", "1.x.1", "1.2.x.1", "X.0"):
