@@ -13,7 +13,7 @@ python <skill folder>/pin.py compare <name> [--timeout SECONDS] -- <command> [ar
 python <skill folder>/pin.py selftest <name>
 ```
 
-The command runs without a shell (an argv list) from the project root. The script never deletes or writes anything in the project. An output file (`--file`) must be a file inside the project root (a path outside it, through `..` or a link, or a directory, is exit 2); it is read before and after each run, and the pin holds its content and whether the command wrote it, so a stale or tracked file the command did not write is pinned as "not written by the command" and a command that stops writing it differs. A run is stopped after `--timeout` seconds (default 600, exit 2). The pin is stored in `<git common dir>/kit-pins/<name>/`, outside the working tree, so it is never committed and survives branch switches.
+The command runs without a shell (an argv list) from the project root. An output file (`--file`) must be a file inside the project root (a path outside it, through `..` or a link, or a directory, is exit 2) and must not exist when `record` or `compare` starts (exit 2): remove stale outputs yourself first. pin.py never touches a file that existed before it started; every file present after a run was created by the command, is pinned (a file the command did not create is pinned as missing, so a command that stops writing it differs) and is removed again after each run, so the project holds no leftover. Nothing else is deleted or written in the project. A run is stopped after `--timeout` seconds (default 600, exit 2), the command and every process it started are killed. The pin is stored in `<git common dir>/kit-pins/<name>/`, outside the working tree, so it is never committed and survives branch switches.
 
 ## Steps
 
