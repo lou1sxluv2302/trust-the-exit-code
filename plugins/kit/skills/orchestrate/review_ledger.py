@@ -9,34 +9,41 @@ as the branch name) and `--loop NAME` reads only the records whose loop line is 
 loop name found with its round count and exits 0 (2 when there is none).
 
 A record may hold several rounds. A line `round: <n>` starts a round; the lines after it up to the next round line
-belong to it (free text and lines before the first round line are ignored, apart from the two cases below):
+belong to it (free text and lines before the first round line are ignored, apart from the cases below):
     loop: my-branch
     round: 2
     finding <key> | <severity> | <status> | <evidence>
+    status <key> | <status> | <evidence>
     not-run: <reviewer>
-<key> is a short stable key for the scope and the issue; <severity> is blocker, major, minor or nit; <status> is
-open, fixed, settled-accepted or settled-contested. A line starting `finding ` is a ledger line only when it has the
-exact pipe form (three or more `|`); one without any `|` is free text ("finding the cause took two runs") and is
-ignored, one with pipes but malformed (missing field, key with a space, unknown severity or status) is an error. A pipe-form
-finding line or a `not-run:` line before the first round line is an error too.
+<key> is a short stable key for the scope and the issue; <severity> is blocker, major, minor or nit.
+`finding` means the key was RAISED in round n; its status is the status when raised: normally open, or settled-accepted
+or settled-contested when it was settled in that same round (fixed is not allowed there). The line is never edited
+afterwards: ledger lines are append-only.
+`status` records a change of state that took effect after round n's review: fixed (the fix landed), settled-accepted
+(the owner accepted it without a fix), settled-contested (the author contested it with evidence) or open (the
+coordinator re-opens it). A status line for a key that was not raised in round n or an earlier round is an error.
+A line starting `finding ` or `status ` is a ledger line only when it has the exact pipe form (finding: three or more
+`|`; status: two or more); one without any `|` is free text ("finding the cause took two runs") and is ignored, one with
+pipes but malformed (missing field, key with a space, unknown severity or status) is an error. A pipe-form ledger line
+or a `not-run:` line before the first round line is an error too.
 Exit 2 (could not read) for: a record with a round line but no `loop:` line (the file is named), two different `loop:`
 lines in one record, a round number used twice in a loop, round numbers that are not 1..N without a gap (the missing
-number is named), a malformed ledger line, a file that cannot be read, no round in the selected records. A UTF-8 BOM is
-accepted.
+number is named), a malformed ledger line, a status line for a key never raised, a file that cannot be read, no round
+in the selected records. A UTF-8 BOM is accepted.
 
-Per key it prints the history, one `round N: <severity> <status>` entry per round that raised it, and flags:
-    reopened-settled  a key settled in an earlier round is raised again: tell the reviewer it is settled, do not reopen it
-    fix-failed        a key marked fixed in an earlier round is raised again: the fix failed or a later edit undid it
-Once settled, a key stays settled for the loop: every later raise is flagged reopened-settled and cannot make a round
-not clean, whatever its status line says, unless a later line for that key has status fixed or settled-* (the
-coordinator's explicit change: fixed makes it a fixed key, settled-* keeps it settled).
-A finding line inside a `round: <n>` block means the finding was raised in round n; its status is the coordinator's
-current state for it, updated in place in the record of the round that raised it (`open` to `fixed` after the fix
-lands). A status update is never a new line in a later round: a line in a later round is a new raise.
+State of a key before round n = the result of applying, in round order, every finding and status line of the rounds
+before n (within a round: finding lines first, then status lines). A raise sets the state to the status it carries,
+except that a settled key stays settled when raised again; a status line sets the state to its status.
+Per key it prints the history, one `round N: <severity> <status>` entry per round that raised it (and
+`round N: status <status>` per status line), and flags:
+    reopened-settled  a key whose state before round n is settled is raised in round n: tell the reviewer it is settled,
+                      do not reopen it
+    fix-failed        a key whose state before round n is fixed is raised in round n: the fix failed or a later edit
+                      undid it
 A round is clean when no blocker or major finding was raised in it and no `not-run` line is in it (a reviewer that did
-not run makes the round not clean). A blocker or major raised in the round counts against it whatever its status now
-(open, fixed, even settled-accepted or settled-contested in the same round: the reviewer still raised it, and it
-settles only for later rounds). The one exception is a raise of a key already settled before the round (flagged
+not run makes the round not clean). A blocker or major raised in the round counts against it whatever happens to the key
+after it (fixed, accepted or contested, even in the same round: the reviewer still raised it, and the change settles it
+for later rounds only). The one exception is a raise of a key already settled before the round (flagged
 reopened-settled, ignored). Two consecutive clean rounds at the end print `converged`.
 
 Exit 0 continue (also when converged), 1 the cap is reached (default 5 rounds; the number is an unmeasured choice)
@@ -57,6 +64,7 @@ REPOSITORY_LOCATING = (  # git is started without these: they would point it at 
 )
 SEVERITIES = ("blocker", "major", "minor", "nit")
 STATUSES = ("open", "fixed", "settled-accepted", "settled-contested")
+RAISE_STATUSES = ("open", "settled-accepted", "settled-contested")
 BLOCKING = ("blocker", "major")
 DEFAULT_CAP = 5
 
@@ -90,7 +98,7 @@ def parse_record(path: Path) -> dict | None:
             value = stripped[len("round:"):].strip()
             if not value.isdigit():
                 raise LedgerError(f"{path}: bad round line: {stripped!r}")
-            rounds.append({"round": int(value), "findings": [], "not_run": [], "path": str(path)})
+            rounds.append({"round": int(value), "findings": [], "statuses": [], "not_run": [], "path": str(path)})
         elif stripped.startswith("finding "):
             if "|" not in stripped:
                 continue  # free text such as "finding the cause took two runs"
@@ -100,9 +108,20 @@ def parse_record(path: Path) -> dict | None:
             if len(parts) != 4 or not parts[0] or " " in parts[0]:
                 raise LedgerError(f"{path}: finding line needs `<key> | <severity> | <status> | <evidence>`: {stripped!r}")
             key, severity, status = parts[0], parts[1].lower(), parts[2].lower()
-            if severity not in SEVERITIES or status not in STATUSES:
-                raise LedgerError(f"{path}: unknown severity or status in {stripped!r}")
+            if severity not in SEVERITIES or status not in RAISE_STATUSES:
+                raise LedgerError(f"{path}: unknown severity or status (a raise is open or settled-*) in {stripped!r}")
             rounds[-1]["findings"].append((key, severity, status))
+        elif stripped.startswith("status "):
+            if "|" not in stripped:
+                continue  # free text such as "status of the loop is fine"
+            if not rounds:
+                raise LedgerError(f"{path}: status line before any `round: <n>` line: {stripped!r}")
+            parts = [p.strip() for p in stripped[len("status "):].split("|", 2)]
+            if len(parts) != 3 or not parts[0] or " " in parts[0]:
+                raise LedgerError(f"{path}: status line needs `<key> | <status> | <evidence>`: {stripped!r}")
+            if parts[1].lower() not in STATUSES:
+                raise LedgerError(f"{path}: unknown status in {stripped!r}")
+            rounds[-1]["statuses"].append((parts[0], parts[1].lower()))
         elif stripped.startswith("not-run:"):
             if not rounds:
                 raise LedgerError(f"{path}: not-run line before any `round: <n>` line")
@@ -135,25 +154,29 @@ def load(paths: list[Path]) -> dict[str, list[dict]]:
 
 
 def analyse(rounds: list[dict]) -> dict:
-    history: dict[str, list[tuple[int, str, str]]] = {}
+    history: dict[str, list[tuple[int, str]]] = {}
     flags: list[tuple[str, str, int]] = []
-    state: dict[str, str] = {}  # key -> "settled", "fixed" or "open"; settled stays until an explicit fixed or settled-*
+    state: dict[str, str] = {}  # key -> "settled", "fixed" or "open", as the lines so far leave it
     clean: list[bool] = []
+
+    def kind(status: str) -> str:
+        return "settled" if status.startswith("settled") else status
+
     for r in rounds:
         before = dict(state)  # a round is judged against what earlier rounds left
         for key, severity, status in r["findings"]:
-            history.setdefault(key, []).append((r["round"], severity, status))
+            history.setdefault(key, []).append((r["round"], f"{severity} {status}"))
             if before.get(key) == "settled":
                 flags.append(("reopened-settled", key, r["round"]))
             elif before.get(key) == "fixed":
                 flags.append(("fix-failed", key, r["round"]))
-        for key, severity, status in r["findings"]:
-            if status.startswith("settled"):
-                state[key] = "settled"
-            elif status == "fixed":
-                state[key] = "fixed"
-            elif state.get(key) != "settled":
-                state[key] = "open"
+            if state.get(key) != "settled" or status.startswith("settled"):
+                state[key] = kind(status)
+        for key, status in r["statuses"]:
+            if key not in state:
+                raise LedgerError(f"round {r['round']}: status line for {key!r}, which was not raised in this or an earlier round")
+            history[key].append((r["round"], f"status {status}"))
+            state[key] = kind(status)
         clean.append(not r["not_run"] and not any(
             s in BLOCKING and before.get(k) != "settled" for k, s, st in r["findings"]))
     return {"history": history, "flags": flags, "clean": clean, "converged": len(clean) >= 2 and clean[-1] and clean[-2]}
@@ -193,9 +216,13 @@ def main(argv: list[str]) -> int:
     except LedgerError as error:
         print(f"could not read: {error}", file=sys.stderr)
         return 2
-    result = analyse(rounds)
+    try:
+        result = analyse(rounds)
+    except LedgerError as error:
+        print(f"could not read: {error}", file=sys.stderr)
+        return 2
     for key, entries in sorted(result["history"].items()):
-        print(f"{key}: " + "; ".join(f"round {n}: {s} {st}" for n, s, st in entries))
+        print(f"{key}: " + "; ".join(f"round {n}: {what}" for n, what in entries))
     for flag, key, number in result["flags"]:
         note = ("settled earlier: tell the reviewer, do not reopen it" if flag == "reopened-settled"
                 else "marked fixed earlier: the fix failed or a later edit undid it")
