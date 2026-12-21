@@ -1106,18 +1106,22 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
     return out
 
 
-# The merge script is the only thing in the kit that may merge a pull request: it holds the checks. Any other plugin
-# file carrying the command could be a second, unchecked way to merge. The text is read after quotes, commas, brackets
-# and line continuations (backslash, or backtick in PowerShell) are turned into spaces, so the list form
-# `["gh", "pr", "merge"]`, `gh "pr" merge` and a command split over lines are the same as `gh pr merge`; `gh api` on a
-# `/pulls/<n>/merge` path and the GraphQL `mergePullRequest` mutation merge too. A variable that holds the word is not
-# found: this reads text, it does not run the code.
-MERGE_RE = re.compile(r"\bgh(?:\.exe|\.cmd|\.bat)?\s+pr\s+merge\b|\bgh(?:\.exe|\.cmd|\.bat)?\s+api\b[^\n]*?\bpulls/[^\s/]+/merge\b"
-                      r"|\bmergePullRequest\b", re.I)
+# No file of the plugin runs a merge: the merge script only reports a verdict and the owner merges by hand, so any text
+# that merges a pull request is a way around that. The text is read two ways. Flattened: quotes, commas, brackets and line
+# continuations (backslash, or backtick in PowerShell) become spaces, so the list form `["gh", "pr", "merge"]`,
+# `gh "pr" merge` and a command split over lines read as `gh pr merge`. Spliced: quotes, backslashes and backticks are
+# deleted, so `'mer''ge'`, `"mer""ge"` and `mer\ge` read as `merge`. Found: `gh pr merge` (also `gh.exe`, global flags
+# before `pr` such as `gh -R o/r pr merge`, and `--auto`), `gh api` on a `/pulls/<n>/merge` or `/merges` path, and the
+# GraphQL mutations `mergePullRequest` and `enablePullRequestAutoMerge`. Not found: a variable or a command substitution
+# that builds the word (`m=merge; gh pr $m`, `gh pr $(echo merge)`): this reads text, it does not run the code.
+GH = r"\bgh(?:\.exe|\.cmd|\.bat)?\b"
+FLAGS = r"(?:\s+[^\s;|&]+){0,6}?"  # global flags and their values between `gh` and the subcommand (`-R o/r`, `--repo=o/r`)
+MERGE_RE = re.compile(rf"{GH}{FLAGS}\s+pr\s+merge\b|{GH}{FLAGS}\s+api\b[^\n]*?(?:\bpulls/[^\s/]+/merge\b|/merges\b)"
+                      r"|\b(?:mergePullRequest|enablePullRequestAutoMerge)\b", re.I)
 MERGE_SKIP_DIRS = {"__pycache__"}  # build output only: `.claude` and other hidden folders of the plugin (hook templates) are read
-MERGE_SCRIPT = "skills/vuln-scan/merge_gate.py"
 CONTINUATION_RE = re.compile(r"[\\`][ \t\r]*\n")
 PUNCTUATION_RE = re.compile(r"[\"',\[\]()]")
+SPLICING_RE = re.compile(r"[\"'\\`]")
 
 
 def read_for_merge_scan(path: Path) -> str | None:
@@ -1131,11 +1135,16 @@ def read_for_merge_scan(path: Path) -> str | None:
         return None
 
 
-def check_merge_only_in_gate(kit: Kit) -> list[Finding]:
+def mentions_merge(text: str) -> bool:
+    flat = CONTINUATION_RE.sub(" ", text)
+    return any(MERGE_RE.search(variant) for variant in (PUNCTUATION_RE.sub(" ", flat), PUNCTUATION_RE.sub(" ", SPLICING_RE.sub("", flat))))
+
+
+def check_no_merge(kit: Kit) -> list[Finding]:
     out = []
     for path in sorted(kit.plugin.rglob("*")):
         rel = path.relative_to(kit.plugin)
-        if MERGE_SKIP_DIRS & set(rel.parts) or not path.is_file() or rel.as_posix() == MERGE_SCRIPT:
+        if MERGE_SKIP_DIRS & set(rel.parts) or not path.is_file():
             continue
         text = read_for_merge_scan(path)
         if text is None:
@@ -1143,11 +1152,11 @@ def check_merge_only_in_gate(kit: Kit) -> list[Finding]:
                                "cannot be read as UTF-8 (or UTF-16 with a BOM), so it cannot be checked for a pull request "
                                "merge: save it as UTF-8"))
             continue
-        flat = PUNCTUATION_RE.sub(" ", CONTINUATION_RE.sub(" ", text))
-        if MERGE_RE.search(flat):
+        if mentions_merge(text):
             out.append(Finding("ERROR", _rel(kit.root, path),
-                               f"mentions `gh pr merge`; only {MERGE_SCRIPT} may (it holds the merge checks): "
-                               "call merge_gate.py instead"))
+                               "runs or names a pull request merge (`gh pr merge`, a merge through `gh api`, GraphQL or "
+                               "auto-merge); no file of the plugin may merge: skills/vuln-scan/merge_gate.py reports a "
+                               "verdict and the owner merges by hand"))
     return out
 
 
@@ -1166,7 +1175,7 @@ RULES = [
     check_roster,
     check_prose_lint,
     check_worktree_checkout,
-    check_merge_only_in_gate,
+    check_no_merge,
 ]
 
 

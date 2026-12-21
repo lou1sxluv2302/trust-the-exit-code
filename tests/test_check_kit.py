@@ -755,24 +755,20 @@ class CheckKitTest(unittest.TestCase):
         self.assertFailsWith("malformed sha")
 
 
-    def test_gh_pr_merge_text_outside_the_merge_script_fails(self) -> None:
+    def test_gh_pr_merge_text_in_a_plugin_file_fails(self) -> None:
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Run gh pr merge 5.\n")
-        self.assertFailsWith("alpha/SKILL.md: mentions `gh pr merge`; only skills/vuln-scan/merge_gate.py may")
+        self.assertFailsWith("alpha/SKILL.md: runs or names a pull request merge")
 
     def test_gh_pr_merge_text_is_found_in_any_plugin_file_and_spacing(self) -> None:
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
         self.repo.write("plugins/kit/skills/alpha/run.sh", "gh   pr\tmerge --squash\n")
-        self.assertFailsWith("alpha/run.sh: mentions `gh pr merge`")
+        self.assertFailsWith("alpha/run.sh: runs or names a pull request merge")
 
-    def test_gh_pr_merge_text_inside_the_merge_script_passes(self) -> None:
+    def test_gh_pr_merge_text_in_the_merge_script_fails_too(self) -> None:
+        # the gate reports a verdict and never merges: no file is exempt
         self.repo.write("plugins/kit/skills/vuln-scan/SKILL.md", GOOD_SKILL.format(name="vuln-scan"))
         self.repo.write("plugins/kit/skills/vuln-scan/merge_gate.py", '"""Runs gh pr merge."""\n')
-        self.assertEqual(self.repo.errors(), [])
-
-    def test_gh_pr_merge_text_in_another_script_of_the_same_skill_fails(self) -> None:
-        self.repo.write("plugins/kit/skills/vuln-scan/SKILL.md", GOOD_SKILL.format(name="vuln-scan"))
-        self.repo.write("plugins/kit/skills/vuln-scan/other.py", "# gh pr merge\n")
-        self.assertFailsWith("vuln-scan/other.py: mentions `gh pr merge`")
+        self.assertFailsWith("vuln-scan/merge_gate.py: runs or names a pull request merge")
 
     def test_gh_pr_merge_evasions_are_found(self) -> None:
         cases = {
@@ -790,6 +786,20 @@ class CheckKitTest(unittest.TestCase):
             "cmd_suffix.cmd": "gh.cmd pr merge 5\n",
             "exe_list.py": 'subprocess.run(["gh.exe", "pr", "merge", n])\n',
             "exe_api.sh": "gh.exe api -X PUT repos/o/r/pulls/5/merge\n",
+            # adversarial pass 7, V6
+            "splice_single.sh": "gh pr 'mer''ge' 5\n",
+            "splice_double.sh": 'gh pr "mer""ge" 5\n',
+            "backslash.sh": "gh pr mer\\ge 5\n",
+            "backtick.ps1": "gh pr `merge` 5\n",
+            "global_flag.sh": "gh -R o/r pr merge 5\n",
+            "global_flag_equals.sh": "gh --repo=o/r pr merge 5\n",
+            "env_prefix.sh": "GH_REPO=o/r gh pr merge 5\n",
+            "auto.sh": "gh pr merge --auto 5\n",
+            "api_merges.sh": "gh api repos/o/r/merges -f base=main -f head=x\n",
+            "api_order.sh": "gh api repos/o/r/pulls/5/merge -X PUT\n",
+            "graphql_auto.sh": "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input:{}) {x} }'\n",
+            "global_flag_api.sh": "gh -R o/r api -X PUT repos/o/r/pulls/5/merge\n",
+            "nbsp.sh": "gh\u00a0pr merge 5\n",
         }
         for name, text in cases.items():
             with self.subTest(name=name):
@@ -797,7 +807,7 @@ class CheckKitTest(unittest.TestCase):
                 self.setUp()
                 self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
                 self.repo.write("plugins/kit/skills/alpha/" + name, text)
-                self.assertFailsWith(f"alpha/{name}: mentions")
+                self.assertFailsWith(f"alpha/{name}: runs or names a pull request merge")
 
     def test_gh_pr_merge_in_a_hidden_folder_of_the_plugin_is_found(self) -> None:
         # hook templates live under `.claude/` inside a skill; only build output is skipped
@@ -805,13 +815,13 @@ class CheckKitTest(unittest.TestCase):
         for folder in (".claude/hooks", ".github/workflows", ".hidden"):
             with self.subTest(folder=folder):
                 self.repo.write(f"plugins/kit/skills/alpha/templates/{folder}/merge.sh", "gh pr merge 5 --squash\n")
-                self.assertFailsWith(f"templates/{folder}/merge.sh: mentions")
+                self.assertFailsWith(f"templates/{folder}/merge.sh: runs or names")
 
     def test_gh_pr_merge_in_utf16_with_a_bom_is_found(self) -> None:
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
         path = self.repo.write("plugins/kit/skills/alpha/run.ps1", "x")
         path.write_bytes("gh pr merge 5 --squash\r\n".encode("utf-16"))
-        self.assertFailsWith("alpha/run.ps1: mentions")
+        self.assertFailsWith("alpha/run.ps1: runs or names")
 
     def test_a_file_that_cannot_be_decoded_is_reported_not_skipped(self) -> None:
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
@@ -830,9 +840,16 @@ class CheckKitTest(unittest.TestCase):
                         + "gh api repos/o/r/pulls/5/comments\n")
         self.assertEqual(self.repo.errors(), [])
 
-    def test_the_real_merge_script_passes_the_merge_rule(self) -> None:
+    def test_a_word_built_at_run_time_is_a_documented_limit_of_reading_text(self) -> None:
+        # check_kit reads text and does not run code: a variable or a command substitution that builds the word is not found
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.repo.write("plugins/kit/skills/alpha/var.sh", "m=merge; gh pr $m 5\n")
+        self.repo.write("plugins/kit/skills/alpha/subst.sh", "gh pr $(echo merge) 5\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_the_real_plugin_has_no_file_that_merges(self) -> None:
         found = check_kit.check(Path(__file__).resolve().parents[1])
-        self.assertEqual([str(f) for f in found if "merge_gate.py" in str(f) and "mentions" in str(f)], [])
+        self.assertEqual([str(f) for f in found if "pull request merge" in str(f)], [])
 
     def test_prose_lint_skill_without_report_writer_reference_fails(self) -> None:
         self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", GOOD_SKILL.format(name="orchestrate"))
