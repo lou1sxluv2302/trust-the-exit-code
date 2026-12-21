@@ -47,10 +47,41 @@ def write_launcher(folder: Path, name: str, script: str) -> None:
         launcher.chmod(0o755)
 
 
+_SHIMS: dict[tuple[str, ...], Path] = {}
+
+
+def _shim(dropped: list[str], hidden: set[str]) -> Path:
+    """A folder of symlinks to every program in `dropped` except `hidden`, made once per process. On Linux the real gh
+    sits in /usr/bin beside git, sh and bash (GitHub's Ubuntu runners), so taking the folder off PATH would hide them too."""
+    key = tuple(dropped) + ("|",) + tuple(sorted(hidden))
+    if key not in _SHIMS:
+        folder = Path(tempfile.mkdtemp(prefix="kit-path-shim-"))
+        for entry in dropped:
+            try:
+                children = sorted(Path(entry).iterdir())
+            except OSError:
+                continue
+            for child in children:
+                link = folder / child.name
+                if child.name in hidden or link.exists() or link.is_symlink():
+                    continue
+                try:
+                    link.symlink_to(os.path.realpath(child))
+                except OSError:
+                    pass
+        _SHIMS[key] = folder
+    return _SHIMS[key]
+
+
 def path_without(*tools: str, first: Path | None = None) -> str:
-    """PATH with every folder that holds one of `tools` (as `<tool>`, `.exe` or `.bat`) taken out, `first` put in front."""
+    """PATH with every folder that holds one of `tools` (as `<tool>`, `.exe` or `.bat`) taken out, `first` put in front.
+    Outside Windows the other programs of a dropped folder stay reachable through a folder of symlinks (see `_shim`)."""
     names = [n + ext for n in tools for ext in ("", ".exe", ".bat")]
-    keep = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p and not any((Path(p) / n).exists() for n in names)]
+    entries = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+    keep = [p for p in entries if not any((Path(p) / n).exists() for n in names)]
+    dropped = [p for p in entries if p not in keep]
+    if dropped and os.name != "nt":
+        keep.append(str(_shim(dropped, set(names))))
     return os.pathsep.join(([str(first)] if first else []) + keep)
 
 
