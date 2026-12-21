@@ -85,7 +85,7 @@ MEASURED_SECONDS = {
     "test_guard_hook": 59.2,
     "test_frontmatter_yaml": 16.8,
     "test_prose_gate_base_replay": 11.0,
-    "test_merge_gate": 283.5,
+    "test_merge_gate": 357.8,  # re-measured 2026-12-21 (Q11 tests): median of 3 runs, 346.6, 359.6, 357.8 s; the first two overlapped light work
     "test_check_svg": 5.8,
     "test_kickoff_stage": 3.8,
     "test_check_kit": 2.8,
