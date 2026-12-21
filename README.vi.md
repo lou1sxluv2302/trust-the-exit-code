@@ -63,7 +63,7 @@ Các bước này đọc từ tài liệu của Claude Code và chưa chạy th�
 | `/kit:to-spec`, `/kit:to-tickets` | chuyển kế hoạch thành spec, rồi thành ticket trên tracker |
 | `/kit:mistakes-to-checks` | agent lặp lại lỗi bạn đã sửa: biến lỗi đó thành check làm build fail |
 | `/kit:vuln-scan` | quét project tìm dependency có lỗ hổng đã công bố bằng `osv-scanner` và liệt kê từng phát hiện theo advisory |
-| `/kit:behaviour-pin` | ghi lại những gì một lệnh in ra và ghi ra trước khi refactor, rồi so sánh sau đó, kết quả là một exit code |
+| `/kit:behaviour-pin` | ghi lại những gì một lệnh in ra trước khi refactor, rồi so sánh sau đó, kết quả là một exit code |
 | `/kit:interrogate` | cố phá một diff hay thiết kế trước khi merge |
 | `/kit:layer-audit` | chấm điểm repo đã có code theo 7 lớp bên dưới, xếp thứ tự chỗ cần sửa trước |
 | `/kit:guardrails-bootstrap` | dựng một lệnh check duy nhất (lint, kiểu, test) chạy giống nhau ở pre-commit, CI và hook của Claude Code |
