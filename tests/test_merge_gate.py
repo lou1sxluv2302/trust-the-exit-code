@@ -506,7 +506,7 @@ class GateTest(unittest.TestCase):
 
     def test_manifests_and_lockfiles_in_any_directory_are_allowed(self) -> None:
         base = {"web/package-lock.json": "{}\n", "api/requirements-dev.txt": "a==1.0.0\n", "svc/go.sum": "",
-                "Cargo.lock": "version = 3\n", "uv.lock": "version = 1\n", "package.json": '{"dependencies": {"a": "1"}}',
+                "Cargo.lock": "version = 3\n", "other/uv.lock": "version = 1\n", "package.json": '{"dependencies": {"a": "1"}}',
                 "a/b/pyproject.toml": '[project]\ndependencies = ["a==1.0.0"]\n', "go.mod": "module m\n",
                 "package-lock.json": NPM_LOCK_BASE, "a/b/uv.lock": UV_LOCK_BASE,
                 "Pipfile": '[packages]\na = "==1.0.0"\n', "composer.lock": "{}\n"}
@@ -695,10 +695,34 @@ class GateTest(unittest.TestCase):
     def test_a_version_bump_in_build_system_requires_is_mergeable_without_a_lockfile_change(self) -> None:
         # uv.lock does not record build requirements (real uv 0.13.13: `uv lock` after such a bump leaves it byte for byte),
         # so a uv.lock beside it that cannot change is no reason to refuse
-        r = self.manifest("pyproject.toml", self.BUILD, self.BUILD.replace("61", "62"), lock=False, base_files={"uv.lock": UV_LOCK_BASE})
+        r = self.manifest("pyproject.toml", self.BUILD, self.BUILD.replace("61", "61.1"), lock=False, base_files={"uv.lock": UV_LOCK_BASE})
         self.assertMergeable(r)
         self.assertRefused(self.manifest("pyproject.toml", self.BUILD, self.BUILD.replace("setuptools.build_meta", "evil"), lock=False),
                            "pyproject.toml: changes more than version numbers: build-system.build-backend")
+
+    def test_a_build_system_requires_change_must_be_a_patch_or_minor_step_per_requirement(self) -> None:
+        # uv.lock never records build requirements, so the lockfile cannot catch a major bump or a downgrade there: the gate judges the step
+        def build(*requires: str) -> str:
+            return "[build-system]\nrequires = [" + ", ".join(f'"{r}"' for r in requires) + "]\n"
+        for before, after, ok in (
+                ("hatchling==1.21.0", "hatchling==1.22.0", True), ("hatchling==1.21.0", "hatchling==1.21.1", True),
+                ("setuptools>=61", "setuptools>=61.1", True), ("hatchling==1.21.0", "hatchling==9.0.0", False),
+                ("hatchling==1.21.0", "hatchling==0.1.0", False), ("hatchling==1.21.0", "hatchling==1.20.0", False),
+                ("setuptools>=61", "setuptools>=68", False),  # >=61 to >=68 reads as a major step: 61 and 68 are MAJOR numbers here
+                ("setuptools>=61", "setuptools>=61,<70", False), ("setuptools>=61", "setuptools", False),
+                ("setuptools>=61,<70", "setuptools>=61.1,<70.1", True), ("setuptools>=61,<70", "setuptools>=61.1,<90", False),
+                ("setuptools>=61", "setuptools<=61", False), ("hatchling==1.21.0", "hatchling==1.22.0rc1", False),
+                ("hatchling==1.21.0", "hatchling==1.22.*", False)):
+            with self.subTest(before=before, after=after):
+                r = self.manifest("pyproject.toml", build(before), build(after), lock=False, base_files={"uv.lock": UV_LOCK_BASE})
+                if ok:
+                    self.assertMergeable(r)
+                else:
+                    self.assertRefused(r, "build-system.requires")
+        # one requirement of several steps too far refuses, and the reason names it
+        r = self.manifest("pyproject.toml", build("hatchling==1.21.0", "wheel==0.40.0"), build("hatchling==1.22.0", "wheel==1.0.0"),
+                          lock=False, base_files={"uv.lock": UV_LOCK_BASE})
+        self.assertRefused(r, "wheel")
 
     def test_a_pyproject_bump_of_a_dependency_and_of_build_requires_still_needs_its_lockfile(self) -> None:
         both = '[build-system]\nrequires = ["setuptools>=%s"]\n\n[project]\nname = "app"\ndependencies = ["left>=%s"]\n'
@@ -745,10 +769,48 @@ class GateTest(unittest.TestCase):
         self.assertRefused(self.manifest(child, PKG % "^1.0.0", PKG % "^9.0.0", lock=False,
                                          base_files={**files, "package-lock.json": listed("1.0.0")}),
                            f"{child}: changes without package-lock.json")
-        # the root lockfile does not list the child: nothing governs it
+        # the root lockfile does not list the child and does not change: refused too, every lockfile above must move
         self.assertRefused(self.manifest(child, PKG % "^1.0.0", PKG % "^9.0.0", lock=False,
                                          base_files={**files, "package-lock.json": npm_lock_text("1.0.0")}),
-                           f"{child}: changes without a lockfile that governs it")
+                           f"{child}: changes without package-lock.json, which governs it")
+
+    def test_every_lockfile_in_the_folder_and_above_must_change_with_a_member_manifest(self) -> None:
+        # a stray lockfile of the member must not stand in for the root one that really installs it
+        npm_root = '{"name": "root", "workspaces": ["packages/x"]}\n'
+        uv_root = '[project]\nname = "root"\nversion = "0"\n[tool.uv.workspace]\nmembers = ["packages/x"]\n'
+        for label, root, child, text, before, after, lock, lock_a, lock_b in (
+                ("npm", npm_root, "packages/x/package.json", PKG, "^1.0.0", "^9.0.0", "package-lock.json", NPM_LOCK_BASE, npm_lock_text("1.0.1")),
+                ("uv", uv_root, "packages/x/pyproject.toml", PYPRJ, "1.0", "9.0", "uv.lock", UV_LOCK_BASE, UV_LOCK_HEAD)):
+            with self.subTest(label=label):
+                self.fresh()
+                rootname = "package.json" if label == "npm" else "pyproject.toml"
+                member_lock = "packages/x/" + lock
+                self.make(base_files={rootname: root, child: text % before, lock: lock_a, member_lock: lock_a},
+                          head_files={child: text % after, member_lock: lock_b})
+                self.assertRefused(self.run_gate(), f"{child}: changes without {lock}, which governs it")
+
+    def test_a_uv_workspace_member_bump_is_mergeable_when_the_root_uv_lock_changes(self) -> None:
+        uv_root = '[project]\nname = "root"\nversion = "0"\n[tool.uv.workspace]\nmembers = ["packages/x"]\n'
+        child = "packages/x/pyproject.toml"
+        self.fresh()
+        self.make(base=(("uv.lock", "idna", "3.6", ()),), head=(("uv.lock", "idna", "3.7", ()),),
+                  base_files={"pyproject.toml": uv_root, child: PYPRJ % "1.0", "uv.lock": UV_LOCK_BASE},
+                  head_files={child: PYPRJ % "1.1", "uv.lock": UV_LOCK_HEAD})
+        self.assertMergeable(self.run_gate())
+
+    def test_a_lockfile_of_another_ecosystem_above_a_manifest_refuses_only_that_ecosystems_manifest(self) -> None:
+        poetry = '[[package]]\nname = "idna"\nversion = "3.6"\n\n[metadata]\nlock-version = "2.0"\n'
+        for label, path, text, before, after, other, other_text, lock, lock_a, lock_b in (
+                ("npm below poetry.lock", "frontend/package.json", PKG, "^1.0.0", "^1.0.1", "poetry.lock", poetry,
+                 "frontend/package-lock.json", NPM_LOCK_BASE, npm_lock_text("1.0.1")),
+                ("uv below yarn.lock", "tools/py/pyproject.toml", PYPRJ, "1.0", "1.1", "yarn.lock", "# yarn lockfile v1\n",
+                 "tools/py/uv.lock", UV_LOCK_BASE, UV_LOCK_HEAD),
+                ("uv below pnpm-lock.yaml", "tools/py/pyproject.toml", PYPRJ, "1.0", "1.1", "pnpm-lock.yaml", "lockfileVersion: 9\n",
+                 "tools/py/uv.lock", UV_LOCK_BASE, UV_LOCK_HEAD)):
+            with self.subTest(label=label):
+                self.fresh()
+                self.make(base_files={path: text % before, other: other_text, lock: lock_a}, head_files={path: text % after, lock: lock_b})
+                self.assertMergeable(self.run_gate())
 
     def test_a_manifest_and_its_lockfile_in_a_subfolder_are_mergeable(self) -> None:
         self.fresh()

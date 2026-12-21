@@ -63,12 +63,17 @@ unless all hold:
   - `gh pr checks` reports at least one check, none failed, was cancelled or is in an unknown state, at least one
     passed (skipped checks alone are not a pass), waiting up to 30 minutes while some are pending (not waited for when
     something else already refused);
-  - a changed `package.json` or `pyproject.toml` comes with a change of the lockfile that governs it: the `package-lock.json`
-    or `uv.lock` in its folder (in either commit) or, for an npm workspace, a `package-lock.json` of a folder above it that
-    lists it under `packages`. No governing lockfile, or a `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock` or `Pipfile.lock`
-    beside or above it (kinds the gate does not judge), refuses. Exception: a `pyproject.toml` whose only change is in
-    `build-system.requires` (uv.lock does not record build requirements; proven with uv 0.13.13). The equivalent npm
-    `overrides` change is not proven and still needs the lockfile;
+  - a changed `package.json` or `pyproject.toml` comes with a change of every lockfile that could govern it: each
+    `package-lock.json` (or `uv.lock`) in its folder and in every folder above it up to the repository root, in either
+    commit, must have changed in the pull request, whether it lists the manifest or not (a stray lockfile of a workspace
+    member does not stand in for the root one); none found refuses. A `yarn.lock` or `pnpm-lock.yaml` (for `package.json`),
+    or a `poetry.lock` or `Pipfile.lock` (for `pyproject.toml`), in those folders refuses (kinds the gate does not judge);
+    a lockfile of the other ecosystem does not. Exception: a `pyproject.toml` whose only change is in
+    `build-system.requires` needs no lockfile (uv.lock does not record build requirements; proven with uv 0.13.13), but
+    uv.lock cannot show a major step or a downgrade there, so every changed requirement must keep its name, extras, marker
+    and operators and move each version number (compared by position) by a patch or minor step under the version-step rules:
+    `==1.21.0` to `==1.22.0` passes, `==9.0.0`, `==0.1.0`, `>=61` to `>=68` (61 and 68 are MAJOR numbers), `1.22.*` and a
+    prerelease refuse. The equivalent npm `overrides` change is not proven and still needs the lockfile;
   - the head of the pull request, read again with `gh pr view` after the wait for checks and after the check command, is
     still the judged commit (a push in between refuses: "the pull request head moved while the gate waited");
   - a new `package-lock.json` entry under `node_modules/<name>` names the same package in its `name` field, if it has one.
@@ -915,72 +920,96 @@ def check_contents(root: Path, base: str, head: str, pairs: list[tuple[str | Non
         raise Refused("the pull request changes more than version numbers:\n  " + "\n  ".join(problems))
 
 
-LOCKFILE_OF = {"package.json": "package-lock.json", "pyproject.toml": "uv.lock"}  # the lockfile the tool installs from
-# lockfiles of a kind this gate has no content rule for: one beside or above a changed manifest leaves what is installed unjudged
-UNJUDGED_LOCKFILES = ("yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Pipfile.lock")
+# per manifest: the lockfile the tool installs from, and the lockfiles of the other tools of its ecosystem, which the gate has no
+# content rule for (one beside or above the manifest leaves what is installed unjudged; one of another ecosystem is no concern)
+LOCKFILE_OF = {"package.json": ("package-lock.json", ("yarn.lock", "pnpm-lock.yaml")),
+               "pyproject.toml": ("uv.lock", ("poetry.lock", "Pipfile.lock"))}
 
 
-def only_build_requires_changed(root: Path, base: str, head: str, path: str) -> bool:
-    """A pyproject.toml whose only difference is in `build-system.requires`: uv.lock does not record build requirements
-    (real uv 0.13.13: `uv lock` after such a bump leaves uv.lock byte for byte), so it need not change."""
+SPECIFIER_PART = re.compile(r"(===|==|!=|~=|<=|>=|<|>)\s*v?([0-9][A-Za-z0-9.*+!_-]*)", re.ASCII)
+
+
+def requirement_step_problem(old: object, new: object) -> str | None:
+    """Why `new` is not a patch or minor step from the requirement `old` (same name, extras, marker and the same operators in the
+    same order; each version number compared by position with `step_problem`), or None when it is."""
+    if old == new:
+        return None
+    if not isinstance(old, str) or not isinstance(new, str) or mask_requirement(old) == old or mask_requirement(new) == new:
+        return "is not a plain registry requirement on both sides"
+    if mask_requirement(old) != mask_requirement(new):
+        return "changes more than its version numbers"
+    olds, news = ([part for key in ("paren", "spec") for part in SPECIFIER_PART.findall(found[key] or "")]
+                  for found in (registry_requirement(" ".join(old.split())), registry_requirement(" ".join(new.split()))))
+    if [o for o, _ in olds] != [o for o, _ in news]:
+        return "changes the shape of its version specifier"
+    for (_, before), (_, after) in zip(olds, news):
+        if (why := step_problem(before, after)) is not None:
+            return why
+    return None
+
+
+def build_requires_verdict(root: Path, base: str, head: str, path: str) -> list[str] | None:
+    """None unless `path` is a pyproject.toml whose only difference is in `build-system.requires` (uv.lock does not record build
+    requirements, real uv 0.13.13: `uv lock` after such a bump leaves uv.lock byte for byte, so it need not change). Then the
+    problems of that change: uv.lock cannot show a major step or a downgrade there, so every changed requirement must be a
+    patch or minor step by the same rules as the version step; an empty list is a change that passes."""
     if path.rsplit("/", 1)[-1] != "pyproject.toml":
-        return False
+        return None
     try:
-        both = []
+        both, requires = [], []
         for sha in (base, head):
             text = show_blob(root, sha, path) if git(root, "cat-file", "-e", f"{sha}:{path}").returncode == 0 else None
             data = load_manifest("pyproject.toml", text.removeprefix("\ufeff") if text is not None else None)
-            if isinstance(data.get("build-system"), dict):
-                data["build-system"].pop("requires", None)
+            section = data.get("build-system")
+            requires.append(section.pop("requires", None) if isinstance(section, dict) else None)
             both.append(data)
     except ValueError:
-        return False
-    return both[0] == both[1]
+        return None
+    if both[0] != both[1]:
+        return None
+    old, new = requires
+    if old == new:
+        return []
+    if not isinstance(old, list) or not isinstance(new, list) or len(old) != len(new):
+        return ["build-system.requires: adds, removes or reshapes a requirement"]
+    return [f"build-system.requires: {old_item if isinstance(old_item, str) else '?'} to {new_item if isinstance(new_item, str) else '?'}: "
+            f"{why}" for old_item, new_item in zip(old, new) if (why := requirement_step_problem(old_item, new_item))]
 
 
 def check_lockfiles_move_with_manifests(root: Path, base: str, head: str, paths: list[str]) -> None:
-    """A changed `package.json` or `pyproject.toml` comes with a change of the lockfile that governs it: the manifest
-    rules judge the specifiers, the lockfile rules and the version step judge what is installed. The governing lockfile
-    is the `package-lock.json` / `uv.lock` in its folder (in either commit) or, for npm workspaces, a `package-lock.json`
-    of a folder above it that lists it under `packages`. None found, or a lockfile of a kind the gate does not judge
-    (`UNJUDGED_LOCKFILES`) beside or above it, refuses. The one exception: `build-system.requires` alone."""
+    """A changed `package.json` or `pyproject.toml` comes with a change of every lockfile that could govern it: the manifest
+    rules judge the specifiers, the lockfile rules and the version step judge what is installed. Every `package-lock.json`
+    (or `uv.lock`) in its folder and in each folder above it up to the repository root, in either commit, must have changed
+    in the pull request, whether it lists the manifest or not (a stray lockfile of a workspace member must not stand in for
+    the root one). None found refuses. A lockfile of a kind the gate does not judge of the same ecosystem
+    (`yarn.lock`, `pnpm-lock.yaml` for npm; `poetry.lock`, `Pipfile.lock` for Python) in those folders refuses; one of the
+    other ecosystem does not. The one exception is `build-system.requires` alone, which must be a patch or minor step."""
     def exists(sha: str, rel: str) -> bool:
         return git(root, "cat-file", "-e", f"{sha}:{rel}").returncode == 0
-
-    def listed(lock: str, rel: str) -> bool:
-        for sha in (base, head):
-            if exists(sha, lock):
-                try:
-                    packages = json.loads(show_blob(root, sha, lock) or "").get("packages")
-                except (ValueError, AttributeError):
-                    continue
-                if isinstance(packages, dict) and rel in packages:
-                    return True
-        return False
 
     changed, problems = set(paths), []
     for path in paths:
         name = path.rsplit("/", 1)[-1]
-        if name not in LOCKFILE_OF or only_build_requires_changed(root, base, head, path):
+        if name not in LOCKFILE_OF:
             continue
+        if (verdict := build_requires_verdict(root, base, head, path)) is not None:
+            problems += [f"{path}: {why}" for why in verdict]
+            continue
+        lock_name, unjudged_names = LOCKFILE_OF[name]
         folder = path[:len(path) - len(name)].rstrip("/")
         parts = folder.split("/") if folder else []
         above = ["/".join(parts[:n]) for n in range(len(parts), -1, -1)]  # the folder itself, then each one above it
         join = lambda directory, file: f"{directory}/{file}" if directory else file  # noqa: E731
-        unjudged = [join(d, f) for d in above for f in UNJUDGED_LOCKFILES if exists(base, join(d, f)) or exists(head, join(d, f))]
+        present = lambda file: [join(d, file) for d in above if exists(base, join(d, file)) or exists(head, join(d, file))]  # noqa: E731
+        unjudged = [lock for file in unjudged_names for lock in present(file)]
         if unjudged:
             problems.append(f"{path}: {unjudged[0]} sits beside or above it, a kind of lockfile this gate does not judge, "
                             "so what is installed is not judged")
             continue
-        own = join(folder, LOCKFILE_OF[name])
-        governing = [own] if exists(base, own) or exists(head, own) else []
-        if not governing and name == "package.json":
-            governing = [join(d, "package-lock.json") for d in above[1:]
-                         if listed(join(d, "package-lock.json"), folder[len(d) + 1:] if d else folder)]
+        governing = present(lock_name)
         if not governing:
-            problems.append(f"{path}: changes without a lockfile that governs it ({LOCKFILE_OF[name]} in its folder"
-                            + (" or one above it that lists it as a workspace" if name == "package.json" else "")
-                            + "), so what is installed is not judged")
+            problems.append(f"{path}: changes without a lockfile that governs it ({lock_name} in its folder or one above it), "
+                            "so what is installed is not judged")
         problems += [f"{path}: changes without {lock}, which governs it, so what is installed is not judged"
                      for lock in governing if lock not in changed]
     if problems:
