@@ -7,10 +7,11 @@
 Exit codes, the same for every subcommand:
     0  record: stored; compare: same as the pin; selftest: a planted one-byte change was reported as different
     1  compare: differs from the pin (a short diff is printed); selftest: the planted change was NOT reported, so
-       compare would be blind (every byte of the pinned output is covered by an --ignore pattern)
+       compare would be blind to the output (every byte of it is covered by an --ignore pattern)
     2  could not run: no pin, command not found, unreadable pin, bad arguments, not in a git repository, the command
        timed out (--timeout, default 600 s), compare with a command that differs from the pinned one, record over an
-       existing pin without --replace (--replace is the owner's approval to re-record), or, for record, the two runs
+       existing pin without --replace (--replace is the owner's approval to re-record), a store or pin folder that is a
+       symlink or junction (or resolves outside the git directory: nothing is written or removed through a link), or, for record, the two runs
        of the command differ (the output is unstable, so nothing is stored), --timeout that is not a finite number above 0
        and at most 86400, a pin with a key this version does not write (record it again with --replace), or any
        unexpected error ("not compared: internal error: <type>: <message>"; 1 is only ever "differs"). Report 2 as
@@ -20,7 +21,9 @@ What is pinned: exit code, stdout and stderr. To pin a file the command writes, 
 script that runs the generator and prints the file). The command runs twice at record time; if the two runs differ the
 pin would prove nothing, so nothing is stored. A differing part prints the line of the first difference, how many lines
 differ (line by line, by position, in linear time) and at most 30 lines of a diff over a window of 100 lines around the
-first difference, so the cost does not grow with the size of the output.
+first difference, each printed line cut at 200 characters with "... (N more characters)", so the time and the printed
+bytes do not grow with the size of the output. When the parts differ only in CRLF versus LF, one line says so ("only line
+endings differ: CRLF in the pin, LF now") instead of a diff that would look the same.
 
 What the script writes: nothing in the project work tree, ever. Only the pin, under <git common dir>/kit-pins/<name>/,
 and a temporary folder made by tempfile.mkdtemp() outside the project, which holds the command's stdout and stderr as
@@ -31,12 +34,16 @@ command that outlives --timeout gets a best-effort stop (POSIX: its own session,
 running, the script does not claim otherwise. All output of the script is UTF-8 whatever the console encoding,
 undecodable bytes shown as \\x escapes.
 
-What "same" means: exact bytes, CRLF and trailing whitespace included. Nothing is ignored unless a --ignore regex (Python
-`re`, applied to bytes, so use (?s) for newlines) was given at record time; it is stored with the pin and removed from
-both sides before compare, so a timestamp has to be declared, never stripped silently.
+What "same" means: the same exit code (an integer, compared always, never touched by --ignore) and exact bytes of stdout
+and stderr, CRLF and trailing whitespace included. Nothing is ignored unless a --ignore regex (Python `re`, applied to
+the bytes of stdout and stderr only, so use (?s) for newlines) was given at record time; it is stored with the pin and
+removed from both sides of those two streams before compare, so a timestamp has to be declared, never stripped silently.
+Selftest plants a changed exit code and requires it to be reported whatever the patterns are.
 
 Where it is stored: <git common dir>/kit-pins/<name>/, outside the working tree, so it is never committed and every
-worktree of the repository sees it. Commands run without a shell (an argv list) with the project root as the working
+worktree of the repository sees it. Before writing, record refuses (exit 2) when `kit-pins`, the pin folder or one of
+its files is a symlink or a Windows junction or resolves outside the git directory; --replace removes only the pin's own
+three files (pin.json, stdout.bin, stderr.bin), never through a link and never anything else in the folder. Commands run without a shell (an argv list) with the project root as the working
 directory; git starts without the variables that point it at another repository.
 """
 from __future__ import annotations
@@ -62,6 +69,9 @@ NAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$")  # no tr
 WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 DIFF_LINES = 30  # lines of unified diff printed per differing part
 DIFF_WINDOW = 50  # lines each side of the first difference that difflib may see
+LINE_CHARS = 200  # characters of one printed diff line; the rest is counted, not printed
+REPARSE_POINT = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT: a Windows junction or symlink
+PIN_FILES = ("pin.json", "stdout.bin", "stderr.bin")  # the only files a pin folder holds
 MAX_TIMEOUT = 86400
 
 
@@ -146,14 +156,19 @@ def run_once(argv: list[str], root: Path, timeout: float) -> dict:
 
 
 def parts(result: dict) -> dict[str, bytes]:
-    """The comparable parts by name: exit code, stdout, stderr."""
-    return {"exit code": str(result["exit"]).encode(), "stdout": result["stdout"], "stderr": result["stderr"]}
+    """The byte parts by name: stdout, stderr. The exit code is not one: it is compared as an integer, never normalised."""
+    return {"stdout": result["stdout"], "stderr": result["stderr"]}
 
 
 def normalise(data: bytes, ignores: list[str]) -> bytes:
     for pattern in ignores:
         data = re.sub(pattern.encode("utf-8"), b"", data)
     return data
+
+
+def clip(line: str) -> str:
+    """A printed diff line is at most LINE_CHARS characters; the rest is counted."""
+    return line if len(line) <= LINE_CHARS else f"{line[:LINE_CHARS]}... ({len(line) - LINE_CHARS} more characters)"
 
 
 def describe_difference(old: list[str], new: list[str], old_bytes: int, new_bytes: int) -> str:
@@ -165,7 +180,7 @@ def describe_difference(old: list[str], new: list[str], old_bytes: int, new_byte
         return f"bytes differ: {old_bytes} in the pin, {new_bytes} now (line endings or invalid UTF-8)"
     count = sum(1 for i in range(first, shared) if old[i] != new[i]) + abs(len(old) - len(new))
     lo = max(0, first - DIFF_WINDOW)
-    diff = [line.rstrip("\r\n") for line in difflib.unified_diff(old[lo:first + DIFF_WINDOW], new[lo:first + DIFF_WINDOW],
+    diff = [clip(line.rstrip("\r\n")) for line in difflib.unified_diff(old[lo:first + DIFF_WINDOW], new[lo:first + DIFF_WINDOW],
                                                                  "pin", "now", n=1)]
     more = len(diff) - DIFF_LINES
     return (f"first difference at line {first + 1}; {count} lines differ (compared line by line, by position; the pin "
@@ -177,9 +192,17 @@ def differences(a: dict, b: dict, ignores: list[str]) -> list[str]:
     """One text block per part whose normalised bytes differ; empty when the results are the same."""
     left, right = parts(a), parts(b)
     blocks = []
+    if a["exit"] != b["exit"]:  # an integer, before and apart from the ignore patterns, which see stdout and stderr only
+        blocks.append(f"exit code differs:\n{a['exit']} in the pin, {b['exit']} now")
     for key in left:
         x, y = normalise(left[key], ignores), normalise(right[key], ignores)
         if x == y:
+            continue
+        if x.replace(b"\r\n", b"\n") == y.replace(b"\r\n", b"\n"):  # the lines would print alike: say what differs
+            was, now = x.count(b"\r\n"), y.count(b"\r\n")
+            how = ("CRLF in the pin, LF now" if not now else "LF in the pin, CRLF now" if not was
+                   else f"{was} CRLF line endings in the pin, {now} now")
+            blocks.append(f"{key} differs:\nonly line endings differ: {how}")
             continue
         old = x.decode("utf-8", "replace").splitlines(keepends=True)
         new = y.decode("utf-8", "replace").splitlines(keepends=True)
@@ -190,10 +213,37 @@ def differences(a: dict, b: dict, ignores: list[str]) -> list[str]:
 # --- pin storage -------------------------------------------------------------------------------------------------
 
 
-def store_pin(folder: Path, result: dict, argv: list[str], ignores: list[str]) -> None:
+def is_link(path: Path) -> bool:
+    """A symlink, or on Windows a junction or any other reparse point; False when the path does not exist."""
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return path.is_symlink() or bool(getattr(info, "st_file_attributes", 0) & REPARSE_POINT)
+
+
+def refuse_links(store: Path, folder: Path) -> None:
+    """Nothing is written or removed through a link: the store, the pin folder and the pin's files must not be links, and
+    what exists must resolve inside the git common dir (the store's parent)."""
+    inside = Path(os.path.realpath(store.parent))
+    for path in (store, folder, *(folder / name for name in PIN_FILES)):
+        if is_link(path):
+            raise CouldNotRun(f"{str(path)!r} is a link (symlink or junction); pin.py will not write or remove through one")
+        real = Path(os.path.realpath(path))
+        if os.path.lexists(path) and inside != real and inside not in real.parents:
+            raise CouldNotRun(f"{str(path)!r} resolves to {str(real)!r}, outside the git directory {str(inside)!r}")
+
+
+def store_pin(store: Path, folder: Path, result: dict, argv: list[str], ignores: list[str]) -> None:
+    refuse_links(store, folder)
     folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.iterdir():
-        old.unlink()
+    refuse_links(store, folder)
+    for name in PIN_FILES:  # only the pin's own files, never anything else in the folder
+        old = folder / name
+        if old.exists():
+            if not old.is_file():
+                raise CouldNotRun(f"{str(old)!r} is not a regular file")
+            old.unlink()
     (folder / "stdout.bin").write_bytes(result["stdout"])
     (folder / "stderr.bin").write_bytes(result["stderr"])
     meta = {"argv": argv, "exit": result["exit"], "ignores": ignores}
@@ -225,6 +275,7 @@ def load_pin(folder: Path) -> tuple[dict, dict]:
 def cmd_record(args: argparse.Namespace) -> int:
     root, store = locate()
     folder = pin_dir(store, args.name)
+    refuse_links(store, folder)
     if (folder / "pin.json").exists() and not args.replace:
         raise CouldNotRun(f"a pin named {args.name!r} exists: re-recording replaces what the change is checked against; "
                           "pass --replace only with the owner's approval of a behaviour change")
@@ -240,7 +291,7 @@ def cmd_record(args: argparse.Namespace) -> int:
         print("not recorded: two runs of the command differ, so the output is unstable (declare what varies with --ignore):")
         print("\n".join(unstable))
         return 2
-    store_pin(folder, first, args.command, args.ignore)
+    store_pin(store, folder, first, args.command, args.ignore)
     print(f"recorded {args.name!r}: exit {first['exit']}, {len(first['stdout'])} bytes stdout, "
           f"{len(first['stderr'])} bytes stderr, {len(args.ignore)} ignore pattern(s)")
     return 0
@@ -280,6 +331,10 @@ def surviving_positions(data: bytes, ignores: list[str]) -> list[int]:
 def cmd_selftest(args: argparse.Namespace) -> int:
     _, store = locate()
     meta, pinned = load_pin(pin_dir(store, args.name))
+    # the exit code is compared as an integer whatever the patterns say: a planted change of it must be reported
+    if not differences(pinned, {**pinned, "exit": pinned["exit"] + 1}, meta["ignores"]):
+        print("selftest FAILED: a changed exit code is not reported as different")
+        return 1
     streams = [("stdout", pinned["stdout"]), ("stderr", pinned["stderr"])]
     for name, data in streams:  # in memory, the stored pin is never touched; only bytes no pattern removes can show a change
         kept = surviving_positions(data, meta["ignores"])
@@ -287,14 +342,13 @@ def cmd_selftest(args: argparse.Namespace) -> int:
             mutated = bytearray(data)
             mutated[position] ^= 0x01
             if normalise(bytes(mutated), meta["ignores"]) != normalise(data, meta["ignores"]):
-                print(f"selftest ok: changing byte {position} of {name} is reported as different")
+                print(f"selftest ok: changing byte {position} of {name} and changing the exit code are reported as different")
                 return 0
-    # nothing to flip (all streams empty or ignored): a changed exit code is the planted change
-    if differences(pinned, {**pinned, "exit": pinned["exit"] + 1}, meta["ignores"]):
-        print("selftest ok: changing the exit code is reported as different")
+    if not pinned["stdout"] and not pinned["stderr"]:  # nothing to flip: the exit code is the whole pin
+        print("selftest ok: changing the exit code is reported as different (the pin has no output)")
         return 0
     print("selftest FAILED: no one-byte change to the pinned output is reported as different, so compare would be blind "
-          "(an --ignore pattern covers all of it)")
+          "to it (an --ignore pattern covers all of it); only the exit code is compared")
     return 1
 
 

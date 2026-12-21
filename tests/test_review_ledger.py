@@ -1,6 +1,7 @@
 """review_ledger.py (kit:orchestrate) run as a real process on records in a throwaway git repository."""
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import git_env  # noqa: E402
 
-SCRIPT = Path(__file__).resolve().parents[1] / "plugins" / "kit" / "skills" / "orchestrate" / "review_ledger.py"
+SCRIPT = Path(os.environ.get("KIT_LEDGER_PATH") or Path(__file__).resolve().parents[1] / "plugins" / "kit" / "skills" / "orchestrate" / "review_ledger.py")
+
+# every way a ledger line may be dressed: leading whitespace, blockquote marks, list markers, task boxes
+PREFIXES = ("", "  ", "- ", "* ", "+ ", "1. ", "12) ", "> ", ">", "> - ", "- [ ] ", "- [x] ", "* [X] ", "[x] ", "> 1. [x] ", "\t- ")
+CASES = {"lower": str.lower, "upper": str.upper, "title": str.capitalize}
 
 
 class LedgerTest(unittest.TestCase):
@@ -191,6 +196,81 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(2, self.run_script().returncode)
         self.record("a", "round: 1", "- finding the cause took two runs", "Status of the loop is fine")
         self.assertEqual(0, self.run_script().returncode)
+
+    def test_every_line_kind_is_read_in_every_prefix_form_and_case(self) -> None:
+        for case, fold in CASES.items():  # one record per case: prefix number i is round i + 1 with its own key
+            with self.subTest(case=case):
+                lines = []
+                for i, prefix in enumerate(PREFIXES):
+                    def dress(keyword: str, rest: str) -> str:
+                        return prefix + fold(keyword) + rest
+                    lines += [dress("loop:", " t"), dress("round:", f" {i + 1}"), dress("finding", f" k{i} | blocker | open | e"),
+                              dress("not-run:", f" rev{i}"), dress("status", f" k{i} | fixed | c")]
+                self.record("a", *lines, loop=None)
+                done = self.run_script("--cap", "99")
+                self.assertEqual(0, done.returncode, done.stderr)
+                for i, prefix in enumerate(PREFIXES):
+                    self.assertIn(f"k{i}: round {i + 1}: blocker open; round {i + 1}: status fixed", done.stdout, repr(prefix))
+                    self.assertIn(f"round {i + 1}: not clean (not run: rev{i})", done.stdout, repr(prefix))
+                self.assertIn(f"{len(PREFIXES)} rounds", done.stdout)
+
+    def test_a_malformed_line_of_any_kind_in_any_prefix_form_is_exit_2(self) -> None:
+        cases = {
+            "round": ("{p}round: x",), "round zero": ("{p}ROUND: 0",),
+            "finding": ("round: 1", "{p}finding k | huge | open | e"),
+            "status": ("round: 1", "{p}Status k | nosuch | e"),
+            "not-run before round": ("{p}not-run: x",),
+            "finding before round": ("{p}finding k | nit | open | e",),
+            "second loop": ("{p}Loop: other", "round: 1"),
+        }
+        for prefix in ("", "- ", "> - [x] ", "1) ", "* [X] "):
+            for label, lines in cases.items():
+                with self.subTest(prefix=prefix, case=label):
+                    self.record("a", *(line.format(p=prefix) for line in lines))
+                    done = self.run_script()
+                    self.assertEqual(2, done.returncode, done.stdout)
+                    self.assertIn("could not read", done.stderr)
+
+    def test_prose_that_only_looks_like_a_keyword_stays_free_text(self) -> None:
+        self.record("a", "round: 1", "- Round up the usual suspects", "Loop through the files again", "> not-run is a keyword",
+                    "* Status quo is fine", "- [x] finding the cause took two runs", "1. status of the loop: fine",
+                    "- the round: was long", "finding k | nit | open | e")
+        done = self.run_script()
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("k: round 1: nit open", done.stdout)
+        self.assertIn("continue: 1 rounds", done.stdout)
+
+    def test_a_bulleted_loop_line_selects_the_record(self) -> None:
+        (self.reviews / "a.md").write_text("- Loop: mine\n- Round: 1\n- [x] finding k | nit | open | e\n", encoding="utf-8")
+        (self.reviews / "b.md").write_text("* loop: other\n* round: 1\n* finding z | blocker | open | e\n", encoding="utf-8")
+        done = self.run_script("--loop", "mine")
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("k: round 1: nit open", done.stdout)
+        self.assertIn("skipped 1 record of other loops", done.stderr)
+        self.assertEqual(0, self.run_script(loop=None, *("--dir", str(self.reviews))).returncode)
+
+    def test_a_record_of_another_loop_that_is_not_utf8_is_skipped_with_a_note(self) -> None:
+        self.record("mine", "round: 1", "finding z | nit | open | e")
+        (self.reviews / "other.md").write_bytes(b"loop: x\nround: 1\nfinding k | nit | open | caf\xe9\n")
+        (self.reviews / "other2.md").write_bytes(b"\xef\xbb\xbf- Loop: y\n\xff\xfe\x00\n")
+        done = self.run_script("--loop", "t")
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("skipped 2 records of other loops", done.stderr)
+        self.assertEqual("", done.stderr.replace("note: skipped 2 records of other loops\n", ""))
+
+    def test_a_record_that_is_not_utf8_is_exit_2_when_it_is_the_one_asked_for(self) -> None:
+        self.record("mine", "round: 1", "finding z | nit | open | e")
+        (self.reviews / "bad.md").write_bytes(b"loop: t\nround: 2\nfinding k | nit | open | caf\xe9\n")
+        done = self.run_script()
+        self.assertEqual(2, done.returncode, done.stdout)
+        self.assertIn("bad.md", done.stderr)
+        (self.reviews / "bad.md").write_bytes(b"round: 2\nfinding k | nit | open | caf\xe9\n")  # no loop line
+        done = self.run_script("--dir", str(self.reviews), loop=None)
+        self.assertEqual(2, done.returncode, done.stdout)
+        self.assertIn("bad.md", done.stderr)
+        done = self.run_script("--loop", "t")  # named loop given: the record names none, so it is skipped with its name
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("bad.md", done.stderr)
 
     def test_round_value_must_be_ascii_digits_from_1(self) -> None:
         for value in ("\u00b2", "\u0660\u0661", "0", "00", "-1", "1.5", "\uff11"):

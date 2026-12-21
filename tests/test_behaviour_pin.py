@@ -4,6 +4,7 @@ program under test. Contract: the module docstring of plugins/kit/skills/behavio
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,8 @@ elif mode == "lf":
     sys.stdout.buffer.write(b"a\\nb\\n")
 elif mode == "fail":
     print("bad"); sys.exit(3)
+elif mode == "long":  # one 5 MB line; ARG makes the last character differ
+    sys.stdout.write("a" * 5000000 + arg + "\\n")
 elif mode == "silent":
     pass
 elif mode == "viet":
@@ -362,6 +365,126 @@ class PinTest(unittest.TestCase):
             done = self.pin(*args, mode="stable")
             self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
             self.assertIn("pin 'a' was written by another version; record it again with --replace", done.stderr)
+
+
+    # --- round 5 ---
+
+    def test_ignore_patterns_never_normalise_the_exit_code(self) -> None:
+        for pattern in ("[0-9]+", "(?s).*", "(?s).+"):
+            with self.subTest(pattern=pattern):
+                self.assertEqual(self.pin("record", "a", "--replace", "--ignore", pattern, *self.prog(), mode="stable").returncode, 0)
+                done = self.pin("compare", "a", *self.prog(), mode="fail")  # exits 3 now, 0 in the pin
+                self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+                self.assertIn("exit code differs", done.stdout)
+                self.assertIn("0 in the pin, 3 now", done.stdout)
+                self.assertEqual(self.pin("record", "b", "--replace", "--ignore", pattern, *self.prog(), mode="fail").returncode, 0)
+                done = self.pin("compare", "b", *self.prog(), mode="stable")  # and the other way round
+                self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+                self.assertIn("3 in the pin, 0 now", done.stdout)
+
+    def test_selftest_plants_an_exit_code_change_whatever_the_patterns_are(self) -> None:
+        self.pin("record", "s", "--ignore", "[0-9]+", *self.prog(), mode="silent")  # no output: the exit code is the whole pin
+        done = self.pin("selftest", "s")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("exit code", done.stdout)
+        self.pin("record", "blind", "--ignore", "(?s).*", *self.prog(), mode="stable")
+        self.assertEqual(self.pin("selftest", "blind").returncode, 1)  # output fully ignored: still blind to it
+
+    def test_a_five_megabyte_line_is_printed_cut(self) -> None:
+        self.assertEqual(self.pin("record", "l", *self.prog(), mode="long").returncode, 0)
+        done = self.pin("compare", "l", *self.prog(), mode="long", arg="b", timeout=120)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertLess(len(done.stdout), 3000, len(done.stdout))
+        self.assertRegex(done.stdout, r"\.\.\. \(49998\d\d more characters\)")
+
+    def test_a_difference_that_is_only_line_endings_says_so(self) -> None:
+        self.pin("record", "c", *self.prog(), mode="crlf")
+        done = self.pin("compare", "c", *self.prog(), mode="lf")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("only line endings differ: CRLF in the pin, LF now", done.stdout)
+        self.pin("record", "l", *self.prog(), mode="lf")
+        done = self.pin("compare", "l", *self.prog(), mode="crlf")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("only line endings differ: LF in the pin, CRLF now", done.stdout)
+
+    def link(self, path: Path, target: Path) -> None:
+        """A directory junction on Windows, a symlink elsewhere; skips when the account may not make one."""
+        if os.name == "nt":
+            made = subprocess.run(["cmd", "/c", "mklink", "/J", str(path), str(target)], capture_output=True)
+            if made.returncode != 0:
+                self.fail(f"mklink /J failed: {made.stdout!r} {made.stderr!r}")
+        else:
+            os.symlink(target, path, target_is_directory=True)
+
+        self.addCleanup(self.unlink_link, path)  # runs before the temporary folder is removed: nothing is deleted through it
+
+    @staticmethod
+    def unlink_link(path: Path) -> None:
+        try:
+            os.rmdir(path)  # a junction or a directory symlink on Windows
+        except FileNotFoundError:
+            pass
+        except OSError:
+            os.unlink(path)  # a symlink on POSIX
+
+    def victim(self) -> tuple[Path, dict[str, bytes]]:
+        """A folder outside the repository with a pin-like file and a nested one; its contents must never change."""
+        victim = self.outer / "victim"
+        (victim / "sub").mkdir(parents=True)
+        files = {"pin.json": b"{}", "stdout.bin": b"keep", "other.txt": b"keep too", "sub/inner.txt": b"inner"}
+        for name, data in files.items():
+            (victim / name).write_bytes(data)
+        return victim, files
+
+    def assert_untouched(self, victim: Path, files: dict[str, bytes]) -> None:
+        found = {p.relative_to(victim).as_posix(): p.read_bytes() for p in victim.rglob("*") if p.is_file()}
+        self.assertEqual(files, found)
+
+    def test_a_link_at_the_pin_folder_or_the_store_is_refused_and_nothing_outside_is_touched(self) -> None:
+        for where in ("pin folder", "store"):
+            for replace in ([], ["--replace"]):
+                with self.subTest(where=where, replace=replace):
+                    victim, files = self.victim()
+                    store = self.pin_dir()
+                    shutil.rmtree(store, ignore_errors=True)
+                    if where == "pin folder":
+                        store.mkdir(exist_ok=True)
+                        self.link(store / "a", victim)
+                    else:
+                        (victim / "a").mkdir()
+                        (victim / "a" / "pin.json").write_bytes(b"{}")
+                        files["a/pin.json"] = b"{}"
+                        self.link(store, victim)
+                    done = self.pin("record", "a", *replace, *self.prog(), mode="stable")
+                    self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                    self.assertIn("link", done.stderr)
+                    self.assert_untouched(victim, files)
+                    self.assertEqual([p for p in self.tmp.iterdir()], [])
+                    # tear down for the next subtest: the link first, then the victim
+                    link = store / "a" if where == "pin folder" else store
+                    self.unlink_link(link)
+                    shutil.rmtree(victim)
+
+    def test_a_symlink_to_a_pin_file_is_refused_and_replace_removes_only_the_pins_own_files(self) -> None:
+        self.assertEqual(self.pin("record", "a", *self.prog(), mode="stable").returncode, 0)
+        folder = self.pin_dir() / "a"
+        (folder / "notes.txt").write_text("mine", encoding="utf-8")
+        (folder / "dir").mkdir()
+        (folder / "dir" / "x.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(self.pin("record", "a", "--replace", *self.prog(), mode="changed").returncode, 0)
+        self.assertEqual((folder / "notes.txt").read_text(encoding="utf-8"), "mine")
+        self.assertEqual((folder / "dir" / "x.txt").read_text(encoding="utf-8"), "x")
+        self.assertEqual(self.pin("compare", "a", *self.prog(), mode="changed").returncode, 0)
+        outside = self.outer / "outside.txt"
+        outside.write_bytes(b"outside")
+        (folder / "stdout.bin").unlink()
+        try:
+            os.symlink(outside, folder / "stdout.bin")
+        except (OSError, NotImplementedError):
+            self.skipTest("symbolic links need a privilege this account lacks")
+        done = self.pin("record", "a", "--replace", *self.prog(), mode="stable")
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertEqual(outside.read_bytes(), b"outside")
 
 
 if __name__ == "__main__":

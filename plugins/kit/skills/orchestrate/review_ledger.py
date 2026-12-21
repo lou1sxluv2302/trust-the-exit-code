@@ -7,9 +7,12 @@ folder). With RECORDs it reads only those files. The folder holds the records of
 loop is named: a ledger record carries a line `loop: <name>` (a short name the coordinator picks per review loop, such
 as the branch name) and `--loop NAME` reads only the records whose loop line is NAME. Without `--loop` it prints each
 loop name found with its round count and exits 0 (2 when there is none).
-With `--loop` a record is selected by its `loop:` lines alone and only the selected records are checked: a broken record
-of another loop never changes the exit code (stderr says `skipped N records of other loops`), and a record with ledger
-lines but no loop line is skipped with a stderr note naming it. Without `--loop` such a record is exit 2.
+With `--loop` a record is selected by its `loop:` lines alone, found in the file's bytes decoded lossily (for selection
+only), and only the selected records are checked: a broken record of another loop never changes the exit code, and
+neither does one that is not valid UTF-8 (stderr says `skipped N records of other loops`), and a record with ledger
+lines but no loop line, or one that is not valid UTF-8 and has none, is skipped with a stderr note naming it. A record
+of the named loop that is not valid UTF-8 is exit 2. Without `--loop` every record is read: one with ledger lines and no
+loop line, or one that is not valid UTF-8, is exit 2.
 
 A record may hold several rounds. A line `round: <n>` starts a round; the lines after it up to the next round line
 belong to it (free text and lines before the first round line are ignored, apart from the cases below):
@@ -25,11 +28,14 @@ afterwards: ledger lines are append-only.
 `status` records a change of state that took effect after round n's review: fixed (the fix landed), settled-accepted
 (the owner accepted it without a fix), settled-contested (the author contested it with evidence) or open (the
 coordinator re-opens it). A status line for a key that was not raised in round n or an earlier round is an error.
-A line is a ledger line when, after leading whitespace, one list marker (`-`, `*`, `+`, `1.`, `1)`) and case are ignored,
-it starts with `finding ` or `status ` and holds a `|`: `- Finding k | blocker | open | e` is read like the plain form.
-It must then have the exact pipe form (finding: three or more `|`; status: two or more) and be well formed (missing
-field, key with a space, unknown severity or status are errors). One without any `|` is free text ("finding the cause
-took two runs") and is ignored. A round value is ASCII digits not starting with 0 (`round: ²`, `round: 0` and
+Every line kind is normalised the same way before it is read: leading whitespace, blockquote `>` marks, list markers
+(`-`, `*`, `+`, `1.`, `1)`) and task boxes (`[ ]`, `[x]`, `[X]`) are stripped, in any order and repeated, and the keyword
+is compared in any case: `- [x] Finding k | blocker | open | e`, `> * ROUND: 2` and `1) Not-run: x` read like the plain
+forms. The result is a ledger line when it starts with `loop`, `round` or `not-run` followed by `:`, or with `finding ` or
+`status ` and holds a `|`; it is then parsed or the run exits 2 naming the line, never skipped. A finding line has the
+exact pipe form (three or more `|`), a status line two or more, and both must be well formed (missing field, key with a
+space, unknown severity or status are errors). Anything else ("finding the cause took two runs") is free text and is
+ignored. A round value is ASCII digits not starting with 0 (`round: ²`, `round: 0` and
 `round: ٠١` are errors). A pipe-form ledger line
 or a `not-run:` line before the first round line is an error too.
 Exit 2 (could not read) for: any unexpected exception ("internal error"; 1 is only ever the cap), a record with a round line but no `loop:` line (the file is named), two different `loop:`
@@ -74,10 +80,11 @@ STATUSES = ("open", "fixed", "settled-accepted", "settled-contested")
 RAISE_STATUSES = ("open", "settled-accepted", "settled-contested")
 BLOCKING = ("blocker", "major")
 DEFAULT_CAP = 5
-MARKER_RE = re.compile(r"^(?:[-*+]|[0-9]+[.)])\s+")  # a list marker before a ledger line
-LEDGER_RE = re.compile(r"^(finding|status)\s+(.*)$", re.IGNORECASE | re.DOTALL)
+# what may stand before a ledger line: blockquote marks, one list marker, a task box, in any order and repeated
+PREFIX_RE = re.compile(r"^(?:>|(?:[-*+]|[0-9]+[.)])(?=\s)|\[[ xX]\](?=\s))\s*", re.ASCII)
+KEYED_RE = re.compile(r"^(loop|round|not-run)\s*:(.*)$", re.ASCII | re.IGNORECASE | re.DOTALL)
+PIPED_RE = re.compile(r"^(finding|status)\s+(.*)$", re.ASCII | re.IGNORECASE | re.DOTALL)
 ROUND_RE = re.compile(r"[1-9][0-9]*", re.ASCII)
-LOOP_LINE = "loop:"
 
 
 class LedgerError(Exception):
@@ -93,28 +100,46 @@ def git_out(*args: str) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
-def ledger_line(stripped: str) -> tuple[str, str] | None:
-    """("finding" | "status", the rest) for a ledger line: after list markers and case are normalised it starts with
-    `finding ` or `status ` and holds a `|`. Anything else is free text (None)."""
-    line = MARKER_RE.sub("", stripped, count=1)
-    found = LEDGER_RE.match(line)
-    if not found or "|" not in found.group(2):
-        return None
-    return found.group(1).lower(), found.group(2)
+def ledger_line(line: str) -> tuple[str, str] | None:
+    """(kind, rest) for a ledger line, else None (free text). One normalisation for every kind: leading whitespace,
+    blockquote marks, list markers and task boxes are stripped, then the keyword is read in any case. `loop`, `round` and
+    `not-run` are ledger lines when a `:` follows the keyword; `finding` and `status` when a space follows it and the
+    rest holds a `|`. The caller parses a ledger line or fails on it, it never skips one."""
+    text = line.strip()
+    while True:
+        found = PREFIX_RE.match(text)
+        if not found:
+            break
+        text = text[found.end():]
+    keyed = KEYED_RE.match(text)
+    if keyed:
+        return keyed.group(1).lower(), keyed.group(2).strip()
+    piped = PIPED_RE.match(text)
+    if piped and "|" in piped.group(2):
+        return piped.group(1).lower(), piped.group(2)
+    return None
 
 
 def loop_names(text: str) -> set[str]:
-    return {line.strip()[len(LOOP_LINE):].strip() for line in text.splitlines() if line.strip().startswith(LOOP_LINE)}
+    return {line[1] for line in map(ledger_line, text.splitlines()) if line and line[0] == "loop"}
 
 
 def has_ledger_lines(text: str) -> bool:
-    return any(line.strip().startswith(("round:", "not-run:")) or ledger_line(line.strip()) for line in text.splitlines())
+    return any(line and line[0] != "loop" for line in map(ledger_line, text.splitlines()))
 
 
-def read_text(path: Path) -> str:
+def decodable(data: bytes) -> bool:
     try:
-        return path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeDecodeError) as error:
+        data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def decode(path: Path, data: bytes) -> str:
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError as error:
         raise LedgerError(f"{path}: cannot read: {error}")
 
 
@@ -125,36 +150,38 @@ def parse_record(path: Path, text: str) -> dict | None:
     for line in text.splitlines():
         stripped = line.strip()
         ledger = ledger_line(stripped)
-        if stripped.startswith(LOOP_LINE):
-            loops.add(stripped[len(LOOP_LINE):].strip())
-        elif stripped.startswith("round:"):
-            value = stripped[len("round:"):].strip()
-            if not ROUND_RE.fullmatch(value):
+        if not ledger:
+            continue
+        kind, rest = ledger
+        if kind == "loop":
+            loops.add(rest)
+        elif kind == "round":
+            if not ROUND_RE.fullmatch(rest):
                 raise LedgerError(f"{path}: bad round line (ASCII digits, 1 or more): {stripped!r}")
-            rounds.append({"round": int(value), "findings": [], "statuses": [], "not_run": [], "path": str(path)})
-        elif ledger and ledger[0] == "finding":
+            rounds.append({"round": int(rest), "findings": [], "statuses": [], "not_run": [], "path": str(path)})
+        elif kind == "finding":
             if not rounds:
                 raise LedgerError(f"{path}: finding line before any `round: <n>` line: {stripped!r}")
-            parts = [p.strip() for p in ledger[1].split("|", 3)]
+            parts = [p.strip() for p in rest.split("|", 3)]
             if len(parts) != 4 or not parts[0] or re.search(r"\s", parts[0]):
                 raise LedgerError(f"{path}: finding line needs `<key> | <severity> | <status> | <evidence>`: {stripped!r}")
             key, severity, status = parts[0], parts[1].lower(), parts[2].lower()
             if severity not in SEVERITIES or status not in RAISE_STATUSES:
                 raise LedgerError(f"{path}: unknown severity or status (a raise is open or settled-*) in {stripped!r}")
             rounds[-1]["findings"].append((key, severity, status))
-        elif ledger:
+        elif kind == "status":
             if not rounds:
                 raise LedgerError(f"{path}: status line before any `round: <n>` line: {stripped!r}")
-            parts = [p.strip() for p in ledger[1].split("|", 2)]
+            parts = [p.strip() for p in rest.split("|", 2)]
             if len(parts) != 3 or not parts[0] or re.search(r"\s", parts[0]):
                 raise LedgerError(f"{path}: status line needs `<key> | <status> | <evidence>`: {stripped!r}")
             if parts[1].lower() not in STATUSES:
                 raise LedgerError(f"{path}: unknown status in {stripped!r}")
             rounds[-1]["statuses"].append((parts[0], parts[1].lower()))
-        elif stripped.startswith("not-run:"):
+        else:  # not-run
             if not rounds:
-                raise LedgerError(f"{path}: not-run line before any `round: <n>` line")
-            rounds[-1]["not_run"].append(stripped[len("not-run:"):].strip() or "?")
+                raise LedgerError(f"{path}: not-run line before any `round: <n>` line: {stripped!r}")
+            rounds[-1]["not_run"].append(rest or "?")
     if not rounds:
         return None
     if not loops or "" in loops:
@@ -172,16 +199,20 @@ def load(paths: list[Path], only: str | None = None) -> tuple[dict[str, list[dic
     other: list[Path] = []
     unnamed: list[Path] = []
     for path in paths:
-        text = read_text(path)
-        if only is not None:
-            names = loop_names(text)
+        try:
+            data = path.read_bytes()
+        except OSError as error:
+            raise LedgerError(f"{path}: cannot read: {error}")
+        if only is not None:  # selection reads a lossy decoding, so bytes that are not UTF-8 never decide it
+            glance = data.decode("utf-8-sig", "replace")
+            names = loop_names(glance)
             if only not in names:
                 if names - {""}:
                     other.append(path)
-                elif has_ledger_lines(text):
+                elif has_ledger_lines(glance) or not decodable(data):
                     unnamed.append(path)
                 continue
-        record = parse_record(path, text)
+        record = parse_record(path, decode(path, data))
         if record:
             loops.setdefault(record["loop"], []).extend(record["rounds"])
     for name, rounds in loops.items():

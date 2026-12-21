@@ -75,6 +75,7 @@ ALLOWED_SKIPS = {
     },
     "win32": {
         "on Windows //?/ is the extended-length prefix",  # tests/test_guard_hook.py
+        "symbolic links need a privilege this account lacks",  # tests/test_behaviour_pin.py (junctions are tested without one)
     },
 }
 
@@ -90,8 +91,8 @@ MEASURED_SECONDS = {
     "test_kickoff_stage": 3.8,
     "test_check_kit": 2.8,
     "test_gate_vs_tools": 0.3,
-    "test_review_ledger": 5.5,  # measured 2026-12-21, one run, 29 tests
-    "test_behaviour_pin": 19.0,  # measured 2026-12-21, one run, about 32 tests
+    "test_review_ledger": 10.0,  # measured 2026-12-21, one run, 40 tests
+    "test_behaviour_pin": 24.0,  # measured 2026-12-21, one run, 34 tests
 }
 TIMEOUT_FACTOR = 3
 
