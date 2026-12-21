@@ -1,8 +1,7 @@
 """The merge gate must read a dependency file the way the real tool does: when it accepts a change, the tool's reading of
 the new file differs from its reading of the old one only in versions.
 
-Owner decision Q5 (2026-12-21): a pull request merged without a person may change only version numbers. Pass 4 of the
-adversarial review found one root cause behind three bugs: the gate's own parser read a file differently from pip, npm
+A pull request merged without a person may change only version numbers. Review found one root cause behind several bugs: the gate's own parser read a file differently from pip, npm
 and uv (a comment line ending in a backslash joined to the next line by the gate, not by pip, hid `--index-url`; an npm
 `resolved` or a uv wheel URL on the same host named another project; `left-1.0.1.tgz` read as a version and as a file by
 npm). A rule written against the gate's reading cannot catch that. This test holds the gate to the tools' reading.
@@ -59,7 +58,7 @@ NPM_REGISTRY = "https://registry.npmjs.org"
 
 def npm_lock_difference(base: dict, head: dict) -> str | None:
     """None when the head lock reads as the base's with other versions: an entry both have is read equal, an entry new to
-    the head comes from its own place on the canonical registry (Q5 lets a new transitive package in), and an entry only the
+    the head comes from its own place on the canonical registry (a new transitive package is let in), and an entry only the
     base has is gone (the version step checks what a removal does)."""
     if "error" in base or "error" in head:
         return None if base == head else f"base {base}, head {head}"
@@ -77,7 +76,7 @@ def npm_lock_difference(base: dict, head: dict) -> str | None:
 
 
 def uv_difference(base: dict, head: dict) -> str | None:
-    """None when uv reads the head as the base with other versions. A different package is a new entry (Q5 lets one in)
+    """None when uv reads the head as the base with other versions. A different package is a new entry (the gate lets one in)
     when uv fetches it as its own project from the canonical file host."""
     if base == head:
         return None
@@ -151,8 +150,8 @@ class GateAgreesWithToolsTest(unittest.TestCase):
 
 class VersionStepSeesTheSwapsTest(unittest.TestCase):
     """The differential test above judges `content_problems` only, which lets a canonical-registry package replace
-    another one (uv:name-changed, npm:key-renamed: the tool reads a different package, and Q5 lets a new entry in). The
-    version step must refuse them (Q6, 2026-12-21): the package the base had is gone from the head lockfile."""
+    another one (uv:name-changed, npm:key-renamed: the tool reads a different package, and a new entry is let in). The
+    version step must refuse them: the package the base had is gone from the head lockfile."""
 
     def scans(self, path: str, ecosystem: str, old: str, new: str) -> tuple[dict, dict]:
         pack = lambda name, version: {"packages": [{"path": path, "package": name, "version": version,  # noqa: E731
@@ -162,7 +161,7 @@ class VersionStepSeesTheSwapsTest(unittest.TestCase):
     def test_the_swap_cases_exist_and_only_the_version_step_refuses_the_npm_one(self) -> None:
         case = CASES["npm:key-renamed"]
         self.assertEqual(gate.content_problems(case["name"], case["base"], case["head"]), [], "npm:key-renamed")
-        # Q8: the project's own entry of the uv.lock names the new package, so the content rules refuse that swap as well
+        # the project's own entry of the uv.lock names the new package, so the content rules refuse that swap as well
         case = CASES["uv:name-changed"]
         self.assertTrue(any("the project's own entry" in p for p in gate.content_problems(case["name"], case["base"], case["head"])))
 

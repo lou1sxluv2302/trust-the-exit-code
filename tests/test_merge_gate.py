@@ -1620,6 +1620,16 @@ class LockEntriesTest(ContentCase):
                               idna if idna is not None else self.uv_package("idna", "3.6"),
                               other if other is not None else self.uv_package("other", "2.0.0"), *more])
 
+    def test_a_uv_entry_that_changes_its_version_keeps_a_registry_source(self) -> None:
+        """The source of a changed entry equals its base, and that base must itself be a registry: a git, path or url
+        package whose version moves is a new code source, whatever the lockfile says about its files."""
+        for source in ({"git": "https://example.com/x.git?rev=abc#abc"}, {"url": "https://example.com/x.tar.gz"}, {"path": "../x"},
+                       {"registry": self.PYPI, "editable": "."}):
+            with self.subTest(source=source):
+                old = {**self.uv_package("idna", "3.6"), "source": source}
+                new = {**self.uv_package("idna", "3.7"), "source": source}
+                self.refuses("uv.lock", self.uv_lock(idna=old), self.uv_lock(idna=new), "idna")
+
     def test_a_plain_uv_bump_merges(self) -> None:
         bumped = self.uv_package("idna", "3.7")
         bumped["sdist"]["hash"], bumped["wheels"][0]["hash"] = "sha256:new", "sha256:neww"

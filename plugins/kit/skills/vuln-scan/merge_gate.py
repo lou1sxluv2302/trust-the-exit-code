@@ -13,42 +13,45 @@ all hold:
     no auto-merge`, any case) and has a `Check everything:` line with a backticked command. Both lines are read by one
     reader (`claude_lines`) that drops a byte order mark, any Unicode whitespace, blockquote marks, list markers (`-`,
     `*`, `+`, `1.`, `1)`) and task boxes (`[ ]`, `[x]`) before the text;
-  - the local HEAD is the pull request's head commit and the working tree has no uncommitted change to tracked files;
+  - the local HEAD is the pull request's head commit and the working tree has no uncommitted change to tracked files
+    (both checked again after the check command, which is code of the repository and can move HEAD or rewrite files);
   - the pull request comes from a branch of this repository (`isCrossRepository` false, never a fork) and was opened by
-    Dependabot or Renovate or sits on a branch that starts with `deps/` (Q7); a field that is missing or of another type
+    Dependabot or Renovate or sits on a branch that starts with `deps/`; a field that is missing or of another type
     refuses;
   - every path in `git diff --raw -M <base commit> <head commit>` (both paths of a rename), read with submodules never
     ignored, is a dependency manifest or lockfile, matched case-sensitively on the file name in any directory, and none
     is a submodule (mode 160000);
-  - default deny: the pull request's only effect is changing version numbers (Q5, Q6, Q8). The files are compared as
-    parsed data, never as text. A changed manifest equals its base once every version specifier is masked, so adding,
-    removing or renaming a package, and any change to extras, markers, features, aliases, dist-tags, a comment of a
-    requirements file or go.mod, or a source such as `file:`, git, a URL, `path`, `-e`, `--index-url`, `replace` or
-    `toolchain`, refuses. A version specifier is what the ecosystem's own tool reads as a registry version: for npm what
-    npm-package-arg types as `version` or `range` (`1abc`, `1.2.3.4`, `v1x`, `1e3` are dist-tags), for the others a list of
-    comparators over numbers; a name that ends in an archive extension of pip, npm or uv (`.tgz`, `.tbz`, `.tar.lz` ...)
-    is a file and never one, and the Poetry `python` key is a marker. A lockfile entry keeps its source and its download
-    URLs with the version masked (`masked_urls`), an entry new to the lockfile uses only its ecosystem's canonical registry
-    URL, and a hash or integrity value changes only with its version. Q8: the project's own entry and every entry whose
-    version did not change keep their dependency lists, versions masked. Per kind: package-lock.json `packages[""]` (every
-    key but `version`; v1 has none) and each entry's `dependencies`, `devDependencies`, `optionalDependencies`,
-    `peerDependencies`, `requires`; uv.lock the `editable` or `virtual` package, and each entry's `dependencies`,
-    `optional-dependencies`, `dev-dependencies`, `metadata`; Cargo.lock the packages with no source (workspace members),
-    and each entry's `dependencies` (names and sources, not versions); composer.lock the platform and stability keys, and
-    each entry's `require`, `require-dev`, `replace`, `provide`, `conflict`; poetry.lock each entry's `dependencies` and
-    `extras` (no project entry); Pipfile.lock each entry's `markers` and `extras` (no project entry, no dependency
-    lists); go.sum a hash changes only with its version, and a line goes only when its module has a version it did not
-    have (go.mod holds the version), so a deleted go.sum refuses. A manifest or lockfile that is added or renamed, a
-    `Gemfile` (code) and a file of a kind with no content rule never merge here (the kinds are the tables in the code
-    below: `DECLARATIONS`, `LINE_MANIFESTS`, `LOCKFILES`, `NO_RULE`);
+  - only three kinds of file can merge: `package.json` with `package-lock.json`, `pyproject.toml` with `uv.lock`, and
+    `requirements*.txt` (`MERGEABLE`). A pull request that touches any other dependency file (`NEVER_MERGED`: Cargo,
+    Poetry, Pipfile, Composer, Go modules, Gemfile, yarn, pnpm) refuses naming the file, and so does an added or
+    renamed manifest or lockfile. A `[tool.poetry]` table is no declaration, so a Poetry pin never merges here;
+  - default deny: the pull request's only effect is changing version numbers. A manifest is compared as parsed data
+    (`package.json`, `pyproject.toml`) or by lines (`requirements*.txt`) and equals its base once every version
+    specifier is masked, so adding, removing or renaming a package, any change to extras, markers, aliases, dist-tags,
+    a comment of a requirements file, or a source such as `file:`, git, a URL, `path`, `-e`, `--index-url`, refuses. A
+    version specifier is what the ecosystem's own tool reads as a registry version: for npm what npm-package-arg types
+    as `version` or `range` (`1abc`, `1.2.3.4`, `v1x`, `1e3` and a number part of 16 digits or more are dist-tags), for
+    pip and uv a list of comparators over ASCII digits; a name that ends in an archive extension of pip, npm or uv
+    (`.tgz`, `.tbz`, `.tar.lz` ...) is a file and never one. A leading UTF-8 byte order mark of a manifest is dropped on
+    both sides, as npm, pip and uv do. A lockfile entry is compared whole, field by field, with its base entry
+    (`MASKED_FIELDS` is the one table of what may differ, per kind): the project's own entry (`packages[""]`, the
+    `editable` or `virtual` package) and every entry whose version did not change equal their base in every field once
+    version numbers are masked; an entry whose version changed differs only in the fields that move with the version
+    (npm `version`, `integrity`, the version part of `resolved`; uv `version` and the version, hash, size and upload
+    time of its files) and its dependency lists may gain names; a field the gate does not know counts as a change, and
+    the top-level keys of a lockfile equal their base. A changed entry needs a registry source; an entry new to the
+    lockfile uses only its ecosystem's canonical registry URL.
+    Known limitation: the gate is offline, so it cannot read the dependency list the registry has for a new version, and
+    a lockfile-only pull request that bumps a package and invents a dependency under it (a real package of the canonical
+    registry) is not detected. The origin rule above limits who can open such a pull request;
   - the check command, run in the repository root through Git's bash on Windows (found next to git, never the WSL
     bash of System32; else `cmd /c`) or bash (else sh) elsewhere, exits 0;
-  - the version step of every package is patch or minor, from all-packages scans of the base and head trees (below):
+  - the version step of every package is patch or minor, from all-packages scans of the base and head commits as committed (below):
     below 1.0 a minor step counts as major, below 0.1 any step, and a version that is not plain numeric
     `MAJOR[.MINOR[.PATCH]]` counts as major. A package is a (lockfile, ecosystem, name) with the name compared as the
     ecosystem does (PyPI by PEP 503, others exactly). A package of a base lockfile that is not in the same head lockfile
-    refuses (Q6a: a swap for another name, a removal, a move to another lockfile). A package new to a lockfile is accepted
-    only when some package in it has a base version replaced by another in the same pull request (Q6b: a copy added beside
+    refuses (a swap for another name, a removal, a move to another lockfile). A package new to a lockfile is accepted
+    only when some package in it has a base version replaced by another in the same pull request (a copy added beside
     the old one is no step), and then only without a Finding unless it is in another base lockfile of its ecosystem
     (it steps from there). Every head version of a package needs a patch or minor step from a base version of it, every
     base version needs a patch or minor successor in the same lockfile; a pull request that adds or removes a whole
@@ -59,10 +62,12 @@ all hold:
 It then merges with the first allowed method (squash, merge, rebase), `--match-head-commit <head>` and `--delete-branch`,
 never `--admin`. Exit 0 merged, 1 refused (the reason is printed), 2 could not run (no git, not in a checkout, no gh
 outside the checkout, not signed in, not GitHub, no osv-scanner, no shell for the check command, a diff or a scan that
-could not be read, a base commit or `origin/<default>` that is not fetched).
+could not be read, a base commit or `origin/<default>` that is not fetched, a wait setting that is not a finite
+non-negative number, data from gh or git of a shape this script does not expect).
 
-Environment, for tests: VULN_MERGE_WAIT_S (default 1800) and VULN_MERGE_POLL_S (default 30) set the check wait.
-The base tree is a temporary detached worktree of the pull request's base commit, removed afterwards. The scans run the
+Environment, for tests: VULN_MERGE_WAIT_S (default 1800) and VULN_MERGE_POLL_S (default 30) set the check wait, in finite non-negative seconds.
+Each tree scanned is a temporary detached worktree of the base or the head commit, removed afterwards, never the working
+tree, which the check command may have changed. The scans run the
 sibling vuln_scan.py with --all-packages, which takes no lock and never touches the stored scan result; its exit 3
 (no Findings, a broken Accepted finding) is a successful scan here.
 """
@@ -545,7 +550,7 @@ def requirements_problems(before: str, after: str) -> list[str]:
 
 
 # --- lockfiles: the project entry and every entry whose version did not change equal their base entries ---------------------
-# Q9b. A lockfile entry is compared whole, field by field, against its base entry. Default deny: a field this table does not
+# A lockfile entry is compared whole, field by field, against its base entry. Default deny: a field this table does not
 # name counts as a change, so an unknown field refuses. What may differ is what moves with a version number:
 #
 #   kind              entry                      may differ from the base entry
@@ -563,8 +568,8 @@ def requirements_problems(before: str, after: str) -> list[str]:
 #   both              the keys outside the       equal, but the `specifier` values of uv's `manifest`
 #                     entries
 #
-# A dependency list that gains names is Q10: the gate runs offline and cannot read which dependencies the registry lists
-# for the new version, so a name invented there stays a known limitation (Q7 limits who can open such a pull request). An
+# A dependency list that gains names: the gate runs offline and cannot read which dependencies the registry lists
+# for the new version, so a name invented there is a known limitation (the origin rule limits who can open such a pull request). An
 # entry new to the lockfile uses only its ecosystem's canonical registry URL and (uv) only the fields a registry package has.
 MASKED_FIELDS = {
     "package-lock.json": {"changed": ("version", "integrity", "resolved"),
@@ -997,7 +1002,7 @@ def version_problems(base: dict, head: dict) -> list[str]:
            for path in sorted(new_paths - old_paths)]
     out += [f"{path}: the pull request removes this lockfile (a version step cannot be judged; the owner reviews it)"
             for path in sorted(old_paths - new_paths)]
-    for key in sorted(before):  # Q6a: a package of a base lockfile must still be in the same lockfile of the head
+    for key in sorted(before):  # a package of a base lockfile must still be in the same lockfile of the head
         if key not in after and key[0] in new_paths:
             out.append(f"{key[2]} in {key[0]}: in the base lockfile but not in the pull request (a removed or renamed "
                        "package is not a version step; the owner reviews it)")
@@ -1007,7 +1012,7 @@ def version_problems(base: dict, head: dict) -> list[str]:
         path, ecosystem, name = key
         if path not in old_paths:
             continue
-        if key not in before and path not in stepping and "" not in after[key]:  # Q6b
+        if key not in before and path not in stepping and "" not in after[key]:
             out.append(f"{name} in {path}: new to this lockfile while no package in it changes version "
                        "(an add-only change is not a version step; the owner reviews it)")
             continue
@@ -1102,7 +1107,7 @@ BRANCH_PREFIX = "deps/"
 
 
 def check_origin(pr: dict) -> None:
-    """Q7: only a pull request from a branch of this repository, opened by Dependabot or Renovate or on a `deps/` branch;
+    """Only a pull request from a branch of this repository, opened by Dependabot or Renovate or on a `deps/` branch;
     a field that is missing or of another type refuses."""
     cross, author, branch = pr.get("isCrossRepository"), pr.get("author"), pr.get("headRefName")
     login = author.get("login") if isinstance(author, dict) else None
