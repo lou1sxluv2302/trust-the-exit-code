@@ -179,6 +179,35 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("fix-failed: k raised again in round 3", done.stdout)
         self.assertIn("round 3: not clean", done.stdout)
 
+    def test_a_raised_blocker_counts_against_its_round_whatever_its_status_now(self) -> None:
+        self.record("a", "round: 1", "finding k1 | blocker | fixed | fixed after round 1",
+                    "round: 2", "finding k2 | major | fixed | fixed after round 2")
+        done = self.run_script()
+        self.assertIn("round 1: not clean", done.stdout)
+        self.assertIn("round 2: not clean", done.stdout)
+        self.assertNotIn("converged", done.stdout)
+
+    def test_only_minors_and_nits_leave_a_round_clean(self) -> None:
+        self.record("a", "round: 1", "finding k1 | minor | open | e", "finding k2 | nit | fixed | e",
+                    "round: 2", "finding k3 | minor | open | e")
+        done = self.run_script()
+        self.assertIn("round 1: clean", done.stdout)
+        self.assertIn("converged", done.stdout)
+
+    def test_same_round_settled_blocker_counts_against_the_round(self) -> None:
+        self.record("a", "round: 1", "finding k1 | blocker | settled-contested | evidence",
+                    "round: 2", "round: 3")
+        done = self.run_script()
+        self.assertIn("round 1: not clean", done.stdout)
+        self.assertIn("round 2: clean", done.stdout)
+        self.assertIn("converged", done.stdout)
+
+    def test_blockers_then_two_clean_rounds_converge(self) -> None:
+        self.record("a", "round: 1", "finding k1 | blocker | fixed | e", "round: 2", "round: 3")
+        done = self.run_script()
+        self.assertIn("round 1: not clean", done.stdout)
+        self.assertIn("converged: two consecutive clean rounds (3 rounds)", done.stdout)
+
     def test_non_consecutive_rounds_exit_2_naming_the_gap(self) -> None:
         self.record("a", "round: 1")
         self.record("b", "round: 7")

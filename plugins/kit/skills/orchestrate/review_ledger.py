@@ -30,8 +30,14 @@ Per key it prints the history, one `round N: <severity> <status>` entry per roun
 Once settled, a key stays settled for the loop: every later raise is flagged reopened-settled and cannot make a round
 not clean, whatever its status line says, unless a later line for that key has status fixed or settled-* (the
 coordinator's explicit change: fixed makes it a fixed key, settled-* keeps it settled).
-A round is clean when it has no open blocker or major finding and no `not-run` line (a reviewer that did not run makes
-the round not clean). Two consecutive clean rounds at the end print `converged`.
+A finding line inside a `round: <n>` block means the finding was raised in round n; its status is the coordinator's
+current state for it, updated in place in the record of the round that raised it (`open` to `fixed` after the fix
+lands). A status update is never a new line in a later round: a line in a later round is a new raise.
+A round is clean when no blocker or major finding was raised in it and no `not-run` line is in it (a reviewer that did
+not run makes the round not clean). A blocker or major raised in the round counts against it whatever its status now
+(open, fixed, even settled-accepted or settled-contested in the same round: the reviewer still raised it, and it
+settles only for later rounds). The one exception is a raise of a key already settled before the round (flagged
+reopened-settled, ignored). Two consecutive clean rounds at the end print `converged`.
 
 Exit 0 continue (also when converged), 1 the cap is reached (default 5 rounds; the number is an unmeasured choice)
 without convergence, 2 could not read. Churn (a new finding at the scope of an applied fix that reverting the fix
@@ -149,7 +155,7 @@ def analyse(rounds: list[dict]) -> dict:
             elif state.get(key) != "settled":
                 state[key] = "open"
         clean.append(not r["not_run"] and not any(
-            s in BLOCKING and st == "open" and before.get(k) != "settled" for k, s, st in r["findings"]))
+            s in BLOCKING and before.get(k) != "settled" for k, s, st in r["findings"]))
     return {"history": history, "flags": flags, "clean": clean, "converged": len(clean) >= 2 and clean[-1] and clean[-2]}
 
 
