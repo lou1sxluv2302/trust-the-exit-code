@@ -871,6 +871,40 @@ class GateTest(unittest.TestCase):
         del self.cfg["pr"]["author"]
         self.assertRefused(self.run_gate(), "")
 
+    def test_the_branch_prefix_must_start_the_branch_name_and_end_in_a_slash(self) -> None:
+        # a human is trusted only on a branch that starts with `deps/` (Q7); `feature/deps/x` and `deps-evil` do not
+        for branch in ("feature/deps/x", "x-deps/y", "deps-evil", "deps"):
+            with self.subTest(branch=branch):
+                self.fresh()
+                self.assertRefused(self.gate_with(author={"is_bot": False, "login": "alice"}, headRefName=branch), "opened by alice")
+
+    def test_an_author_login_that_is_not_a_string_is_refused_even_on_a_deps_branch(self) -> None:
+        for login in (5, None, ["alice"]):
+            with self.subTest(login=login):
+                self.fresh()
+                self.assertRefused(self.gate_with(author={"login": login}, headRefName="deps/x"), "readable")
+
+    def test_a_second_copy_of_a_package_beside_a_new_package_is_not_a_version_change(self) -> None:
+        # Q6b: "a package changes version" means a version of the base is replaced, not that a copy is added
+        self.make(head=(("package-lock.json", "lodash", "4.17.15", ()), ("package-lock.json", "lodash", "4.17.16", ()),
+                        ("package-lock.json", "newdep", "1.0.0", ())))
+        self.assertRefused(self.run_gate(), "newdep in package-lock.json: new to this lockfile")
+
+    def test_a_new_package_beside_a_replaced_version_still_merges(self) -> None:
+        self.make(head=(("package-lock.json", "lodash", "4.17.16", ()), ("package-lock.json", "newdep", "1.0.0", ())))
+        r = self.run_gate()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_lockfile_that_the_pull_request_deletes_is_refused_by_the_version_step(self) -> None:
+        # V7: the content rules compare a deleted lockfile with an empty one and find nothing; the version step must
+        lock = json.dumps({"lockfileVersion": 3, "packages": {}})
+        self.make(base=(("package-lock.json", "lodash", "4.17.15", ()), ("api/package-lock.json", "lodash", "4.17.15", ())),
+                  head=(("package-lock.json", "lodash", "4.17.16", ()),),
+                  base_files={"api/package-lock.json": lock}, head_files={"api/package-lock.json": None})
+        r = self.run_gate()
+        self.assertRefused(r, "api/package-lock.json: the pull request removes this lockfile")
+        self.assertNotIn("changes more than version numbers", r.stdout, "the content rules must not be what refuses it")
+
     def test_a_package_gone_from_its_lockfile_is_refused_naming_it(self) -> None:
         self.make(base=(("package-lock.json", "lodash", "4.17.15", ()), ("package-lock.json", "gone", "9.9.9", ())),
                   head=(("package-lock.json", "lodash", "4.17.16", ()),))
@@ -1695,6 +1729,225 @@ class VersionsOnlyTest(ContentCase):
         base = self.npm({"left": ("1.0.0", f"{reg}/left/-/left-1.0.0.tgz")})
         self.refuses("package-lock.json", base, self.npm({"left": ("1.0.1/../x", f"{reg}/left/-/left-1.0.1/../x.tgz")}), "not a version")
         self.refuses("package-lock.json", base, self.npm({"left": ("left-1.0.1.tgz", f"{reg}/left/-/left-left-1.0.1.tgz.tgz")}), "not a version")
+
+
+class PassFiveTest(ContentCase):
+    """The findings of adversarial pass 5 (2026-12-21) and owner decision Q8: a lockfile's project entry and every entry
+    whose version did not change equal the base except version numbers, dependency lists included."""
+
+    NO = "more than version numbers"
+
+    # --- V2: go.sum ------------------------------------------------------------------------------------------------
+
+    GO_SUM = "left.example/l v1.0.0 h1:aa=\nleft.example/l v1.0.0/go.mod h1:mm=\n"
+
+    def test_go_sum_deleted_or_losing_a_module_without_a_version_change_refuses(self) -> None:
+        self.refuses("go.sum", self.GO_SUM, None, "left.example/l v1.0.0: removed")
+        self.refuses("go.sum", self.GO_SUM, "left.example/l v1.0.0/go.mod h1:mm=\n", "left.example/l v1.0.0: removed")
+        self.refuses("go.sum", self.GO_SUM + "r.example/r v2.0.0 h1:rr=\n", self.GO_SUM, "r.example/r v2.0.0: removed")
+
+    def test_go_sum_may_swap_the_lines_of_a_module_whose_version_changed(self) -> None:
+        self.accepts("go.sum", self.GO_SUM, "left.example/l v1.0.1 h1:cc=\nleft.example/l v1.0.1/go.mod h1:dd=\n")
+        self.accepts("go.sum", self.GO_SUM, self.GO_SUM + "left.example/l v1.0.1 h1:cc=\n")  # tidy keeps old lines too
+        self.accepts("go.sum", self.GO_SUM, self.GO_SUM)
+
+    # --- V3: a version in package.json is what npm-package-arg types as a version or a range -------------------------
+
+    def test_an_npm_spec_that_npm_reads_as_a_dist_tag_is_not_a_version(self) -> None:
+        base = '{"dependencies": {"left": "1.0.0"}}'
+        for spec in ("1abc", "1.2.3.4", "v1x", "1.0.0_beta", "1!2", "x.y.z", "*.evil", "1e3", "1.0.0.tbz", "1.2.x.y", "1..2",
+                     "", "a1.0.0", "^", ">=", "1.0.0 -", "1.0.0 || ||| 2", "1.0.0 evil"):  # the last four: npm drops the bad part, the gate refuses
+            with self.subTest(spec=spec):
+                self.refuses("package.json", base, json.dumps({"dependencies": {"left": spec}}), "dependencies.left")
+        for section in ("devDependencies", "optionalDependencies", "peerDependencies", "overrides", "resolutions"):
+            with self.subTest(section=section):
+                self.refuses("package.json", json.dumps({section: {"left": "1.0.0"}}), json.dumps({section: {"left": "1abc"}}),
+                             f"{section}.left")
+
+    def test_an_npm_spec_that_npm_reads_as_a_range_is_a_version(self) -> None:
+        base = '{"dependencies": {"left": "1.0.0"}}'
+        for spec in ("1.0.1", "^1.2.3", "~1.2", "~>1.2.3", ">=1.2.3 <2", ">= 1.2.3", "1.x", "1.X.x", "*", "x", "1.0.0 - 2.0.0",
+                     "^1 || ^2", "v1.0.1", "=1.0.1", "1.0.0-beta.1", "1.0.0+build.5", "<1.0.0 || >=2", "1.2.3abc"):
+            with self.subTest(spec=spec):
+                self.accepts("package.json", base, json.dumps({"dependencies": {"left": spec}}))
+
+    # --- V4: pip's archive extensions --------------------------------------------------------------------------------
+
+    def test_every_archive_extension_pip_knows_is_a_file_not_a_version(self) -> None:
+        for ext in (".zip", ".whl", ".tar.bz2", ".tbz", ".tar.xz", ".txz", ".tlz", ".tar.lz", ".tar.lzma", ".tar", ".tar.gz", ".tgz"):
+            with self.subTest(ext=ext):
+                self.refuses("requirements.txt", "left==1.0.0\n", f"left==1.0.1{ext}\n", self.NO)
+                self.refuses("requirements.txt", "left==1.0.0\n", f"left-1.0.1{ext}\n", self.NO)
+                self.refuses("pyproject.toml", '[project]\ndependencies = ["left==1.0.0"]\n',
+                             f'[project]\ndependencies = ["left==1.0.1{ext}"]\n', self.NO)
+
+    # --- V5: the poetry `python` key is a marker --------------------------------------------------------------------
+
+    def test_a_poetry_python_marker_is_not_a_version(self) -> None:
+        base = '[tool.poetry.dependencies]\nleft = { version = "1.0.0", python = ">=3.8" }\n'
+        self.refuses("pyproject.toml", base, base.replace(">=3.8", ">=3.9"), "tool.poetry.dependencies.left")
+        self.refuses("pyproject.toml", base, base.replace('python = ">=3.8"', 'python = "<3.8"'), "tool.poetry.dependencies.left")
+        self.accepts("pyproject.toml", base, base.replace("1.0.0", "1.0.1"))
+
+    # --- survivors of the mutation run: each states one refusal -----------------------------------------------------
+
+    def test_a_requirement_without_a_version_does_not_gain_one_unnoticed(self) -> None:
+        self.refuses("pyproject.toml", '[project]\ndependencies = ["foo"]\n', '[project]\ndependencies = ["foo>=1.0"]\n', self.NO)
+        self.refuses("requirements.txt", "foo\n", "foo==2.0\n", self.NO)
+        self.refuses("requirements.txt", "foo==2.0\n", "foo\n", self.NO)
+
+    def test_a_trailing_continuation_cannot_hide_an_option_at_the_end_of_the_file(self) -> None:
+        self.refuses("requirements.txt", "left==1.0.0\n", "left==1.0.1\n--index-url https://evil.example/simple \\\n", "--index-url")
+
+    def test_go_mod_comment_lines_and_exclude_versions_count(self) -> None:
+        base = "module example.com/m\n\ngo 1.21\n\nrequire left.example/l v1.0.0\nexclude left.example/l v1.0.0\n"
+        self.refuses("go.mod", base, base + "// replace left.example/l => ../evil\n", "replace")
+        self.refuses("go.mod", base, base.replace("exclude left.example/l v1.0.0", "exclude left.example/l v1.0.1"), "exclude")
+
+    def test_a_new_composer_entry_must_have_the_canonical_git_source_too(self) -> None:
+        def lock(url: str) -> str:
+            ref = "c" * 40
+            return json.dumps({"packages": [{"name": "n/n", "version": "1.0.0", "source": {"type": "git", "url": url, "reference": ref},
+                                             "dist": {"type": "zip", "url": f"https://api.github.com/repos/n/n/zipball/{ref}",
+                                                      "reference": ref, "shasum": ""}}]})
+        self.accepts("composer.lock", '{"packages": []}', lock("https://github.com/n/n.git"))
+        self.accepts("composer.lock", '{"packages": []}', lock("https://GitHub.com/N/n.git"))
+        self.refuses("composer.lock", '{"packages": []}', lock("https://evil.example/n/n.git"), "canonical")
+
+    def test_a_new_pipfile_lock_entry_with_a_git_source_is_not_canonical_whatever_its_index(self) -> None:
+        def lock(entry: dict) -> str:
+            return json.dumps({"_meta": {"sources": [{"name": "pypi", "url": "https://pypi.org/simple"}]},
+                               "default": {"left": {"hashes": ["sha256:aa"], "index": "pypi", "version": "==1.0.0"}, **entry}, "develop": {}})
+        self.refuses("Pipfile.lock", lock({}), lock({"new": {"git": "https://evil.example/x.git", "ref": "abc", "index": "pypi"}}), "canonical")
+
+    def test_a_new_uv_entry_whose_file_has_no_url_is_not_canonical(self) -> None:
+        wheel = "https://files.pythonhosted.org/packages/aa/bb/" + "c" * 60 + "/new-2.0.0-py3-none-any.whl"
+        base = 'version = 1\n'
+        entry = ('\n[[package]]\nname = "new"\nversion = "2.0.0"\nsource = { registry = "https://pypi.org/simple" }\n'
+                 'sdist = { hash = "sha256:cc" }\nwheels = [\n    { url = "' + wheel + '", hash = "sha256:dd" },\n]\n')
+        self.refuses("uv.lock", base, base + entry, "canonical")
+        self.accepts("uv.lock", base, base + entry.replace('sdist = { hash = "sha256:cc" }\n', ""))
+
+    # --- Q8: the project's own entry and every unchanged entry keep their dependency lists ----------------------------
+
+    def npm_lock(self, root: dict | None = None, left: dict | None = None, other: dict | None = None, version: str = "1.0.0") -> str:
+        reg = "https://registry.npmjs.org"
+        packages = {"": {"name": "app", "version": "1.0.0", "dependencies": {"left": "^1.0.0"}, **(root or {})},
+                    "node_modules/left": {"version": version, "resolved": f"{reg}/left/-/left-{version}.tgz", "integrity": "sha512-" + version,
+                                          **(left or {})}}
+        if other is not None:
+            packages["node_modules/other"] = {"version": "2.0.0", "resolved": f"{reg}/other/-/other-2.0.0.tgz", "integrity": "sha512-o", **other}
+        return json.dumps({"lockfileVersion": 3, "packages": packages})
+
+    def test_npm_lock_root_entry_keeps_its_dependency_names(self) -> None:
+        base = self.npm_lock(left={"dependencies": {"dep": "^1.0.0"}})
+        for label, root in (("a dependency", {"dependencies": {"left": "^1.0.0", "evil": "^1.0.0"}}),
+                            ("a dev dependency", {"devDependencies": {"evil": "^1.0.0"}}),
+                            ("another name", {"dependencies": {"evil": "^1.0.0"}}),
+                            ("an alias", {"dependencies": {"left": "npm:evil@1.0.0"}}),
+                            ("a url", {"dependencies": {"left": "https://evil.example/x.tgz"}}),
+                            ("a workspace", {"workspaces": ["evil"]})):
+            with self.subTest(label=label):
+                self.refuses("package-lock.json", base, self.npm_lock(root=root, version="1.0.1", left={"dependencies": {"dep": "^1.0.0"}}), "app")
+        self.accepts("package-lock.json", base, self.npm_lock(root={"dependencies": {"left": "^1.0.1"}, "version": "1.0.1"},
+                                                              version="1.0.1", left={"dependencies": {"dep": "^1.0.0"}}))
+
+    def test_npm_lock_root_entry_cannot_appear_or_disappear(self) -> None:
+        base = self.npm_lock()
+        gone = json.loads(self.npm_lock(version="1.0.1"))
+        del gone["packages"][""]
+        self.refuses("package-lock.json", base, json.dumps(gone), "project")
+        self.refuses("package-lock.json", json.dumps(gone), base, "the project's own entry is new")
+
+    def test_an_npm_entry_whose_version_did_not_change_keeps_its_dependency_lists(self) -> None:
+        base = self.npm_lock(other={"dependencies": {"dep": "^1.0.0"}})
+        for label, extra in (("a dependency added", {"dependencies": {"dep": "^1.0.0", "evil": "*"}}),
+                             ("a dependency renamed", {"dependencies": {"evil": "^1.0.0"}}),
+                             ("a dependency made an alias", {"dependencies": {"dep": "npm:evil@1.0.0"}}),
+                             ("an optional dependency", {"dependencies": {"dep": "^1.0.0"}, "optionalDependencies": {"evil": "*"}}),
+                             ("a peer dependency", {"dependencies": {"dep": "^1.0.0"}, "peerDependencies": {"evil": "*"}}),
+                             ("all dependencies removed", {})):
+            with self.subTest(label=label):
+                self.refuses("package-lock.json", base, self.npm_lock(other=extra, version="1.0.1"), "other 2.0.0: dependencies changed")
+        self.accepts("package-lock.json", base, self.npm_lock(other={"dependencies": {"dep": "^1.1.0"}}, version="1.0.1"))
+        self.accepts("package-lock.json", base, self.npm_lock(left={"dependencies": {"newdep": "^1.0.0"}}, other={"dependencies": {"dep": "^1.0.0"}}, version="1.0.1"))
+
+    def test_an_npm_lockfile_v1_entry_keeps_its_requires(self) -> None:
+        reg = "https://registry.npmjs.org"
+        lock = lambda requires, version="1.0.0": json.dumps({"dependencies": {"left": {  # noqa: E731
+            "version": version, "resolved": f"{reg}/left/-/left-{version}.tgz", "integrity": "sha512-a", "requires": requires}}})
+        self.refuses("package-lock.json", lock({"dep": "^1.0.0"}), lock({"dep": "^1.0.0", "evil": "*"}), "left 1.0.0: dependencies changed")
+        self.accepts("package-lock.json", lock({"dep": "^1.0.0"}), lock({"dep": "^1.0.0", "evil": "*"}, "1.0.1"))
+
+    UV_FILE = "https://files.pythonhosted.org/packages/aa/bb/" + "c" * 60 + "/{}-{}-py3-none-any.whl"
+
+    def uv_lock(self, idna: str = "3.6", root_deps: tuple[str, ...] = ("idna",), six: bool = False, idna_deps: tuple[str, ...] = (),
+                specifier: str = ">=3.0", root_extra: str = "") -> str:
+        def package(name: str, version: str, deps: tuple[str, ...] = ()) -> str:
+            listed = "dependencies = [\n" + "".join(f'    {{ name = "{d}" }},\n' for d in deps) + "]\n" if deps else ""
+            return (f'\n[[package]]\nname = "{name}"\nversion = "{version}"\nsource = {{ registry = "https://pypi.org/simple" }}\n{listed}'
+                    f'wheels = [\n    {{ url = "{self.UV_FILE.format(name, version)}", hash = "sha256:{version.replace(".", "")}" }},\n]\n')
+        root = ('\n[[package]]\nname = "app"\nversion = "0.1.0"\nsource = { virtual = "." }\ndependencies = [\n'
+                + "".join(f'    {{ name = "{d}" }},\n' for d in root_deps) + "]\n" + root_extra
+                + f'\n[package.metadata]\nrequires-dist = [{{ name = "idna", specifier = "{specifier}" }}]\n')
+        return "version = 1\n" + root + package("idna", idna, idna_deps) + (package("six", "1.16.0") if six else "")
+
+    def test_a_uv_lock_cannot_add_a_dependency_of_the_project_while_a_package_is_bumped(self) -> None:
+        # V6: pyproject.toml is unchanged, uv.lock names `six` among the project's own dependencies; `uv sync --frozen` installs it
+        base = self.uv_lock()
+        self.refuses("uv.lock", base, self.uv_lock("3.7", ("idna", "six"), six=True), "app 0.1.0: dependencies changed")
+        self.refuses("uv.lock", base, self.uv_lock("3.7", ("idna",), root_extra='\n[package.optional-dependencies]\nx = [{ name = "evil" }]\n'),
+                     "app 0.1.0: dependencies changed")
+        self.refuses("uv.lock", base, self.uv_lock("3.7", ("evil",)), "app 0.1.0: dependencies changed")
+        self.accepts("uv.lock", base, self.uv_lock("3.7"))
+        self.accepts("uv.lock", base, self.uv_lock("3.7", specifier=">=3.7"))  # pyproject.toml raised its lower bound
+
+    def test_a_uv_lock_entry_whose_version_did_not_change_keeps_its_dependencies(self) -> None:
+        base = self.uv_lock(idna_deps=("dep",))
+        self.refuses("uv.lock", base, self.uv_lock(idna_deps=("dep", "six"), six=True), "idna 3.6: dependencies changed")
+        self.accepts("uv.lock", base, self.uv_lock("3.7", idna_deps=("dep", "six"), six=True))  # its version changed: it may
+
+    def test_a_poetry_lock_entry_whose_version_did_not_change_keeps_its_dependencies(self) -> None:
+        def lock(version: str = "1.0.0", deps: str = "", other: str = '"^1.0"') -> str:
+            return (f'[[package]]\nname = "left"\nversion = "{version}"\nfiles = [{{file = "l.whl", hash = "sha256:{version}"}}]\n'
+                    f'\n[package.dependencies]\ndep = {other}\n{deps}')
+        self.refuses("poetry.lock", lock(), lock(deps='six = "*"\n'), "left 1.0.0: dependencies changed")
+        self.refuses("poetry.lock", lock(), lock(other='{ git = "https://evil.example/d.git" }'), "left 1.0.0: dependencies changed")
+        self.accepts("poetry.lock", lock(), lock(other='"^1.1"'))
+        self.accepts("poetry.lock", lock(), lock("1.0.1", deps='six = "*"\n'))
+
+    def test_a_cargo_lock_project_entry_and_unchanged_entries_keep_their_dependencies(self) -> None:
+        crates = "registry+https://github.com/rust-lang/crates.io-index"
+        def lock(app_deps: tuple[str, ...] = ("left",), left: str = "1.0.0", left_deps: tuple[str, ...] = ()) -> str:
+            listed = lambda deps: "dependencies = [\n" + "".join(f' "{d}",\n' for d in deps) + "]\n" if deps else ""  # noqa: E731
+            return (f'version = 3\n\n[[package]]\nname = "app"\nversion = "0.1.0"\n{listed(app_deps)}\n[[package]]\nname = "left"\n'
+                    f'version = "{left}"\nsource = "{crates}"\nchecksum = "c{left}"\n{listed(left_deps)}'
+                    f'\n[[package]]\nname = "six"\nversion = "1.0.0"\nsource = "{crates}"\nchecksum = "s"\n')
+        self.refuses("Cargo.lock", lock(), lock(("left", "six"), "1.0.1"), "app 0.1.0: dependencies changed")
+        self.refuses("Cargo.lock", lock(left_deps=("dep",)), lock(left_deps=("dep", "six")), "left 1.0.0: dependencies changed")
+        self.accepts("Cargo.lock", lock(), lock(left="1.0.1"))
+        self.accepts("Cargo.lock", lock(left_deps=("left 1.0.0",)), lock(left_deps=("left 1.0.1",)))  # versions inside a list may move
+        self.accepts("Cargo.lock", lock(), lock(left="1.0.1", left_deps=("six",)))
+
+    def test_a_composer_lock_entry_and_the_project_platform_keep_their_requirements(self) -> None:
+        ref = "a" * 40
+        def lock(version: str = "1.0.0", require: dict | None = None, platform: dict | None = None) -> str:
+            return json.dumps({"packages": [{"name": "x/y", "version": version, "source": {"type": "git", "url": "https://github.com/x/y.git", "reference": ref},
+                                             "dist": {"type": "zip", "url": f"https://api.github.com/repos/x/y/zipball/{ref}", "reference": ref, "shasum": ""},
+                                             "require": require or {"php": ">=7.4"}}], "packages-dev": [],
+                               "platform": platform or {"php": "^7.4"}, "platform-dev": {}})
+        self.refuses("composer.lock", lock(), lock(require={"php": ">=7.4", "evil/e": "*"}), "x/y 1.0.0: dependencies changed")
+        self.refuses("composer.lock", lock(), lock(platform={"php": "^7.4", "ext-evil": "*"}), "project")
+        self.accepts("composer.lock", lock(), lock(platform={"php": "^8.0"}))
+        self.accepts("composer.lock", lock(), lock("1.0.1", require={"php": ">=8.0", "evil/e": "*"}))
+
+    def test_a_pipfile_lock_entry_whose_version_did_not_change_keeps_its_markers_and_extras(self) -> None:
+        def lock(version: str = "==1.0.0", extra: dict | None = None) -> str:
+            return json.dumps({"_meta": {"sources": [{"name": "pypi", "url": "https://pypi.org/simple"}]},
+                               "default": {"left": {"hashes": ["sha256:" + version], "index": "pypi", "version": version, **(extra or {})}}, "develop": {}})
+        self.refuses("Pipfile.lock", lock(), lock(extra={"markers": "sys_platform == 'win32'"}), "left 1.0.0: dependencies changed")
+        self.refuses("Pipfile.lock", lock(), lock(extra={"extras": ["evil"]}), "left 1.0.0: dependencies changed")
+        self.accepts("Pipfile.lock", lock(), lock("==1.0.1", extra={"markers": "sys_platform == 'win32'"}))
 
 
 class LineReaderTest(unittest.TestCase):

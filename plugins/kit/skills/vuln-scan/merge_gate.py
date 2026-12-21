@@ -300,7 +300,9 @@ MASK = VersionMask()
 _NUM = r"(?:v?\d[A-Za-z0-9.*+!_-]*|[xX*](?:\.[A-Za-z0-9.*+!_-]*)?)"
 _CMP = rf"(?:\^|~=?|[<>]=?|!=|===?)?\s*{_NUM}"
 RANGE = re.compile(rf"{_CMP}(?:(?:\s*,\s*|\s*\|\|?\s*|\s+(?:-\s+)?){_CMP})*")
-ARCHIVE = re.compile(r"(?i)\.(?:tgz|tar|gz|bz2|xz|zip|whl|egg)$")  # tools read a name that ends so as a file
+# tools read a name that ends so as a file: every extension of pip 24.0 `ARCHIVE_EXTENSIONS` (zip, whl, tar.bz2, tbz, tar.xz, txz,
+# tlz, tar.lz, tar.lzma, tar, tar.gz, tgz) and the ones npm and uv add (gz, bz2, xz, egg), by their last part
+ARCHIVE = re.compile(r"(?i)\.(?:tgz|tar|gz|bz2|xz|zip|whl|egg|tbz|txz|tlz|lz|lzma)$")
 DEV = re.compile(r"(?i)dev")
 NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
 _PCMP = r"(?:===|==|!=|~=|<=|>=|<|>)\s*v?\d[A-Za-z0-9.*+!_-]*"
@@ -311,6 +313,31 @@ REQUIREMENT = re.compile(rf"(?P<name>{NAME})\s*(?P<extras>\[[A-Za-z0-9._, -]*\])
 
 def has_archive_name(text: str) -> bool:
     return any(ARCHIVE.search(token) for token in re.split(r"[\s,|]+", text))
+
+
+# What npm-package-arg types as `version` or `range` for a spec in package.json (node-semver, loose): comparators (`^`, `~`,
+# `~>`, `<`, `>=`, `=` ...) over `1`, `1.2`, `1.2.3-pre+build` (a prerelease may follow without a dash) and wildcards (`1.x`, `*`; nothing
+# but wildcards after one), joined by space or `||`, or a hyphen range. Anything else is a dist-tag, a file, a URL or an error: `1abc`, `1.2.3.4`, `v1x`, `1!2`,
+# `*.evil`. Stricter than npm in two places: an empty spec and an empty or unreadable part of a range refuse.
+_W = r"[xX*]"
+_PRE = r"(?:\d*[A-Za-z-][A-Za-z0-9-]*|\d+)"
+NPM_PLAIN = (rf"[v=\s]*(?:{_W}(?:\.{_W}(?:\.{_W})?)?|\d+(?:\.{_W}(?:\.{_W})?)?"
+             rf"|\d+\.\d+(?:\.{_W}|\.\d+(?:-?{_PRE}(?:\.{_PRE})*)?(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?)?)")
+NPM_COMPARATOR = re.compile(rf"(?:\^|~>?|[<>]?=?)\s*{NPM_PLAIN}")
+NPM_HYPHEN = re.compile(rf"{NPM_PLAIN}\s+-\s+{NPM_PLAIN}")
+NPM_OPERATOR = re.compile(r"(\^|~>?|[<>]=?|=)\s+")
+
+
+def is_npm_spec(value: object) -> bool:
+    """A string that npm-package-arg reads as a registry version or range (see NPM_COMPARATOR), and not as a file name."""
+    if not isinstance(value, str) or not value.strip() or len(value) > 200 or has_archive_name(value):
+        return False
+    for part in value.split("||"):
+        part = part.strip()
+        if not part or not (NPM_HYPHEN.fullmatch(part)
+                            or all(NPM_COMPARATOR.fullmatch(token) for token in NPM_OPERATOR.sub(r"\1", part).split())):
+            return False
+    return True
 
 
 def is_version_spec(value: object, banned: re.Pattern | None = None) -> bool:
@@ -349,7 +376,7 @@ def map_masker(mask_value):
 
 
 def npm_value(value: object) -> object:
-    return {k: npm_value(v) for k, v in value.items()} if isinstance(value, dict) else mask_range()(value)
+    return {k: npm_value(v) for k, v in value.items()} if isinstance(value, dict) else MASK if is_npm_spec(value) else value
 
 
 def table_masker(keys: tuple[str, ...]):
@@ -374,7 +401,7 @@ def requirement_groups(value: object) -> object:
 
 npm_map = map_masker(npm_value)
 composer_map = map_masker(mask_range(DEV))
-cargo_map, poetry_map, pipfile_map = table_masker(("version",)), table_masker(("version", "python")), table_masker(("version",))
+cargo_map, poetry_map, pipfile_map = table_masker(("version",)), table_masker(("version",)), table_masker(("version",))  # poetry `python` is a marker
 
 # Where the version specifiers of each manifest are: (key path, `*` for any one key (a cfg of `target`, a group name);
 # how to mask what is there). Everything else, a section that names no version included, is compared as it is.
@@ -572,6 +599,8 @@ class Entry(NamedTuple):
     tokens: tuple  # other strings that change with the version inside those URLs (a commit)
     digest: object  # the checksum or hashes of its files
     canonical: bool  # it comes from its ecosystem's canonical registry, by the URLs it downloads from
+    deps: str = ""  # what it depends on, version numbers masked (Q8); for a project entry, everything it records but versions
+    project: bool = False  # the project's own entry: its dependency list is compared whatever happens to its version
 
 
 VERSION_TEXT = re.compile(r"v?\d[A-Za-z0-9.+!_-]*")
@@ -590,6 +619,20 @@ def host(url: object) -> str | None:
 
 def pep503(name: object) -> str:
     return re.sub(r"[-_.]+", "-", str(name)).lower()
+
+
+def canon(value: object, masked: frozenset = frozenset(), mask=None) -> str:
+    """A parsed value as one string that does not depend on key or list order, with the version numbers masked: the value of
+    a key in `masked`, and every string `mask` turns into MASK."""
+    def walk(item: object, key: str = "") -> object:
+        if isinstance(item, dict):
+            return {k: walk(v, k) for k, v in item.items()}
+        if isinstance(item, list):
+            return sorted((walk(v) for v in item), key=lambda v: json.dumps(v, sort_keys=True, default=repr))
+        if isinstance(item, str) and (key in masked or (mask and mask(item) is MASK)):
+            return MASK
+        return item
+    return json.dumps(walk(value), sort_keys=True, default=repr)
 
 
 def is_version(text: str) -> bool:
@@ -611,17 +654,22 @@ def masked_urls(entry: Entry) -> frozenset:
     return frozenset(out)
 
 
+NPM_DEPENDENCY_KEYS = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "requires")
+
+
 def npm_entries(data: dict) -> list[Entry]:
     out = []
 
-    def add(name: str, e: dict) -> None:
+    def add(name: str, e: dict, project: bool = False) -> None:
         resolved, version = e.get("resolved"), str(e.get("version", ""))
         parts = urlsplit(resolved) if isinstance(resolved, str) else None
         source = None if parts is None else ("registry", host(resolved)) if parts.scheme in ("http", "https") and parts.hostname \
             else ("other", resolved)
         canonical = resolved == f"{NPM_REGISTRY}/{name}/-/{name.rsplit('/', 1)[-1]}-{version}.tgz"
+        deps = {k: {n: v for n, v in (e.get(k) or {}).items() if isinstance(v, str)} for k in NPM_DEPENDENCY_KEYS if isinstance(e.get(k), dict)}
+        rest = {k: v for k, v in e.items() if k not in NPM_DEPENDENCY_KEYS and k != "version"} if project else {}
         out.append(Entry(name, version, source, (resolved,) if isinstance(resolved, str) else (), (), e.get("integrity"),
-                         canonical))
+                         canonical or project, canon([deps, rest], mask=lambda v: MASK if is_npm_spec(v) else v), project))
 
     def walk(dependencies: dict) -> None:
         for name, e in dependencies.items():
@@ -629,8 +677,7 @@ def npm_entries(data: dict) -> list[Entry]:
             walk(e.get("dependencies") or {})
 
     for key, e in (data.get("packages") or {}).items():
-        if key:
-            add(e.get("name") or key.rsplit("node_modules/", 1)[-1], e)
+        add(e.get("name") or key.rsplit("node_modules/", 1)[-1], e) if key else add(e.get("name") or "<project>", e, project=True)
     walk(data.get("dependencies") or {})
     return out
 
@@ -644,8 +691,13 @@ def pipenv_entries(data: dict) -> list[Entry]:
             other = {k: v for k, v in e.items() if k not in ("version", "hashes", "markers")}
             out.append(Entry(pep503(name), str(e.get("version", "")).lstrip("="),
                              ("index", e.get("index")) if plain else ("other", json.dumps(other, sort_keys=True)),
-                             (), (), tuple(sorted(e.get("hashes") or [])), plain and e.get("index") == "pypi"))
+                             (), (), tuple(sorted(e.get("hashes") or [])), plain and e.get("index") == "pypi",
+                             canon([e.get("markers"), e.get("extras")])))
     return out
+
+
+COMPOSER_DEPENDENCY_KEYS = ("require", "require-dev", "replace", "provide", "conflict")
+COMPOSER_PROJECT_KEYS = ("platform", "platform-dev", "minimum-stability", "stability-flags", "prefer-stable", "prefer-lowest", "aliases")
 
 
 def composer_entries(data: dict) -> list[Entry]:
@@ -657,10 +709,15 @@ def composer_entries(data: dict) -> list[Entry]:
             canonical = (src.get("type") == "git" and str(src.get("url", "")).lower() == f"https://github.com/{name}.git".lower()
                          and (not dist or (dist.get("type") == "zip" and isinstance(reference, str) and
                                            str(dist.get("url", "")).lower() == f"https://api.github.com/repos/{name}/zipball/{reference}".lower())))
+            requires = {k: p[k] for k in COMPOSER_DEPENDENCY_KEYS if isinstance(p.get(k), dict)}
             out.append(Entry(name, str(p.get("version", "")), (src.get("type"), src.get("url"), dist.get("type")),
                              (dist["url"],) if isinstance(dist.get("url"), str) else (),
                              tuple(r for r in (src.get("reference"), reference) if isinstance(r, str)),
-                             (src.get("reference"), reference, dist.get("shasum")), canonical))
+                             (src.get("reference"), reference, dist.get("shasum")), canonical,
+                             canon(requires, mask=mask_range(DEV))))
+    # the project's own entry: what composer.lock records about the root package (its platform requirements, stability)
+    project = {k: data[k] for k in COMPOSER_PROJECT_KEYS if k in data}
+    out.append(Entry("<project>", "", None, (), (), None, True, canon(project, mask=mask_range(DEV)), True))
     return out
 
 
@@ -673,8 +730,12 @@ def poetry_entries(data: dict) -> list[Entry]:
         canonical = not src or (src.get("type") == "legacy" and src.get("url") in PYPI_INDEXES)
         out.append(Entry(pep503(p["name"]), str(p.get("version", "")),
                          (src.get("type"), src.get("url")) if src else ("pypi",), (), (),
-                         tuple(sorted(str(f.get("hash")) for f in files)), canonical))
+                         tuple(sorted(str(f.get("hash")) for f in files)), canonical,
+                         canon([poetry_map(p.get("dependencies") or {}), p.get("extras") or {}])))
     return out
+
+
+UV_DEPENDENCY_KEYS = ("dependencies", "optional-dependencies", "dev-dependencies", "metadata")
 
 
 def uv_entries(data: dict) -> list[Entry]:
@@ -683,8 +744,9 @@ def uv_entries(data: dict) -> list[Entry]:
         src = p.get("source") or {}
         files = [*([p["sdist"]] if p.get("sdist") else []), *(p.get("wheels") or [])]
         urls = tuple(str(f["url"]) for f in files if f.get("url"))
+        deps = canon([p.get(k) for k in UV_DEPENDENCY_KEYS], masked=frozenset({"version", "specifier"}))
         entry = Entry(pep503(p["name"]), str(p.get("version", "")), tuple(sorted((k, str(v).split("#")[0]) for k, v in src.items())),
-                      urls, (), tuple(sorted(str(f.get("hash")) for f in files)), False)
+                      urls, (), tuple(sorted(str(f.get("hash")) for f in files)), False, deps, bool({"editable", "virtual"} & set(src)))
         canonical = (src.get("registry") in PYPI_INDEXES and set(src) == {"registry"} and len(urls) == len(files)
                      and masked_urls(entry) <= {("pypi", entry.name)})
         out.append(entry._replace(canonical=canonical))
@@ -695,8 +757,9 @@ def cargo_entries(data: dict) -> list[Entry]:
     out = []
     for p in data.get("package") or []:
         source = p.get("source")
+        listed = sorted((d.split(" ")[0], d.split(" ", 2)[2] if d.count(" ") > 1 else "") for d in p.get("dependencies") or [])
         out.append(Entry(p["name"], str(p.get("version", "")), source.split("#")[0] if source else None, (), (),
-                         p.get("checksum"), bool(source) and source.split("#")[0] in CRATES))
+                         p.get("checksum"), bool(source) and source.split("#")[0] in CRATES, json.dumps(listed), not source))
     return out
 
 
@@ -713,9 +776,19 @@ def lock_problems(old: list[Entry], new: list[Entry]) -> list[str]:
     for o in old:
         by_name.setdefault(o.name, []).append(o)
     out = []
+    was = {o.name: o for o in old if o.project}
+    for name in sorted(was.keys() - {e.name for e in new if e.project}):
+        out.append(f"{name}: the project's own entry is gone from the lockfile, so its dependency list cannot be compared")
     for e in new:
         same = by_name.get(e.name)
         who = f"{e.name} {e.version}"
+        if e.project and e.name not in was:
+            out.append(f"{who}: the project's own entry is new in the lockfile")
+        elif e.project and e.deps != was[e.name].deps:
+            out.append(f"{who}: dependencies changed beyond version numbers (the project's own entry keeps its dependency list)")
+        kept = {o.deps for o in same or [] if o.version == e.version}
+        if kept and not e.project and e.deps not in kept:
+            out.append(f"{who}: dependencies changed beyond version numbers (an entry that keeps its version keeps its dependency list)")
         if e.version and not any(o.version == e.version for o in same or []) and not is_version(e.version):
             out.append(f"{who}: not a version")
         if same:
@@ -743,9 +816,17 @@ def go_sum_lines(text: str) -> dict[tuple[str, str], str]:
 
 
 def go_sum_problems(before: str, after: str) -> list[str]:
-    old = go_sum_lines(before)
-    return [f"{module} {version}: integrity changed without a version change" for (module, version), h in
-            go_sum_lines(after).items() if (module, version) in old and old[(module, version)] != h]
+    """A hash changes only with its version, and a line goes only when its module has a version it did not have (go.mod
+    declares the version; `go mod tidy` drops the lines of the old one). A deleted file drops every line."""
+    old, new = go_sum_lines(before), go_sum_lines(after)
+    versions = lambda lines: {(m, v.removesuffix("/go.mod")) for m, v in lines}  # noqa: E731
+    seen = {m: {v for n, v in versions(old) if n == m} for m, _ in old}
+    now = {m: {v for n, v in versions(new) if n == m} for m, _ in new}
+    out = [f"{module} {version}: integrity changed without a version change" for (module, version), h in
+           new.items() if (module, version) in old and old[(module, version)] != h]
+    out += [f"{module} {version}: removed while the module's version did not change" for module, version in old
+            if (module, version) not in new and not now.get(module, set()) - seen[module]]
+    return out
 
 
 # --- one entry point per file ------------------------------------------------------------------------------------------
@@ -912,7 +993,8 @@ def version_problems(base: dict, head: dict) -> list[str]:
         if key not in after and key[0] in new_paths:
             out.append(f"{key[2]} in {key[0]}: in the base lockfile but not in the pull request (a removed or renamed "
                        "package is not a version step; the owner reviews it)")
-    stepping = {key[0] for key in after if key in before and after[key] != before[key]}  # lockfiles where a version changes
+    # lockfiles where a version of the base is replaced by another (a copy added beside the old one is no step)
+    stepping = {key[0] for key in after if key in before and before[key] - after[key] and after[key] - before[key]}
     for key in sorted(after):
         path, ecosystem, name = key
         if path not in old_paths:
