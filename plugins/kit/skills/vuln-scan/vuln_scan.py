@@ -3,7 +3,7 @@
 
     python vuln_scan.py [--json] [--force] [--all-packages] [--renotify] [--issue-body PREVIOUS_FILE]
 
-Exit 0 clean, 1 Findings, 2 not scanned (an unexpected error too), 3 no Findings but a broken Accepted finding. Python 3.11+, standard library only.
+Exit 0 clean, 1 Findings, 2 not scanned (an unexpected error too; with --json it still prints the not_scanned object), 3 no Findings but a broken Accepted finding. Python 3.11+, standard library only.
 
 Without --force the script scans at most once a day: inside the git common directory it keeps the last result with a
 fingerprint (HEAD, hash of every file the scanner listed as a source, hash of the root osv-scanner.toml, UTC date) and
@@ -767,6 +767,9 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:  # 1 means "Findings": an unexpected failure must never look like that (tests/test_exit_contract.py)
         reason = f"{type(error).__name__}: {error}".encode("ascii", "backslashreplace").decode("ascii")
         print(f"vuln-scan: not scanned: internal error: {reason}", file=sys.stderr)
+        if "--json" in (sys.argv[1:] if argv is None else argv):  # --json always prints one object (SKILL.md)
+            sys.stdout.reconfigure(errors="backslashreplace")
+            print(json.dumps({"status": "not_scanned", "reason": f"internal error: {reason}", "advisories": []}, indent=2))
         return 2
 
 

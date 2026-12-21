@@ -98,6 +98,21 @@ class ExitContractTest(unittest.TestCase):
                 self.assertNotIn("Traceback", err, f"{relative}: a traceback is not a reason")
                 self.assertRegex(err, r"\w+Error", f"{relative}: stderr names no reason: {err[-300:]!r}")
 
+    def test_vuln_scan_json_mode_prints_the_not_scanned_object_on_an_unexpected_exception(self) -> None:
+        # kit:vuln-scan documents that --json always prints one object; the coordinator reads `status` and `reason` from it.
+        relative = "vuln-scan/vuln_scan.py"
+        with tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
+            git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
+            script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+            env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+            done = subprocess.run([sys.executable, "-c", RUNNER, str(script), "captured", json.dumps(["--force", "--json"]), "argv"],
+                                  cwd=tmp, env=env, capture_output=True, timeout=120)
+            self.assertEqual(2, done.returncode, done.stderr.decode("cp1252", "replace")[-400:])
+            out = json.loads(done.stdout.decode("cp1252"))
+            self.assertEqual("not_scanned", out["status"])
+            self.assertEqual([], out["advisories"])
+            self.assertRegex(out["reason"], r"^internal error: \w+Error: ")
+
     def test_every_script_with_a_main_guard_is_classified(self) -> None:
         found = scripts_with_a_main_guard()
         listed = set(CONTRACT) | set(NO_CONTRACT)
