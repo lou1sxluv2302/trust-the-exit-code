@@ -1,6 +1,9 @@
 """review_ledger.py (kit:orchestrate) run as a real process on records in a throwaway git repository."""
 from __future__ import annotations
 
+import contextlib
+import importlib.util
+import io
 import os
 import subprocess
 import sys
@@ -233,8 +236,8 @@ class LedgerTest(unittest.TestCase):
 
     def test_prose_that_only_looks_like_a_keyword_stays_free_text(self) -> None:
         self.record("a", "round: 1", "- Round up the usual suspects", "Loop through the files again", "> not-run is a keyword",
-                    "* Status quo is fine", "- [x] finding the cause took two runs", "1. status of the loop: fine",
-                    "- the round: was long", "finding k | nit | open | e")
+                    "* Status quo is fine", "- [x] finding the cause took two runs", "1. status of the loop is fine",
+                    "finding k | nit | open | e")
         done = self.run_script()
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("k: round 1: nit open", done.stdout)
@@ -249,28 +252,124 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("skipped 1 record of other loops", done.stderr)
         self.assertEqual(0, self.run_script(loop=None, *("--dir", str(self.reviews))).returncode)
 
-    def test_a_record_of_another_loop_that_is_not_utf8_is_skipped_with_a_note(self) -> None:
+    def test_no_record_is_skipped_for_its_encoding_whatever_its_loop(self) -> None:
+        """Owner decision 2026-12-21: bytes that are not UTF-8 text are exit 2 for every record, named loop or not."""
         self.record("mine", "round: 1", "finding z | nit | open | e")
-        (self.reviews / "other.md").write_bytes(b"loop: x\nround: 1\nfinding k | nit | open | caf\xe9\n")
-        (self.reviews / "other2.md").write_bytes(b"\xef\xbb\xbf- Loop: y\n\xff\xfe\x00\n")
-        done = self.run_script("--loop", "t")
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("skipped 2 records of other loops", done.stderr)
-        self.assertEqual("", done.stderr.replace("note: skipped 2 records of other loops\n", ""))
+        samples = {
+            "latin-1": b"loop: x\nround: 1\nfinding k | nit | open | caf\xe9\n",
+            "ff fe garbage": b"\xef\xbb\xbf- Loop: y\n\xff\xfe\x00\n",
+            "no loop line": b"round: 2\nfinding k | nit | open | caf\xe9\n",
+        }
+        for label, data in samples.items():
+            with self.subTest(label):
+                (self.reviews / "bad.md").write_bytes(data)
+                for args in (("--loop", "t"), ("--dir", str(self.reviews))):
+                    done = self.run_script(*args, loop=None)
+                    self.assertEqual(2, done.returncode, (args, done.stdout))
+                    self.assertIn("bad.md", done.stderr)
 
-    def test_a_record_that_is_not_utf8_is_exit_2_when_it_is_the_one_asked_for(self) -> None:
+    def test_utf16_utf32_nul_and_latin1_records_are_exit_2_for_every_loop(self) -> None:
+        text = "loop: {}\nround: 1\nfinding k | blocker | open | caf\u00e9\n"
+        encodings = {
+            "utf-16-le bom": lambda t: b"\xff\xfe" + t.encode("utf-16-le"),
+            "utf-16-be bom": lambda t: b"\xfe\xff" + t.encode("utf-16-be"),
+            "utf-16-le no bom": lambda t: t.encode("utf-16-le"),
+            "utf-16-be no bom": lambda t: t.encode("utf-16-be"),
+            "utf-32-le bom": lambda t: b"\xff\xfe\x00\x00" + t.encode("utf-32-le"),
+            "utf-32-be bom": lambda t: b"\x00\x00\xfe\xff" + t.encode("utf-32-be"),
+            "utf-32-le no bom": lambda t: t.encode("utf-32-le"),
+            "latin-1": lambda t: t.encode("latin-1"),
+            "nul byte in ascii": lambda t: t.encode("ascii", "replace").replace(b"\n", b"\x00\n", 1),
+            "ascii utf-16 only": lambda t: "loop: {}\nround: 1\n".format("{}").encode("utf-16-le"),
+        }
         self.record("mine", "round: 1", "finding z | nit | open | e")
-        (self.reviews / "bad.md").write_bytes(b"loop: t\nround: 2\nfinding k | nit | open | caf\xe9\n")
+        for label, encode in encodings.items():
+            for loop in ("t", "other"):
+                with self.subTest(label, loop=loop):
+                    (self.reviews / "enc.md").write_bytes(encode(text.format(loop)))
+                    for args in (("--loop", "t"), ("--dir", str(self.reviews))):
+                        done = self.run_script(*args, loop=None)
+                        self.assertEqual(2, done.returncode, (args, done.stdout, done.stderr))
+                        self.assertIn("enc.md", done.stderr)
+                        self.assertNotIn("Traceback", done.stderr)
+
+    def test_a_utf8_bom_record_is_still_read(self) -> None:
+        (self.reviews / "bom.md").write_bytes(b"\xef\xbb\xbf" + b"loop: t\nround: 1\n")
+        self.assertEqual(0, self.run_script().returncode)
+
+    def test_ambiguous_ledger_lines_are_exit_2_not_free_text(self) -> None:
+        cases = {
+            "bullet char": "\u2022 round: 6", "heading": "## Round: 6", "bold": "**round:** 2",
+            "no space after marker": "-round: 2", "bullet finding": "\u2022 finding k | blocker | open | e",
+            "heading status": "## status k | fixed | e", "fullwidth colon": "round\uff1a 2",
+            "prose with a colon": "the round: was long", "prose with a loop colon": "status of the loop: fine",
+            "keyword alone": "round", "finding alone": "- finding",
+            "fenced": None,
+        }
+        for label, line in cases.items():
+            with self.subTest(label):
+                lines = ["round: 1", "```", "round: 2", "```"] if line is None else ["round: 1", line]
+                self.record("a", *lines)
+                done = self.run_script()
+                self.assertEqual(2, done.returncode, done.stdout)
+                self.assertIn("could not read", done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
+        self.record("a", "round: 1", "~~~", "- finding k | nit | open | e", "~~~")
+        self.assertEqual(2, self.run_script().returncode)
+        self.record("a", "round: 1", "```text", "loop: t")  # a fence that is never closed
+        self.assertEqual(2, self.run_script().returncode)
+
+    def test_an_ambiguous_line_in_a_record_of_another_loop_is_still_exit_2(self) -> None:
+        self.record("mine", "round: 1")
+        self.record("other", "round: 1", "\u2022 round: 2", loop="other")
+        self.record("other2", "\u2022 loop: t", "round: 2", loop=None)
+        self.assertEqual(2, self.run_script().returncode)
+
+    def test_prose_that_names_the_words_without_a_colon_or_pipe_stays_free_text(self) -> None:
+        self.record("a", "round: 1", "The loop ended and the next round starts; not-run reviewers are listed below",
+                    "- finding the cause took two runs", "Status quo", "```", "plain code", "```")
         done = self.run_script()
-        self.assertEqual(2, done.returncode, done.stdout)
-        self.assertIn("bad.md", done.stderr)
-        (self.reviews / "bad.md").write_bytes(b"round: 2\nfinding k | nit | open | caf\xe9\n")  # no loop line
-        done = self.run_script("--dir", str(self.reviews), loop=None)
-        self.assertEqual(2, done.returncode, done.stdout)
-        self.assertIn("bad.md", done.stderr)
-        done = self.run_script("--loop", "t")  # named loop given: the record names none, so it is skipped with its name
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("bad.md", done.stderr)
+
+    def test_every_unicode_space_in_every_position_reads_right_or_exits_2(self) -> None:
+        """In-process (about 400 variants): each ledger line kind with each Unicode space before the marker, after the
+        marker and before the colon (between keyword and key for finding and status) gives the canonical record's
+        output or exit 2, never a silently dropped line."""
+        spec = importlib.util.spec_from_file_location("review_ledger_under_test", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        def run(lines: list[str]) -> tuple[int, str]:
+            path = self.repo / "matrix.md"
+            path.write_bytes("\n".join(lines).encode("utf-8"))
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = module.run(["--loop", "t", str(path)])
+            return code, out.getvalue()
+
+        canonical = ["loop: t", "round: 1", "finding k | blocker | open | e", "not-run: rev", "status k | fixed | c", "round: 2"]
+        base_code, base_out = run(canonical)
+        self.assertEqual(0, base_code)
+        self.assertIn("round 1: not clean (not run: rev)", base_out)
+        self.assertIn("k: round 1: blocker open; round 1: status fixed", base_out)
+        self.assertIn("round 2: clean", base_out)
+        spaces = [chr(c) for c in range(0x3001) if chr(c).isspace()]
+        self.assertGreater(len(spaces), 20)
+        for index, line in enumerate(canonical):
+            keyword, sep, rest = line.partition(":" if line.split(" ")[0].endswith(":") else " ")
+            for space in spaces:
+                variants = {
+                    "before marker": space + "- " + line,
+                    "after marker": "-" + space + line,
+                    "before colon": keyword + space + sep + rest,
+                }
+                for position, variant in variants.items():
+                    lines = list(canonical)
+                    lines[index] = variant
+                    code, out = run(lines)
+                    if code == 2:
+                        continue
+                    self.assertEqual((base_code, base_out), (code, out), (line, position, hex(ord(space))))
 
     def test_round_value_must_be_ascii_digits_from_1(self) -> None:
         for value in ("\u00b2", "\u0660\u0661", "0", "00", "-1", "1.5", "\uff11"):

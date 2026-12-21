@@ -11,7 +11,7 @@ Exit codes, the same for every subcommand:
     2  could not run: no pin, command not found, unreadable pin, bad arguments, not in a git repository, the command
        timed out (--timeout, default 600 s), compare with a command that differs from the pinned one, record over an
        existing pin without --replace (--replace is the owner's approval to re-record), a store or pin folder that is a
-       symlink or junction (or resolves outside the git directory: nothing is written or removed through a link), or, for record, the two runs
+       symlink or junction (or resolves outside the git directory: checked before and after the run, see Known limits), or, for record, the two runs
        of the command differ (the output is unstable, so nothing is stored), --timeout that is not a finite number above 0
        and at most 86400, a pin with a key this version does not write (record it again with --replace), or any
        unexpected error ("not compared: internal error: <type>: <message>"; 1 is only ever "differs"). Report 2 as
@@ -45,6 +45,11 @@ worktree of the repository sees it. Before writing, record refuses (exit 2) when
 its files is a symlink or a Windows junction or resolves outside the git directory; --replace removes only the pin's own
 three files (pin.json, stdout.bin, stderr.bin), never through a link and never anything else in the folder. Commands run without a shell (an argv list) with the project root as the working
 directory; git starts without the variables that point it at another repository.
+
+Known limits: the link checks run before the command and again after it, so a background process the command started can
+swap the pin folder for a link in between (the command already runs with the user's rights). Two lines that differ only
+after the 200th character print the same; the exit code still says differs. Bare CR against LF line endings are reported
+as differing but the printed lines look the same.
 """
 from __future__ import annotations
 
