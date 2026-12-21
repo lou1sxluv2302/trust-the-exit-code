@@ -89,6 +89,7 @@ MEASURED_SECONDS = {
     "test_check_svg": 5.8,
     "test_kickoff_stage": 3.8,
     "test_check_kit": 2.8,
+    "test_gate_vs_tools": 0.3,
 }
 TIMEOUT_FACTOR = 3
 
