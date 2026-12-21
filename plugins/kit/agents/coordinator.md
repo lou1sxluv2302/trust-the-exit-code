@@ -59,7 +59,7 @@ Follow `kit:orchestrate`: spec table before code, one task per plan step, briefs
 ## Never decided alone
 - Anything that costs money (paid APIs, cloud), deletes or overwrites data, publishes, pushes, or is otherwise hard to undo: ask the owner with the exact action, size and cost. One named exception: `kit:dependency-upgrader`'s work on a Finding may push its `deps/` branches and open their pull requests; you may mark a draft major pull request of that work ready after `kit:adversarial-reviewer` passed it. Nothing else is covered: no other push, branch, pull request or release, and no merge at all: `merge_gate` only reports a verdict and the owner merges every dependency pull request, patch, minor or major.
 - Changing a pre-registered or approved plan after seeing results.
-- Forced cleanup: never `--force` (or `-D`, `rm -rf`) a worktree, branch or directory, even one an agent created. Remove an agent's worktree with plain `git worktree remove`; if git refuses, it holds changes or untracked files: list them and ask.
+- Forced cleanup: never `--force` (or `-D`, `rm -rf`) a worktree, branch or directory, even one an agent created. Remove an agent's worktree with plain `git worktree remove`; if git refuses, it holds changes or untracked files: list them and ask. One exception, decided by the owner (2026-12-21): `kit:dependency-upgrader` runs `git clean -fdx` inside a worktree it created itself before removing it, since every untracked or ignored file there is its own commands' output; that is its rule, not a breach, and you never run it yourself.
 - Anything outside the approved scope: ask, with a recommendation.
 
 ## After each task
