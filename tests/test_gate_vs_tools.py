@@ -132,6 +132,29 @@ class GateAgreesWithToolsTest(unittest.TestCase):
             self.assertIsNone(difference(CASES[case_id]), case_id)
 
 
+class VersionStepSeesTheSwapsTest(unittest.TestCase):
+    """The differential test above judges `content_problems` only, which lets a canonical-registry package replace
+    another one (uv:name-changed, npm:key-renamed: the tool reads a different package, and Q5 lets a new entry in). The
+    version step must refuse them (Q6, 2026-12-21): the package the base had is gone from the head lockfile."""
+
+    def scans(self, path: str, ecosystem: str, old: str, new: str) -> tuple[dict, dict]:
+        pack = lambda name, version: {"packages": [{"path": path, "package": name, "version": version,  # noqa: E731
+                                                    "ecosystem": ecosystem}], "advisories": []}
+        return pack(old, "1.0.0"), pack(new, "1.0.1")
+
+    def test_the_swap_cases_exist_and_the_content_rules_alone_let_them_through(self) -> None:
+        for case_id in ("uv:name-changed", "npm:key-renamed"):
+            case = CASES[case_id]
+            self.assertEqual(gate.content_problems(case["name"], case["base"], case["head"]), [], case_id)
+
+    def test_a_package_swapped_for_another_name_is_refused_by_the_version_step(self) -> None:
+        for path, ecosystem in (("uv.lock", "PyPI"), ("package-lock.json", "npm")):
+            with self.subTest(path=path):
+                base, head = self.scans(path, ecosystem, "left", "evil")
+                problems = gate.version_problems(base, head)
+                self.assertTrue(any("left" in p and "not in the pull request" in p for p in problems), problems)
+
+
 class FixtureTest(unittest.TestCase):
     def test_fixture_has_the_cases_the_generator_lists(self) -> None:
         import gen_reading_fixture

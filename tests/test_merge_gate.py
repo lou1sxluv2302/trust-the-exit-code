@@ -174,7 +174,8 @@ class GateTest(unittest.TestCase):
         head_sha = self.commit(change, "head")
         self.cfg = {
             "repo": {"defaultBranchRef": {"name": "main"}, **CHECKED},
-            "pr": {"headRefOid": head_sha, "baseRefOid": base_sha},
+            "pr": {"headRefOid": head_sha, "baseRefOid": base_sha, "isCrossRepository": False,
+                   "author": {"is_bot": True, "login": "app/dependabot"}, "headRefName": "dependabot/npm/lodash"},
             "checks": [PASS],
             **pr,
         }
@@ -828,10 +829,60 @@ class GateTest(unittest.TestCase):
                         ("package-lock.json", "newdep", "1.0.0", ("GHSA-aaaa-bbbb-cccc",))))
         self.assertRefused(self.run_gate(), "newdep")
 
-    def test_a_removed_package_is_accepted(self) -> None:
+    # --- who opened the pull request (Q7) ----------------------------------------------------------------------------
+
+    def gate_with(self, **fields) -> subprocess.CompletedProcess:
+        self.make()
+        self.cfg["pr"].update(fields)
+        return self.run_gate()
+
+    def test_the_pull_request_of_a_dependency_bot_from_the_same_repository_merges(self) -> None:
+        for login in ("app/dependabot", "app/renovate", "dependabot[bot]", "renovate[bot]"):
+            with self.subTest(login=login):
+                self.fresh()
+                r = self.gate_with(author={"is_bot": True, "login": login})
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_human_on_a_deps_branch_merges(self) -> None:
+        r = self.gate_with(author={"is_bot": False, "login": "alice"}, headRefName="deps/GHSA-x-lodash")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_human_on_another_branch_is_refused(self) -> None:
+        self.assertRefused(self.gate_with(author={"is_bot": False, "login": "alice"}, headRefName="feature/x"),
+                           "opened by alice")
+
+    def test_another_bot_on_another_branch_is_refused(self) -> None:
+        self.assertRefused(self.gate_with(author={"is_bot": True, "login": "app/evil"}, headRefName="evil/x"), "opened by app/evil")
+
+    def test_a_pull_request_from_a_fork_is_refused_even_from_a_dependabot_login_and_a_deps_branch(self) -> None:
+        self.assertRefused(self.gate_with(isCrossRepository=True, headRefName="deps/x"), "from a fork")
+
+    def test_a_pull_request_with_a_missing_or_unreadable_field_is_refused(self) -> None:
+        cases = (("isCrossRepository", None), ("isCrossRepository", "false"), ("author", None), ("author", {}),
+                 ("author", {"login": 5}), ("headRefName", None), ("headRefName", 3))
+        for field, value in cases:
+            with self.subTest(field=field, value=value):
+                self.fresh()
+                self.make()
+                self.cfg["pr"][field] = value
+                self.assertRefused(self.run_gate(), "")
+        self.fresh()
+        self.make()
+        del self.cfg["pr"]["author"]
+        self.assertRefused(self.run_gate(), "")
+
+    def test_a_package_gone_from_its_lockfile_is_refused_naming_it(self) -> None:
         self.make(base=(("package-lock.json", "lodash", "4.17.15", ()), ("package-lock.json", "gone", "9.9.9", ())),
                   head=(("package-lock.json", "lodash", "4.17.16", ()),))
-        self.assertEqual(self.run_gate().returncode, 0)
+        self.assertRefused(self.run_gate(), "gone in package-lock.json: in the base lockfile but not in the pull request")
+
+    def test_a_lockfile_only_swap_of_one_package_for_another_is_refused(self) -> None:
+        self.make(base=(("uv.lock", "left", "1.0.0", ()),), head=(("uv.lock", "evil", "1.0.1", ()),))
+        self.assertRefused(self.run_gate(), "left in uv.lock: in the base lockfile but not in the pull request")
+
+    def test_a_new_package_in_a_lockfile_where_nothing_changes_version_is_refused(self) -> None:
+        self.make(head=(("package-lock.json", "lodash", "4.17.15", ()), ("package-lock.json", "newdep", "1.0.0", ())))
+        self.assertRefused(self.run_gate(), "newdep in package-lock.json: new to this lockfile")
 
     def test_a_lockfile_that_moves_to_another_folder_is_refused(self) -> None:
         self.make(base=(("package-lock.json", "lodash", "4.17.15", ()),),
@@ -887,24 +938,35 @@ class GateTest(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_a_name_that_differs_only_in_case_is_another_package_outside_pypi(self) -> None:
+        # another package, so after Q6 the swap refuses; the reason names the base name as written
         self.make(base=(("package-lock.json", "Left", "1.0.0", ()),), head=(("package-lock.json", "left", "5.0.0", ()),))
-        r = self.run_gate()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertRefused(self.run_gate(), "Left in package-lock.json: in the base lockfile but not in the pull request")
 
-    def test_a_package_that_moves_to_another_lockfile_of_its_ecosystem_still_needs_a_patch_or_minor_step(self) -> None:
+    def test_a_package_that_leaves_one_lockfile_for_another_of_its_ecosystem_is_refused(self) -> None:
+        # Q6a read literally: gone from package-lock.json refuses, whatever happens to its copy elsewhere
         base = (("package-lock.json", "lodash", "4.17.15", ()), ("package-lock.json", "a", "1.0.0", ()), ("yarn.lock", "b", "1.0.0", ()))
-        moved = lambda version: (("package-lock.json", "a", "1.0.0", ()), ("yarn.lock", "b", "1.0.0", ()),  # noqa: E731
+        moved = lambda version: (("package-lock.json", "a", "1.0.1", ()), ("yarn.lock", "b", "1.0.0", ()),  # noqa: E731
                                  ("yarn.lock", "lodash", version, ()))
-        self.make(base=base, head=moved("5.0.0"))
+        for version in ("5.0.0", "4.17.16"):
+            with self.subTest(version=version):
+                self.fresh()
+                self.make(base=base, head=moved(version))
+                self.assertRefused(self.run_gate(), "lodash in package-lock.json: in the base lockfile but not in the pull request")
+
+    def test_a_package_new_to_a_lockfile_but_kept_in_another_still_needs_a_patch_or_minor_step(self) -> None:
+        base = (("package-lock.json", "lodash", "4.17.15", ()), ("yarn.lock", "b", "1.0.0", ()))
+        copy = lambda version: (("package-lock.json", "lodash", "4.17.16", ()), ("yarn.lock", "b", "1.0.1", ()),  # noqa: E731
+                                ("yarn.lock", "lodash", version, ()))
+        self.make(base=base, head=copy("5.0.0"))
         self.assertRefused(self.run_gate(), "lodash in yarn.lock")
         self.fresh()
-        self.make(base=base, head=moved("4.17.16"))
+        self.make(base=base, head=copy("4.17.16"))
         r = self.run_gate()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_a_package_that_appears_in_a_lockfile_of_another_ecosystem_is_new(self) -> None:
         self.make(base=(("package-lock.json", "six", "1.0.0", ()), ("requirements.txt", "keep", "1.0.0", ())),
-                  head=(("package-lock.json", "six", "1.0.0", ()), ("requirements.txt", "keep", "1.0.0", ()),
+                  head=(("package-lock.json", "six", "1.0.0", ()), ("requirements.txt", "keep", "1.0.1", ()),
                         ("requirements.txt", "six", "9.0.0", ())))
         self.assertEqual(self.run_gate().returncode, 0)
 

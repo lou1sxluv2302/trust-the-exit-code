@@ -908,9 +908,18 @@ def version_problems(base: dict, head: dict) -> list[str]:
            for path in sorted(new_paths - old_paths)]
     out += [f"{path}: the pull request removes this lockfile (a version step cannot be judged; the owner reviews it)"
             for path in sorted(old_paths - new_paths)]
+    for key in sorted(before):  # Q6a: a package of a base lockfile must still be in the same lockfile of the head
+        if key not in after and key[0] in new_paths:
+            out.append(f"{key[2]} in {key[0]}: in the base lockfile but not in the pull request (a removed or renamed "
+                       "package is not a version step; the owner reviews it)")
+    stepping = {key[0] for key in after if key in before and after[key] != before[key]}  # lockfiles where a version changes
     for key in sorted(after):
         path, ecosystem, name = key
         if path not in old_paths:
+            continue
+        if key not in before and path not in stepping and "" not in after[key]:  # Q6b
+            out.append(f"{name} in {path}: new to this lockfile while no package in it changes version "
+                       "(an add-only change is not a version step; the owner reviews it)")
             continue
         if "" in after[key]:
             out.append(f"{name} in {path}: its version in the pull request cannot be determined")
@@ -995,6 +1004,27 @@ def resolve_tools() -> tuple[str, str, Path]:
     return TOOLS["gh"], TOOLS["osv-scanner"], root
 
 
+# `gh pr view --json author` names a bot as `app/<name>` (gh 2.102.0: `app/dependabot`, `app/renovate`); the REST login
+# form `<name>[bot]` is accepted too.
+BOT_LOGINS = frozenset({"app/dependabot", "app/renovate", "dependabot[bot]", "renovate[bot]"})
+BRANCH_PREFIX = "deps/"
+
+
+def check_origin(pr: dict) -> None:
+    """Q7: only a pull request from a branch of this repository, opened by Dependabot or Renovate or on a `deps/` branch;
+    a field that is missing or of another type refuses."""
+    cross, author, branch = pr.get("isCrossRepository"), pr.get("author"), pr.get("headRefName")
+    login = author.get("login") if isinstance(author, dict) else None
+    if not isinstance(cross, bool) or not isinstance(login, str) or not isinstance(branch, str):
+        raise Refused("`gh pr view` did not give a readable isCrossRepository, author and headRefName, so the origin of "
+                      "the pull request is unknown")
+    if cross:
+        raise Refused("the pull request comes from a fork (isCrossRepository is true); the owner reviews it")
+    if login not in BOT_LOGINS and not branch.startswith(BRANCH_PREFIX):
+        raise Refused(f"the pull request was opened by {login} from branch {branch}: not Dependabot, not Renovate and not "
+                      f"a `{BRANCH_PREFIX}` branch; the owner reviews it")
+
+
 def gate(number: str) -> str:
     gh, _, root = resolve_tools()
     if run([gh, "auth", "status"]).returncode != 0:
@@ -1006,9 +1036,10 @@ def gate(number: str) -> str:
     command = check_command(claude_md(root, default))
     method = merge_method(repo)
 
-    pr = gh_json(gh, "pr", "view", number, "--json", "headRefOid,baseRefOid")
+    pr = gh_json(gh, "pr", "view", number, "--json", "headRefOid,baseRefOid,isCrossRepository,author,headRefName")
     if not isinstance(pr, dict) or not pr.get("headRefOid") or not pr.get("baseRefOid"):
         raise CouldNotRun("`gh pr view` did not give the head and base commits")
+    check_origin(pr)
     head_sha, base_sha = str(pr["headRefOid"]), str(pr["baseRefOid"])
     local = git(root, "rev-parse", "HEAD").stdout.strip()
     if local != head_sha:
