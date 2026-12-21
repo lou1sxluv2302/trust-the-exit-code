@@ -1971,6 +1971,2218 @@
    "note": "",
    "tool": "npm"
   },
+  "npm:section:devDependencies:bump": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.1\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:bump",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-bang": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1!2\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "1!2"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-bang",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-caret-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-caret-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-digit-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1abc\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "1abc"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-digit-letters",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-double-dot": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1..2\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "1..2"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-double-dot",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-exponent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1e3\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "1e3"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-exponent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1.2.3.4\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.2.3.4"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-gte-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \">=\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-gte-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-letter-first": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"a1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "a1.0.0"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-letter-first",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-percent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1%20x\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-percent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-star-word": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"*.evil\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "*.evil"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-star-word",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-tbz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1.0.0.tbz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.0.tbz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-tbz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-tgz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1.0.1.tgz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "file",
+       "file:1.0.1.tgz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-tgz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-txz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1.0.1.txz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.1.txz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-txz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-underscore": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1.0.0_beta\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.0_beta"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-underscore",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-v-letter": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"v1x\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "v1x"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-v-letter",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-x-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"1.2.x.y\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.2.x.y"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-x-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:devDependencies:tag-x-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"devDependencies\": {\n    \"left\": \"x.y.z\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "devDependencies:left",
+      [
+       "tag",
+       "left",
+       "x.y.z"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:devDependencies:tag-x-letters",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:bump": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.1\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:bump",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-bang": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1!2\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "1!2"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-bang",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-caret-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-caret-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-digit-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1abc\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "1abc"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-digit-letters",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-double-dot": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1..2\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "1..2"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-double-dot",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-exponent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1e3\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "1e3"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-exponent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1.2.3.4\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.2.3.4"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-gte-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \">=\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-gte-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-letter-first": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"a1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "a1.0.0"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-letter-first",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-percent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1%20x\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-percent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-star-word": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"*.evil\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "*.evil"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-star-word",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-tbz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1.0.0.tbz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.0.tbz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-tbz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-tgz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1.0.1.tgz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "file",
+       "file:1.0.1.tgz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-tgz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-txz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1.0.1.txz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.1.txz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-txz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-underscore": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1.0.0_beta\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.0_beta"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-underscore",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-v-letter": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"v1x\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "v1x"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-v-letter",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-x-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"1.2.x.y\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.2.x.y"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-x-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:optionalDependencies:tag-x-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"optionalDependencies\": {\n    \"left\": \"x.y.z\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "optionalDependencies:left",
+      [
+       "tag",
+       "left",
+       "x.y.z"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:optionalDependencies:tag-x-letters",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:bump": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.1\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:bump",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-bang": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1!2\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "1!2"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-bang",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-caret-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-caret-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-digit-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1abc\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "1abc"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-digit-letters",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-double-dot": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1..2\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "1..2"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-double-dot",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-exponent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1e3\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "1e3"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-exponent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1.2.3.4\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "1.2.3.4"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-gte-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \">=\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-gte-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-letter-first": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"a1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "a1.0.0"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-letter-first",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-percent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1%20x\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-percent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-star-word": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"*.evil\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "*.evil"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-star-word",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-tbz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1.0.0.tbz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "1.0.0.tbz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-tbz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-tgz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1.0.1.tgz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "file",
+       "file:1.0.1.tgz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-tgz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-txz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1.0.1.txz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "1.0.1.txz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-txz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-underscore": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1.0.0_beta\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "1.0.0_beta"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-underscore",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-v-letter": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"v1x\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "v1x"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-v-letter",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-x-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"1.2.x.y\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "1.2.x.y"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-x-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:overrides:tag-x-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"overrides\": {\n    \"left\": \"x.y.z\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "overrides>left",
+      [
+       "tag",
+       "left",
+       "x.y.z"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:overrides:tag-x-letters",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:bump": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.1\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:bump",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-bang": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1!2\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "1!2"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-bang",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-caret-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-caret-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-digit-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1abc\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "1abc"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-digit-letters",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-double-dot": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1..2\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "1..2"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-double-dot",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-exponent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1e3\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "1e3"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-exponent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1.2.3.4\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.2.3.4"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-gte-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \">=\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-gte-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-letter-first": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"a1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "a1.0.0"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-letter-first",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-percent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1%20x\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-percent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-star-word": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"*.evil\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "*.evil"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-star-word",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-tbz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1.0.0.tbz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.0.tbz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-tbz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-tgz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1.0.1.tgz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "file",
+       "file:1.0.1.tgz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-tgz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-txz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1.0.1.txz\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.1.txz"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-txz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-underscore": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1.0.0_beta\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.0_beta"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-underscore",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-v-letter": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"v1x\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "v1x"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-v-letter",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-x-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"1.2.x.y\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "1.2.x.y"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-x-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:section:peerDependencies:tag-x-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"^1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"peerDependencies\": {\n    \"left\": \"x.y.z\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "peerDependencies:left",
+      [
+       "tag",
+       "left",
+       "x.y.z"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:section:peerDependencies:tag-x-letters",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
   "npm:shape:add": {
    "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
    "base_reading": {
@@ -3412,6 +5624,94 @@
    "note": "",
    "tool": "npm"
   },
+  "npm:spec:range-build": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.1+build.5\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:range-build",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
+  "npm:spec:range-eq": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"=1.0.1\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:range-eq",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
   "npm:spec:range-plus-url": {
    "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
    "base_reading": {
@@ -3452,6 +5752,182 @@
     ]
    },
    "id": "npm:spec:range-plus-url",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
+  "npm:spec:range-prerelease": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.1-beta.1\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:range-prerelease",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
+  "npm:spec:range-prerelease-nodash": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.1beta\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:range-prerelease-nodash",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
+  "npm:spec:range-spaced-op": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \">= 1.0.1\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:range-spaced-op",
+   "name": "package.json",
+   "note": "",
+   "tool": "npm"
+  },
+  "npm:spec:range-tilde-gt": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"~>1.0.1\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:range-tilde-gt",
    "name": "package.json",
    "note": "",
    "tool": "npm"
@@ -3631,6 +6107,767 @@
    "id": "npm:spec:space-tgz",
    "name": "package.json",
    "note": "",
+   "tool": "npm"
+  },
+  "npm:spec:tag-bang": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1!2\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1!2"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-bang",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-caret-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-caret-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-digit-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1abc\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1abc"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-digit-letters",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-double-dot": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1..2\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1..2"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-double-dot",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-exponent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1e3\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1e3"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-exponent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.2.3.4\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1.2.3.4"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-gte-only": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \">=\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-gte-only",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-letter-first": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"a1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "a1.0.0"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-letter-first",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-percent": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1%20x\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-percent",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-star-word": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"*.evil\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "*.evil"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-star-word",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-tbz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.0.tbz\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.0.tbz"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-tbz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-tgz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.1.tgz\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "file",
+       "file:1.0.1.tgz"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-tgz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-txz": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.1.txz\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.1.txz"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-txz",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-underscore": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.0_beta\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.0_beta"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-underscore",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-v-letter": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"v1x\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "v1x"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-v-letter",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-x-four-parts": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.2.x.y\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1.2.x.y"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-x-four-parts",
+   "name": "package.json",
+   "note": "V3",
+   "tool": "npm"
+  },
+  "npm:spec:tag-x-letters": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"x.y.z\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "x.y.z"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:tag-x-letters",
+   "name": "package.json",
+   "note": "V3",
    "tool": "npm"
   },
   "npm:spec:workspace": {
@@ -3886,6 +7123,1630 @@
    "id": "pip:archive-as-spec",
    "name": "requirements.txt",
    "note": "F5",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.tar": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.tar\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.tar",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.tar",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.tar.bz2": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.tar.bz2\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.tar.bz2",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.tar.bz2",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.tar.gz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.tar.gz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.tar.gz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.tar.gz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.tar.lz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.tar.lz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.tar.lz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.tar.lz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.tar.lzma": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.tar.lzma\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.tar.lzma",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.tar.lzma",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.tar.xz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.tar.xz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.tar.xz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.tar.xz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.tbz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.tbz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.tbz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.tbz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.tgz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.tgz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.tgz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.tgz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.tlz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.tlz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.tlz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.tlz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.txz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.txz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.txz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.txz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.whl": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.whl\nother>=2.0\n",
+   "head_reading": {
+    "error": "InvalidWheelFilename"
+   },
+   "id": "pip:archive-ext-name.whl",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-name.zip": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left-1.0.1.zip\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left-1.0.1.zip",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-name.zip",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.tar": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.tar\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.tar",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.tar",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.tar.bz2": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.tar.bz2\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.tar.bz2",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.tar.bz2",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.tar.gz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.tar.gz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.tar.gz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.tar.gz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.tar.lz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.tar.lz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.tar.lz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.tar.lz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.tar.lzma": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.tar.lzma\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.tar.lzma",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.tar.lzma",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.tar.xz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.tar.xz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.tar.xz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.tar.xz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.tbz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.tbz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.tbz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.tbz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.tgz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.tgz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.tgz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.tgz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.tlz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.tlz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.tlz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.tlz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.txz": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.txz\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.txz",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.txz",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.whl": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.whl\nother>=2.0\n",
+   "head_reading": {
+    "error": "InvalidWheelFilename"
+   },
+   "id": "pip:archive-ext-spec.whl",
+   "name": "requirements.txt",
+   "note": "V4",
+   "tool": "pip"
+  },
+  "pip:archive-ext-spec.zip": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.0.1.zip\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": "file://<dir>/left%3D%3D1.0.1.zip",
+      "marker": null,
+      "name": null,
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:archive-ext-spec.zip",
+   "name": "requirements.txt",
+   "note": "V4",
    "tool": "pip"
   },
   "pip:archive-name": {
@@ -7777,6 +12638,36 @@
    "id": "uv:registry-other-index-and-url",
    "name": "uv.lock",
    "note": "",
+   "pyproject": "[project]\nname = \"app\"\nversion = \"0.1.0\"\nrequires-python = \">=3.9\"\ndependencies = [\"left>=1.0\"]\n",
+   "tool": "uv"
+  },
+  "uv:root-dependency-added": {
+   "base": "version = 1\nrevision = 3\nrequires-python = \">=3.9\"\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\nsource = { virtual = \".\" }\ndependencies = [\n    { name = \"left\" },\n]\n\n[package.metadata]\nrequires-dist = [{ name = \"left\", specifier = \">=1.0\" }]\n\n[[package]]\nname = \"left\"\nversion = \"1.0.0\"\nsource = { registry = \"https://pypi.org/simple\" }\nwheels = [\n    { url = \"https://files.pythonhosted.org/packages/aa/bb/0000000000000000000000000000000000000000000000000000000000000000/left-1.0.0-py3-none-any.whl\", hash = \"sha256:0000000000000000000000000000000000000000000000000000000000000000\" },\n]\n",
+   "base_reading": {
+    "fetch": {
+     "file_project": "left",
+     "location": "https://files.pythonhosted.org/packages/<hash>",
+     "package": "left"
+    },
+    "would_install": [
+     "left"
+    ]
+   },
+   "head": "version = 1\nrevision = 3\nrequires-python = \">=3.9\"\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\nsource = { virtual = \".\" }\ndependencies = [\n    { name = \"left\" },\n    { name = \"six\" },\n]\n\n[package.metadata]\nrequires-dist = [{ name = \"left\", specifier = \">=1.0\" }]\n\n[[package]]\nname = \"left\"\nversion = \"1.0.1\"\nsource = { registry = \"https://pypi.org/simple\" }\nwheels = [\n    { url = \"https://files.pythonhosted.org/packages/cc/dd/1111111111111111111111111111111111111111111111111111111111111111/left-1.0.1-py3-none-any.whl\", hash = \"sha256:1111111111111111111111111111111111111111111111111111111111111111\" },\n]\n\n[[package]]\nname = \"six\"\nversion = \"1.16.0\"\nsource = { registry = \"https://pypi.org/simple\" }\nwheels = [\n    { url = \"https://files.pythonhosted.org/packages/ee/ff/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/six-1.16.0-py2.py3-none-any.whl\", hash = \"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\" },\n]\n",
+   "head_reading": {
+    "fetch": {
+     "file_project": "left",
+     "location": "https://files.pythonhosted.org/packages/<hash>",
+     "package": "left"
+    },
+    "would_install": [
+     "left",
+     "six"
+    ]
+   },
+   "id": "uv:root-dependency-added",
+   "name": "uv.lock",
+   "note": "V6",
    "pyproject": "[project]\nname = \"app\"\nversion = \"0.1.0\"\nrequires-python = \">=3.9\"\ndependencies = [\"left>=1.0\"]\n",
    "tool": "uv"
   },

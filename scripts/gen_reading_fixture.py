@@ -55,6 +55,10 @@ PIP_BUMP = "left==1.0.1\nother>=2.0\n"
 EVIL = "https://evil.example/simple"
 
 
+# pip 24.0 `pip._internal.utils.filetypes.ARCHIVE_EXTENSIONS`; `build()` fails when the installed pip lists another set
+PIP_ARCHIVE_EXTENSIONS = (".zip", ".whl", ".tar.bz2", ".tbz", ".tar.xz", ".txz", ".tlz", ".tar.lz", ".tar.lzma", ".tar", ".tar.gz", ".tgz")
+
+
 def pip_cases() -> list[dict]:
     heads = {
         "bump": PIP_BUMP,
@@ -114,8 +118,11 @@ def pip_cases() -> list[dict]:
         "version-weird-dev": "left==1.0.1.dev0\nother>=2.0\n",
         "bom": "\ufeff" + PIP_BUMP,
     }
+    for ext in PIP_ARCHIVE_EXTENSIONS:  # V4: the gate's list of archive extensions is pip's
+        heads[f"archive-ext-spec{ext}"] = f"left==1.0.1{ext}\nother>=2.0\n"
+        heads[f"archive-ext-name{ext}"] = f"left-1.0.1{ext}\nother>=2.0\n"
     return [case("pip", "requirements.txt", key, PIP_BASE, head, "F1" if key.startswith(("comment-backslash", "inline-comment"))
-                 else "F5" if key.startswith("archive") else "") for key, head in heads.items()]
+                 else "V4" if key.startswith("archive-ext") else "F5" if key.startswith("archive") else "") for key, head in heads.items()]
 
 
 NPM_REGISTRY = "https://registry.npmjs.org"
@@ -138,9 +145,24 @@ def npm_manifest_cases() -> list[dict]:
         "registry-tarball": f"{NPM_REGISTRY}/@evil/left/-/left-1.0.1.tgz", "workspace": "workspace:^1.0.1",
         "range-plus-url": "1.0.1 https://evil.example/left-1.0.1.tgz", "range-with-path": "1.0.1 ../left",
         "empty": "", "slash": "evil/left", "space-tgz": "^1.0.1 left-1.0.1.tgz",
+        "range-tilde-gt": "~>1.0.1", "range-eq": "=1.0.1", "range-spaced-op": ">= 1.0.1", "range-prerelease": "1.0.1-beta.1",
+        "range-build": "1.0.1+build.5", "range-prerelease-nodash": "1.0.1beta",
     }
+    # V3: a spec the gate masks must be one npm-package-arg types as `version` or `range`; the others are dist-tags
+    # (`1abc`), URLs or errors. Every kind of string the gate masks in package.json gets the same specs.
+    tags = {"tag-digit-letters": "1abc", "tag-four-parts": "1.2.3.4", "tag-v-letter": "v1x", "tag-underscore": "1.0.0_beta",
+            "tag-bang": "1!2", "tag-x-letters": "x.y.z", "tag-star-word": "*.evil", "tag-exponent": "1e3", "tag-tbz": "1.0.0.tbz",
+            "tag-x-four-parts": "1.2.x.y", "tag-double-dot": "1..2", "tag-letter-first": "a1.0.0", "tag-caret-only": "^",
+            "tag-gte-only": ">=", "tag-tgz": "1.0.1.tgz", "tag-txz": "1.0.1.txz", "tag-percent": "1%20x"}
     out = [case("npm", "package.json", f"spec:{key}", base, base.replace('"^1.0.0"', json.dumps(spec)),
                 "F5" if key.startswith("archive") else "") for key, spec in specs.items()]
+    out += [case("npm", "package.json", f"spec:{key}", base, base.replace('"^1.0.0"', json.dumps(spec)), "V3")
+            for key, spec in tags.items()]
+    for section in ("devDependencies", "optionalDependencies", "peerDependencies", "overrides"):
+        section_base = package_json(**{section: {"left": "^1.0.0"}})
+        for key, spec in {"bump": "^1.0.1", **tags}.items():
+            out.append(case("npm", "package.json", f"section:{section}:{key}", section_base, section_base.replace('"^1.0.0"', json.dumps(spec)),
+                            "V3" if key != "bump" else ""))
     other = {
         "rename": base.replace('"left"', '"evil"'),
         "add": package_json(dependencies={"left": "^1.0.1", "evil": "^1.0.0"}, devDependencies={"tool": "1.0.0"}),
@@ -224,15 +246,18 @@ FILES = "https://files.pythonhosted.org/packages"
 
 
 def uv_lock(version: str = "1.0.0", wheel: str | None = None, url_prefix: str | None = None, registry: str = PYPI_INDEX,
-            name: str = "left", sdist: str | None = None, digest: str = "0", folder: str = "aa/bb") -> str:
+            name: str = "left", sdist: str | None = None, digest: str = "0", folder: str = "aa/bb", six: bool = False) -> str:
     prefix = url_prefix or f"{FILES}/{folder}/{(digest * 64)[:64]}"
     wheel = wheel or f"{name}-{version}-py3-none-any.whl"
     files = (f'sdist = {{ url = "{prefix}/{sdist}", hash = "sha256:{"0" * 64}" }}\n' if sdist else
              f'wheels = [\n    {{ url = "{prefix}/{wheel}", hash = "sha256:{digest * 64}" }},\n]\n')
+    extra_dependency = '    { name = "six" },\n' if six else ""
+    extra_package = (f'\n[[package]]\nname = "six"\nversion = "1.16.0"\nsource = {{ registry = "{registry}" }}\nwheels = [\n'
+                     f'    {{ url = "{FILES}/ee/ff/{"e" * 64}/six-1.16.0-py2.py3-none-any.whl", hash = "sha256:{"e" * 64}" }},\n]\n') if six else ""
     return ('version = 1\nrevision = 3\nrequires-python = ">=3.9"\n\n[[package]]\nname = "app"\nversion = "0.1.0"\n'
-            'source = { virtual = "." }\ndependencies = [\n    { name = "' + name + '" },\n]\n\n[package.metadata]\n'
+            'source = { virtual = "." }\ndependencies = [\n    { name = "' + name + '" },\n' + extra_dependency + ']\n\n[package.metadata]\n'
             'requires-dist = [{ name = "' + name + '", specifier = ">=1.0" }]\n\n[[package]]\n'
-            f'name = "{name}"\nversion = "{version}"\nsource = {{ registry = "{registry}" }}\n' + files)
+            f'name = "{name}"\nversion = "{version}"\nsource = {{ registry = "{registry}" }}\n' + files + extra_package)
 
 
 def uv_cases() -> list[dict]:
@@ -256,8 +281,10 @@ def uv_cases() -> list[dict]:
         "registry-other-index-and-url": uv_lock("1.0.1", registry="https://evil.example/simple",
                                                 url_prefix="https://evil.example/packages/aa/bb/" + "0" * 64),
         "name-changed": uv_lock("1.0.1", name="evil"),
+        "root-dependency-added": uv_lock("1.0.1", digest="1", folder="cc/dd", six=True),  # V6: uv.lock only, pyproject.toml unchanged
     }
-    return [case("uv", "uv.lock", key, base, head, "F2" if key.startswith(("wheel", "sdist")) else "", pyproject=UV_PYPROJECT)
+    return [case("uv", "uv.lock", key, base, head, "F2" if key.startswith(("wheel", "sdist")) else "V6" if key.startswith("root-dependency") else "",
+                 pyproject=UV_PYPROJECT)
             for key, head in heads.items()]
 
 
@@ -456,6 +483,9 @@ def read_uv(lock: str, pyproject: str) -> dict:
 
 def build() -> dict:
     tools = tool_versions()
+    from pip._internal.utils.filetypes import ARCHIVE_EXTENSIONS
+    if set(ARCHIVE_EXTENSIONS) != set(PIP_ARCHIVE_EXTENSIONS):
+        raise SystemExit(f"pip {tools['pip']} lists archive extensions {sorted(ARCHIVE_EXTENSIONS)}: update PIP_ARCHIVE_EXTENSIONS")
     cases = {}
     npm_jobs = []
     for c in CASES:

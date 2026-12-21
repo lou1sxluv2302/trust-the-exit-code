@@ -114,10 +114,10 @@ class GateAgreesWithToolsTest(unittest.TestCase):
     def test_the_proof_cases_exist_and_the_tools_read_them_differently(self) -> None:
         """Each past finding has cases, and for each the tool really reads the head differently: else the test above
         could not fail on the bug it was written for."""
-        for note in ("F1", "F2", "F5"):
+        for note in ("F1", "F2", "F5", "V3", "V4", "V6"):  # V3 npm dist-tags, V4 pip archive extensions, V6 a uv root dependency
             hits = {i: c for i, c in CASES.items() if c["note"] == note}
-            self.assertGreaterEqual(len(hits), 3, f"{note}: too few cases")
-            for tool in ({"F1": {"pip"}, "F2": {"npm", "uv"}, "F5": {"pip", "npm"}}[note]):
+            self.assertGreaterEqual(len(hits), 1 if note == "V6" else 3, f"{note}: too few cases")
+            for tool in ({"F1": {"pip"}, "F2": {"npm", "uv"}, "F5": {"pip", "npm"}, "V3": {"npm"}, "V4": {"pip"}, "V6": {"uv"}}[note]):
                 differing = [i for i, c in hits.items() if c["tool"] == tool and difference(c)]
                 self.assertTrue(differing, f"{note}: no {tool} case the tool reads as a change beyond versions")
 
@@ -142,10 +142,12 @@ class VersionStepSeesTheSwapsTest(unittest.TestCase):
                                                     "ecosystem": ecosystem}], "advisories": []}
         return pack(old, "1.0.0"), pack(new, "1.0.1")
 
-    def test_the_swap_cases_exist_and_the_content_rules_alone_let_them_through(self) -> None:
-        for case_id in ("uv:name-changed", "npm:key-renamed"):
-            case = CASES[case_id]
-            self.assertEqual(gate.content_problems(case["name"], case["base"], case["head"]), [], case_id)
+    def test_the_swap_cases_exist_and_only_the_version_step_refuses_the_npm_one(self) -> None:
+        case = CASES["npm:key-renamed"]
+        self.assertEqual(gate.content_problems(case["name"], case["base"], case["head"]), [], "npm:key-renamed")
+        # Q8: the project's own entry of the uv.lock names the new package, so the content rules refuse that swap as well
+        case = CASES["uv:name-changed"]
+        self.assertTrue(any("dependencies changed" in p for p in gate.content_problems(case["name"], case["base"], case["head"])))
 
     def test_a_package_swapped_for_another_name_is_refused_by_the_version_step(self) -> None:
         for path, ecosystem in (("uv.lock", "PyPI"), ("package-lock.json", "npm")):
