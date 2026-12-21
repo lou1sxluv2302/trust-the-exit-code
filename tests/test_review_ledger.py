@@ -155,14 +155,14 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(2, done.returncode, done.stdout)
         self.assertIn("noloop.md", done.stderr)
 
-    def test_with_loop_a_record_without_a_loop_line_is_skipped_with_a_note(self) -> None:
+    def test_with_loop_a_record_without_a_loop_line_exits_2_naming_it(self) -> None:
+        # Fails closed: the record could be the named loop's last round, so skipping it could turn a blocker into
+        # "converged" (owner decision 2026-12-21: narrow the ledger so nothing is skipped silently).
         self.record("noloop", "round: 1", "finding k | blocker | open | e", loop=None)
         self.record("mine", "round: 1", "finding z | nit | open | e")
         done = self.run_script("--loop", "t")
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("skipped 1 record", done.stderr)
-        self.assertIn("noloop.md", done.stderr)
-        self.assertNotIn("k:", done.stdout)
+        self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+        self.assertIn("noloop.md", done.stdout + done.stderr)
 
     def test_a_broken_record_of_another_loop_does_not_change_the_exit_code(self) -> None:
         self.record("mine", "round: 1", "finding z | nit | open | e")

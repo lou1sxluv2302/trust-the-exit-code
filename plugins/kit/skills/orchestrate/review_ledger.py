@@ -9,8 +9,8 @@ as the branch name) and `--loop NAME` reads only the records whose loop line is 
 loop name found with its round count and exits 0 (2 when there is none).
 With `--loop` a record is selected by its `loop:` lines alone, and only the selected records are parsed: a record of
 another loop that is valid UTF-8 but malformed never changes the exit code (stderr says `skipped N records of other
-loops`), and a record with ledger lines but no loop line is skipped with a stderr note naming it. Without `--loop` every
-record is read: one with ledger lines and no loop line is exit 2.
+loops`). A record with ledger lines but no loop line is exit 2 naming it, with or without `--loop`: it could be a
+round of the named loop. Without `--loop` every record is read.
 
 Fails closed (owner decision, 2026-12-21). The script does not try to read every way a ledger line may be dressed; it
 reads the plain forms and stops on anything it cannot be sure of:
@@ -233,8 +233,10 @@ def load(paths: list[Path], only: str | None = None) -> tuple[dict[str, list[dic
             if only not in names:
                 if names - {""}:
                     other.append(path)
-                elif any(kind != "loop" for kind, _, _ in entries):
-                    unnamed.append(path)
+                    continue
+                if any(kind != "loop" for kind, _, _ in entries):
+                    raise LedgerError(f"{path}: has ledger lines but no `loop: <name>` line (it could be a round of the "
+                                      "named loop, so it is never skipped): add the loop line")
                 continue
         record = parse_record(path, entries)
         if record:
