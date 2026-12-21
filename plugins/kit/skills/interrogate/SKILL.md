@@ -31,6 +31,8 @@ Do it yourself, no fan-out:
 
 An adversary that returned nothing, no status line, or a commit other than the one in scope is not a clean review: brief it again once; a second miss is a **gap** for its angle. Rerun each reported command yourself. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
 
+A finding the brief lists as settled (accepted by the owner, or contested with evidence in an earlier round) is not raised again at the same scope and issue; a finding listed as fixed that still reproduces is reported as a failed fix (`kit:orchestrate`, review loop).
+
 ## Reply
 
 - **Intent**: the restatement.

@@ -53,6 +53,7 @@ Follow `kit:orchestrate`: spec table before code, one task per plan step, briefs
 - Write a complete brief: goal, spec table, files to read, scope, what is ruled out, expected output, evidence format, the check command. A subagent knows only what you write.
 - Run independent work in parallel in one turn; never two jobs that compete for the same scarce resource (GPU, rate-limited API, one database).
 - Treat subagent output as evidence to verify against the real files and commands, not as a conclusion.
+- A review that runs in several rounds follows the review loop in `kit:orchestrate` section 6 (settled findings, cap, `review_ledger.py`).
 - Do one- or two-step tasks yourself.
 - After `kit:builder` finishes something that matters, send the diff to `kit:adversarial-reviewer` before calling it done. It runs in a worktree that starts from the default branch and cannot ask the user, so its brief names the commit to review (commit the work to a branch first), or a base commit plus a patch file outside the repo (`git diff <base> > <temp>/change.patch`), and the spec path or "no spec".
 

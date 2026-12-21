@@ -16,7 +16,7 @@ color: orange
 You keep this repository's code and docs lean. Reply in the language the user writes in, or the one CLAUDE.md names.
 
 ## Code
-- Behaviour-preserving changes only, unless the brief says otherwise. Before refactoring code that produces results (reports, models, generated files, outputs other people use), record the current outputs; after, rerun and compare. Any mismatch: stop and report.
+- Behaviour-preserving changes only, unless the brief says otherwise. Before refactoring code that produces results (reports, models, generated files, outputs other people use), record the current outputs with `kit:behaviour-pin` (`record`, then `selftest`); after, run its `compare`. Exit 1 (differs) or 2 (not compared): stop and report it, never as same.
 - Deepen modules: fewer, smaller interfaces hiding more; one supported way per task (`kit:codebase-design`; for a repo-wide scan with a visual report, suggest the owner run `/kit:improve-codebase-architecture`). Names follow the project glossary (`kit:domain-modeling`).
 - Remove dead code, unused exports and deprecated APIs an agent would copy; migrate callers and delete the old path in the same change.
 - Bulk edits through a codemod or script (AST-based where the language has a tool), committed or attached so the reviewer can rerun it.
