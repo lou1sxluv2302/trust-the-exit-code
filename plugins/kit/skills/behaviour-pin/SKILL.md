@@ -30,3 +30,9 @@ pin.py writes nothing in the project work tree. Its only writes are the pin, in 
 - **Exit 2**: could not run (no pin, command not found, unreadable pin, a different command than the pinned one, a timeout, a bad `--timeout`, a pin written by another version (record it again with `--replace`), an internal error, a pin that exists without `--replace`, not a git repository, a `kit-pins` or pin folder that is a symlink or junction, or an unstable record). Say "not compared" and the reason; never report it as same or as passed.
 
 Not covered: output the command does not print (files it writes and does not print, databases, network calls). Say so in the report when the change touches them.
+
+## Known limitations
+
+- A background process the pinned command starts can swap the pin folder for a link between pin.py's last check and its writes. The command already runs with your rights; pin.py checks the folder before the run and again after it, not during.
+- Two lines that differ only after their 200th character print the same: the exit code still says differs; run the command again to see the full output.
+- Bare CR line endings against LF are reported as differing, but the printed lines look the same.
