@@ -22,9 +22,9 @@ unless all hold:
     ignored, is a dependency manifest or lockfile, matched case-sensitively on the file name in any directory, and none
     is a submodule (mode 160000);
   - only three kinds of file can merge: `package.json` with `package-lock.json`, `pyproject.toml` with `uv.lock`, and
-    `requirements*.txt` (`MERGEABLE`). A pull request that touches any other dependency file (`NEVER_MERGED`: Cargo,
+    `requirements*.txt` (`JUDGED_NAMES`). A pull request that touches any other dependency file (`UNJUDGED_NAMES`: Cargo,
     Poetry, Pipfile, Composer, Go modules, Gemfile, yarn, pnpm) refuses naming the file, and so does an added or
-    renamed manifest or lockfile. A `[tool.poetry]` table is no declaration, so a Poetry pin never merges here;
+    renamed manifest or lockfile. A `[tool.poetry]` table is no declaration, so a Poetry pin never gets a `mergeable` verdict here;
   - default deny: the pull request's only effect is changing version numbers. A manifest is compared as parsed data
     (`package.json`, `pyproject.toml`) or by lines (`requirements*.txt`) and equals its base once every version
     specifier is masked, so adding, removing or renaming a package, any change to extras, markers, aliases, dist-tags,
@@ -34,7 +34,8 @@ unless all hold:
     pip and uv a list of comparators over ASCII digits; a name that ends in an archive extension of pip, npm or uv
     (`.tgz`, `.tbz`, `.tar.lz` ...) is a file and never one. A leading UTF-8 byte order mark of a manifest is dropped on
     both sides, as npm, pip and uv do. A lockfile entry is compared whole, field by field, with its base entry
-    (`MASKED_FIELDS` is the one table of what may differ, per kind): the project's own entry (`packages[""]`, the
+    (the table in the comment above `MASKED_FIELDS` says what may differ, per kind; `MASKED_FIELDS` holds the field names, except npm's
+    `version`, `integrity` and `resolved`, which `npm_fields` handles): the project's own entry (`packages[""]`, the
     `editable` or `virtual` package) and every entry whose version did not change equal their base in every field once
     version numbers are masked; an entry whose version changed differs only in the fields that move with the version
     (npm `version`, `integrity`, the version part of `resolved`; uv `version` and the version, hash, size and upload
@@ -62,11 +63,18 @@ unless all hold:
   - `gh pr checks` reports at least one check, none failed, was cancelled or is in an unknown state, at least one
     passed (skipped checks alone are not a pass), waiting up to 30 minutes while some are pending (not waited for when
     something else already refused);
-  - a changed `package.json` or `pyproject.toml` whose folder has a `package-lock.json` or `uv.lock` comes with a change
-    of that lockfile (a manifest alone would leave the lockfile the tools install from unjudged);
+  - a changed `package.json` or `pyproject.toml` comes with a change of the lockfile that governs it: the `package-lock.json`
+    or `uv.lock` in its folder (in either commit) or, for an npm workspace, a `package-lock.json` of a folder above it that
+    lists it under `packages`. No governing lockfile, or a `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock` or `Pipfile.lock`
+    beside or above it (kinds the gate does not judge), refuses. Exception: a `pyproject.toml` whose only change is in
+    `build-system.requires` (uv.lock does not record build requirements; proven with uv 0.13.13). The equivalent npm
+    `overrides` change is not proven and still needs the lockfile;
+  - the head of the pull request, read again with `gh pr view` after the wait for checks and after the check command, is
+    still the judged commit (a push in between refuses: "the pull request head moved while the gate waited");
   - a new `package-lock.json` entry under `node_modules/<name>` names the same package in its `name` field, if it has one.
 On success it prints `mergeable: pull request <n> at <head sha>` and the owner merges by hand. Exit 0 mergeable, 1 refused
-(every reason is printed), 2 could not run (no git, not in a checkout, no gh
+(every reason is printed; a could-not-run that happens beside a reason is not printed: the reason decides, exit 1), 2 could
+not run, when nothing refused (no git, not in a checkout, no gh
 outside the checkout, not signed in, not GitHub, no osv-scanner, no shell for the check command, a diff or a scan that
 could not be read, a base commit or `origin/<default>` that is not fetched, a wait setting that is not a finite
 non-negative number, data from gh or git of a shape this script does not expect).
@@ -329,7 +337,7 @@ def check_files(files: list[str], submodules: list[str] = ()) -> None:
 # Default deny. A manifest with every version specifier masked equals its base; a lockfile entry's download URL with its
 # version masked equals its base entry's, an entry new to a lockfile uses only its ecosystem's canonical registry URL
 # and a hash changes only together with its version. The kinds with a rule are the keys of DECLARATIONS and LOCKFILES
-# plus the line-based ones below; every other kind on the allowlist never merges here.
+# plus the line-based ones below; every other kind on the allowlist never gets a `mergeable` verdict here.
 
 NO = "more than version numbers"
 
@@ -424,7 +432,7 @@ npm_map = map_masker(npm_value)
 
 # Where the version specifiers of each manifest are: (key path, `*` for any one key (a group name); how to mask what is
 # there). Everything else, a section that names no version included, is compared as it is. A `[tool.poetry]` table is not
-# a declaration: poetry.lock never merges, so a pyproject.toml of a Poetry project changing alone refuses.
+# a declaration: poetry.lock never gets a `mergeable` verdict, so a pyproject.toml of a Poetry project changing alone refuses.
 DECLARATIONS = {
     "package.json": [(("dependencies",), npm_map), (("devDependencies",), npm_map), (("optionalDependencies",), npm_map),
                      (("peerDependencies",), npm_map), (("overrides",), npm_map), (("resolutions",), npm_map),
@@ -854,11 +862,11 @@ def uv_problems(old_data: dict, new_data: dict) -> list[str]:
 
 
 LOCKFILES = {"package-lock.json": (json.loads, npm_problems), "uv.lock": (tomllib.loads, uv_problems)}
-MERGEABLE = ("package.json", "pyproject.toml", "requirements*.txt", *LOCKFILES)
-# every other dependency file: on the allowlist (so the refusal names the file), never merged here
-NEVER_MERGED = ("Cargo.toml", "Cargo.lock", "poetry.lock", "Pipfile", "Pipfile.lock", "composer.json", "composer.lock", "go.mod",
+JUDGED_NAMES = ("package.json", "pyproject.toml", "requirements*.txt", *LOCKFILES)
+# every other dependency file: on the allowlist (so the refusal names the file), never given a `mergeable` verdict
+UNJUDGED_NAMES = ("Cargo.toml", "Cargo.lock", "poetry.lock", "Pipfile", "Pipfile.lock", "composer.json", "composer.lock", "go.mod",
                 "go.sum", "Gemfile", "Gemfile.lock", "yarn.lock", "pnpm-lock.yaml")
-ALLOWED_NAMES = (*MERGEABLE, *NEVER_MERGED)
+ALLOWED_NAMES = (*JUDGED_NAMES, *UNJUDGED_NAMES)
 
 
 # --- one entry point per file ------------------------------------------------------------------------------------------
@@ -870,9 +878,9 @@ def content_problems(name: str, before: str | None, after: str | None) -> list[s
     if manifest:  # npm, pip and uv read a file that starts with a UTF-8 byte order mark as if it had none
         before, after = (t.removeprefix("\ufeff") if t is not None else None for t in (before, after))
     if not manifest and name not in LOCKFILES:
-        return ["no content rule for this kind of file, so it is not merged automatically (the owner reviews it)"]
+        return ["no content rule for this kind of file, so the gate gives no `mergeable` verdict for it (the owner reviews it)"]
     if before is None:
-        return [f"{'a manifest' if manifest else 'a lockfile'} the pull request adds is never merged automatically "
+        return [f"{'a manifest' if manifest else 'a lockfile'} the pull request adds never gets a `mergeable` verdict "
                 "(the owner reviews it)"]
     try:
         if name in DECLARATIONS:
@@ -908,20 +916,75 @@ def check_contents(root: Path, base: str, head: str, pairs: list[tuple[str | Non
 
 
 LOCKFILE_OF = {"package.json": "package-lock.json", "pyproject.toml": "uv.lock"}  # the lockfile the tool installs from
+# lockfiles of a kind this gate has no content rule for: one beside or above a changed manifest leaves what is installed unjudged
+UNJUDGED_LOCKFILES = ("yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Pipfile.lock")
+
+
+def only_build_requires_changed(root: Path, base: str, head: str, path: str) -> bool:
+    """A pyproject.toml whose only difference is in `build-system.requires`: uv.lock does not record build requirements
+    (real uv 0.13.13: `uv lock` after such a bump leaves uv.lock byte for byte), so it need not change."""
+    if path.rsplit("/", 1)[-1] != "pyproject.toml":
+        return False
+    try:
+        both = []
+        for sha in (base, head):
+            text = show_blob(root, sha, path) if git(root, "cat-file", "-e", f"{sha}:{path}").returncode == 0 else None
+            data = load_manifest("pyproject.toml", text.removeprefix("\ufeff") if text is not None else None)
+            if isinstance(data.get("build-system"), dict):
+                data["build-system"].pop("requires", None)
+            both.append(data)
+    except ValueError:
+        return False
+    return both[0] == both[1]
 
 
 def check_lockfiles_move_with_manifests(root: Path, base: str, head: str, paths: list[str]) -> None:
-    """A changed manifest whose folder has a lockfile of its kind (in either commit) comes with a change of that lockfile:
-    the manifest rules judge the specifiers, the lockfile rules and the version step judge what is installed."""
-    changed, alone = set(paths), []
+    """A changed `package.json` or `pyproject.toml` comes with a change of the lockfile that governs it: the manifest
+    rules judge the specifiers, the lockfile rules and the version step judge what is installed. The governing lockfile
+    is the `package-lock.json` / `uv.lock` in its folder (in either commit) or, for npm workspaces, a `package-lock.json`
+    of a folder above it that lists it under `packages`. None found, or a lockfile of a kind the gate does not judge
+    (`UNJUDGED_LOCKFILES`) beside or above it, refuses. The one exception: `build-system.requires` alone."""
+    def exists(sha: str, rel: str) -> bool:
+        return git(root, "cat-file", "-e", f"{sha}:{rel}").returncode == 0
+
+    def listed(lock: str, rel: str) -> bool:
+        for sha in (base, head):
+            if exists(sha, lock):
+                try:
+                    packages = json.loads(show_blob(root, sha, lock) or "").get("packages")
+                except (ValueError, AttributeError):
+                    continue
+                if isinstance(packages, dict) and rel in packages:
+                    return True
+        return False
+
+    changed, problems = set(paths), []
     for path in paths:
         name = path.rsplit("/", 1)[-1]
-        lock = path[:len(path) - len(name)] + LOCKFILE_OF.get(name, "")
-        if name in LOCKFILE_OF and lock not in changed and any(
-                git(root, "cat-file", "-e", f"{sha}:{lock}").returncode == 0 for sha in (base, head)):
-            alone.append(f"{path}: changes without {lock}, which sits beside it, so what is installed is not judged")
-    if alone:
-        raise Refused("a manifest changed alone:\n  " + "\n  ".join(alone))
+        if name not in LOCKFILE_OF or only_build_requires_changed(root, base, head, path):
+            continue
+        folder = path[:len(path) - len(name)].rstrip("/")
+        parts = folder.split("/") if folder else []
+        above = ["/".join(parts[:n]) for n in range(len(parts), -1, -1)]  # the folder itself, then each one above it
+        join = lambda directory, file: f"{directory}/{file}" if directory else file  # noqa: E731
+        unjudged = [join(d, f) for d in above for f in UNJUDGED_LOCKFILES if exists(base, join(d, f)) or exists(head, join(d, f))]
+        if unjudged:
+            problems.append(f"{path}: {unjudged[0]} sits beside or above it, a kind of lockfile this gate does not judge, "
+                            "so what is installed is not judged")
+            continue
+        own = join(folder, LOCKFILE_OF[name])
+        governing = [own] if exists(base, own) or exists(head, own) else []
+        if not governing and name == "package.json":
+            governing = [join(d, "package-lock.json") for d in above[1:]
+                         if listed(join(d, "package-lock.json"), folder[len(d) + 1:] if d else folder)]
+        if not governing:
+            problems.append(f"{path}: changes without a lockfile that governs it ({LOCKFILE_OF[name]} in its folder"
+                            + (" or one above it that lists it as a workspace" if name == "package.json" else "")
+                            + "), so what is installed is not judged")
+        problems += [f"{path}: changes without {lock}, which governs it, so what is installed is not judged"
+                     for lock in governing if lock not in changed]
+    if problems:
+        raise Refused("a manifest changed alone:\n  " + "\n  ".join(problems))
 
 
 def git_bash() -> str | None:
@@ -1160,6 +1223,17 @@ def require_checkout(root: Path, head_sha: str, after_check: bool = False) -> No
                       + " (the uncommitted changes to tracked files)")
 
 
+def require_same_head(gh: str, number: str, head_sha: str) -> None:
+    """GitHub still names `head_sha` as the pull request's head. Read again after the wait for checks and after the check
+    command: a push in between would leave a verdict that names a head the checks did not belong to."""
+    pr = gh_json(gh, "pr", "view", number, "--json", "headRefOid")
+    now = pr.get("headRefOid") if isinstance(pr, dict) else None
+    if not isinstance(now, str) or not now:
+        raise CouldNotRun("`gh pr view` did not give the head commit again")
+    if now != head_sha:
+        raise Refused(f"the pull request head moved while the gate waited: judged {head_sha[:12]}, now {now[:12]}")
+
+
 def judged(reasons: list[str], unknown: list[CouldNotRun], work, *args) -> bool:
     """Run one judgement; a refusal is one more reason, a failure to read what it needs is kept for the end (it only
     matters when nothing else refused). True when it found no reason."""
@@ -1174,7 +1248,7 @@ def judged(reasons: list[str], unknown: list[CouldNotRun], work, *args) -> bool:
 
 
 def gate(number: str) -> str:
-    """The verdict line when the pull request is mergeable; Refused with every reason otherwise. Nothing is merged."""
+    """The verdict line when the pull request is mergeable; Refused with every reason otherwise."""
     wait, poll = seconds("VULN_MERGE_WAIT_S", WAIT_S), seconds("VULN_MERGE_POLL_S", POLL_S)
     gh, _, root = resolve_tools()
     if run([gh, "auth", "status"]).returncode != 0:
@@ -1218,12 +1292,14 @@ def gate(number: str) -> str:
 
     judged(reasons, unknown, versions_step)
     if not reasons:  # a refused pull request is not waited for
-        judged(reasons, unknown, wait_for_checks, gh, number, wait, poll)
+        if judged(reasons, unknown, wait_for_checks, gh, number, wait, poll):
+            judged(reasons, unknown, require_same_head, gh, number, head_sha)
     if not reasons and unknown:
         raise unknown[0]
     if not reasons:  # last: this is code of the repository; it can only add a reason
         judged(reasons, unknown, run_check_command, command[0], root)
         judged(reasons, unknown, require_checkout, root, head_sha, True)
+        judged(reasons, unknown, require_same_head, gh, number, head_sha)
         if not reasons and unknown:
             raise unknown[0]
     if reasons:

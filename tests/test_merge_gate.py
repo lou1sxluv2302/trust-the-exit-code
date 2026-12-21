@@ -51,7 +51,11 @@ if head == ["repo", "view"]:
         sys.exit(1)
     print(json.dumps(cfg["repo"]))
 elif head == ["pr", "view"]:
-    print(json.dumps(cfg["pr"]))
+    views = sum(1 for c in calls if c[:2] == ["pr", "view"]) + 1  # this is view number `views`
+    pr = dict(cfg["pr"])
+    if cfg.get("head_moves_at_view") and views >= cfg["head_moves_at_view"]:
+        pr["headRefOid"] = "f" * 40  # someone pushed: GitHub now names another head
+    print(json.dumps(pr))
 elif head == ["pr", "checks"]:
     seen = sum(1 for c in calls if c[:2] == ["pr", "checks"])
     polls = cfg["checks"]
@@ -75,6 +79,26 @@ text = bytes.fromhex(version[2:]).decode("utf-8").replace("{ROOT}", root.replace
 sys.stdout.write(text)
 sys.exit(1 if any(p.get("vulnerabilities") for r in json.loads(text)["results"] for p in r["packages"]) else 0)
 '''
+
+PKG = '{"name": "a", "dependencies": {"left": "%s"}}\n'
+PYPRJ = '[project]\nname = "a"\nversion = "0"\ndependencies = ["left>=%s"]\n'
+
+
+def npm_lock_text(version: str, workspace: bool = False) -> str:
+    """A small package-lock.json whose `left` is at `version` and whose project entry (and, with `workspace`, the entry of
+    the workspace `packages/x`) asks for ^<version>."""
+    packages = {"": {"name": "a", "dependencies": {"left": f"^{version}"}},
+                "node_modules/left": {"version": version, "resolved": f"https://registry.npmjs.org/left/-/left-{version}.tgz",
+                                      "integrity": "sha512-" + version}}
+    if workspace:
+        packages["packages/x"] = {"name": "x", "version": "1.0.0", "dependencies": {"left": f"^{version}"}}
+    return json.dumps({"lockfileVersion": 3, "packages": packages}) + "\n"
+
+
+NPM_LOCK_BASE = npm_lock_text("1.0.0")
+UV_LOCK_BASE = ('version = 1\nrequires-python = ">=3.9"\n\n[[package]]\nname = "idna"\nversion = "3.6"\n'
+                'source = { registry = "https://pypi.org/simple" }\n')
+UV_LOCK_HEAD = UV_LOCK_BASE.replace("3.6", "3.7")
 
 CLAUDE = "# Project\n\nCheck everything: `exit 0`\n"
 OPT_OUT = "Dependency PRs: no auto-merge"
@@ -241,13 +265,14 @@ class GateTest(unittest.TestCase):
         self.make(base=(("package-lock.json", "left", base_version, ()),), head=head, **kw)
         return self.run_gate()
 
-    # --- the merge ---------------------------------------------------------------------------------------------
+    # --- the verdict ---------------------------------------------------------------------------------------------
 
     def test_all_conditions_met_reports_mergeable_and_makes_no_merge_call(self) -> None:
         self.make()
         r = self.run_gate()
         self.assertMergeable(r)
-        self.assertEqual(self.gh_calls()[-1][:2], ["pr", "checks"], "only reads, none of them a merge")
+        # the head is read once more after the checks, so the last call is a `pr view`
+        self.assertEqual(self.gh_calls()[-1][:2], ["pr", "view"], "only reads, none of them a merge")
 
     # --- CLAUDE.md on the default branch ---------------------------------------------------------------------------
 
@@ -483,9 +508,11 @@ class GateTest(unittest.TestCase):
         base = {"web/package-lock.json": "{}\n", "api/requirements-dev.txt": "a==1.0.0\n", "svc/go.sum": "",
                 "Cargo.lock": "version = 3\n", "uv.lock": "version = 1\n", "package.json": '{"dependencies": {"a": "1"}}',
                 "a/b/pyproject.toml": '[project]\ndependencies = ["a==1.0.0"]\n', "go.mod": "module m\n",
+                "package-lock.json": NPM_LOCK_BASE, "a/b/uv.lock": UV_LOCK_BASE,
                 "Pipfile": '[packages]\na = "==1.0.0"\n', "composer.lock": "{}\n"}
         head = {**base, "api/requirements-dev.txt": "a==1.0.1\n", "package.json": '{"dependencies": {"a": "1.1"}}',
-                "a/b/pyproject.toml": '[project]\ndependencies = ["a==1.0.1"]\n'}
+                "a/b/pyproject.toml": '[project]\ndependencies = ["a==1.0.1"]\n',
+                "package-lock.json": npm_lock_text("1.0.1"), "a/b/uv.lock": UV_LOCK_HEAD}
         self.make(base_files=base, head_files={k: v for k, v in head.items() if base[k] != v})
         r = self.run_gate()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -497,15 +524,25 @@ class GateTest(unittest.TestCase):
 
     # --- a changed manifest keeps everything outside its dependency declarations ------------------------------------
 
-    def manifest(self, path: str, before: str, after: str) -> subprocess.CompletedProcess:
+    def manifest(self, path: str, before: str, after: str, lock: bool = True,
+                 base_files: dict | None = None) -> subprocess.CompletedProcess:
+        """The pull request changes `path` from `before` to `after`. A manifest comes with the lockfile that governs it
+        changing too (`lock=False` leaves that out, to test the rule that asks for it); `base_files` are other files of the base."""
         self.fresh()
-        self.make(base_files={path: before}, head_files={path: after})
+        base, head = dict(base_files or {}), {path: after}
+        base[path] = before
+        name = path.rsplit("/", 1)[-1]
+        if lock and name in ("package.json", "pyproject.toml"):
+            beside = path[:len(path) - len(name)] + ("package-lock.json" if name == "package.json" else "uv.lock")
+            base[beside], head[beside] = ((NPM_LOCK_BASE, npm_lock_text("1.0.1")) if name == "package.json"
+                                          else (UV_LOCK_BASE, UV_LOCK_HEAD))
+        self.make(base_files=base, head_files=head)
         return self.run_gate()
 
     PACKAGE = '{"name": "app", "scripts": {"test": "jest"}, "dependencies": {"left": "1.0.0"}}'
     PYPROJECT = '[project]\nname = "app"\ndependencies = ["left==1.0.0"]\n[tool.pytest]\naddopts = "-q"\n'
 
-    def test_a_dependency_version_change_in_each_manifest_merges(self) -> None:
+    def test_a_dependency_version_change_in_each_manifest_is_mergeable(self) -> None:
         for path, before, after in (
                 ("package.json", self.PACKAGE, self.PACKAGE.replace("1.0.0", "1.0.1")),
                 ("pyproject.toml", self.PYPROJECT, self.PYPROJECT.replace("1.0.0", "1.0.1"))):
@@ -596,7 +633,7 @@ class GateTest(unittest.TestCase):
         self.make(base_files={"package.json": '{"scripts": {"test": "jest"}}'}, head_files={"package.json": None})
         self.assertRefused(self.run_gate(), "package.json: changes more than version numbers: scripts")
 
-    def test_a_renamed_manifest_is_never_merged_whatever_its_content(self) -> None:
+    def test_a_renamed_manifest_is_never_mergeable_whatever_its_content(self) -> None:
         self.fresh()
         long = json.dumps({"name": "app", "version": "1.0.0", "description": "a long enough file for rename detection",
                            "scripts": {"test": "jest", "lint": "eslint .", "build": "tsc"}, "license": "MIT"}, indent=2)
@@ -647,26 +684,100 @@ class GateTest(unittest.TestCase):
                                          lock("registry.npmjs.org", "sha512-b")),
                            "left 1.0.0: an entry that keeps its version changes more than version numbers: integrity")
 
-    def test_a_lockfile_kind_without_a_content_rule_never_merges_automatically(self) -> None:
+    def test_a_lockfile_kind_without_a_content_rule_is_never_mergeable(self) -> None:
         for path in ("yarn.lock", "pnpm-lock.yaml", "Gemfile.lock", "Gemfile", "app/Cargo.toml", "Cargo.lock", "poetry.lock",
                      "Pipfile.lock", "go.mod", "composer.lock"):
             with self.subTest(path=path):
                 self.assertRefused(self.manifest(path, "a\n", "b\n"), f"{path}: no content rule for this kind of file")
 
-    def test_a_version_bump_in_build_system_requires_merges(self) -> None:
-        before = '[build-system]\nrequires = ["setuptools>=61"]\nbuild-backend = "setuptools.build_meta"\n'
-        r = self.manifest("pyproject.toml", before, before.replace("61", "62"))
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertRefused(self.manifest("pyproject.toml", before, before.replace("setuptools.build_meta", "evil")),
+    BUILD = '[build-system]\nrequires = ["setuptools>=61"]\nbuild-backend = "setuptools.build_meta"\n'
+
+    def test_a_version_bump_in_build_system_requires_is_mergeable_without_a_lockfile_change(self) -> None:
+        # uv.lock does not record build requirements (real uv 0.13.13: `uv lock` after such a bump leaves it byte for byte),
+        # so a uv.lock beside it that cannot change is no reason to refuse
+        r = self.manifest("pyproject.toml", self.BUILD, self.BUILD.replace("61", "62"), lock=False, base_files={"uv.lock": UV_LOCK_BASE})
+        self.assertMergeable(r)
+        self.assertRefused(self.manifest("pyproject.toml", self.BUILD, self.BUILD.replace("setuptools.build_meta", "evil"), lock=False),
                            "pyproject.toml: changes more than version numbers: build-system.build-backend")
 
-    def test_a_plain_version_bump_in_every_kind_that_can_merge_merges(self) -> None:
+    def test_a_pyproject_bump_of_a_dependency_and_of_build_requires_still_needs_its_lockfile(self) -> None:
+        both = '[build-system]\nrequires = ["setuptools>=%s"]\n\n[project]\nname = "app"\ndependencies = ["left>=%s"]\n'
+        r = self.manifest("pyproject.toml", both % ("61", "1.0"), both % ("62", "1.1"), lock=False, base_files={"uv.lock": UV_LOCK_BASE})
+        self.assertRefused(r, "pyproject.toml: changes without uv.lock")
+
+    def test_an_npm_overrides_bump_still_needs_the_lockfile_to_change(self) -> None:
+        # not proven to leave package-lock.json alone, so it stays refused
+        m = '{"name": "a", "dependencies": {"left": "^1.0.0"}, "overrides": {"x": "%s"}}\n'
+        r = self.manifest("package.json", m % "1.0.0", m % "1.0.1", lock=False, base_files={"package-lock.json": NPM_LOCK_BASE})
+        self.assertRefused(r, "package.json: changes without package-lock.json")
+
+    # --- a changed manifest needs the lockfile that governs it to change too -------------------------------------------
+
+    def test_a_manifest_without_a_governing_lockfile_is_refused(self) -> None:
+        for label, path, text, before, after, extra in (
+                ("npm, no lockfile", "package.json", PKG, "^1.0.0", "^9.0.0", {}),
+                ("pyproject, no lockfile", "pyproject.toml", PYPRJ, "1.0", "9.0", {}),
+                ("npm, lockfile of another folder", "package.json", PKG, "^1.0.0", "^9.0.0", {"other/package-lock.json": NPM_LOCK_BASE})):
+            with self.subTest(label=label):
+                r = self.manifest(path, text % before, text % after, lock=False, base_files=extra)
+                self.assertRefused(r, f"{path}: changes without a lockfile that governs it")
+
+    def test_a_manifest_beside_or_above_a_lockfile_the_gate_does_not_judge_is_refused(self) -> None:
+        for lock_path, path, text, before, after in (
+                ("yarn.lock", "package.json", PKG, "^1.0.0", "^9.0.0"), ("pnpm-lock.yaml", "package.json", PKG, "^1.0.0", "^9.0.0"),
+                ("poetry.lock", "pyproject.toml", PYPRJ, "1.0", "9.0"), ("Pipfile.lock", "pyproject.toml", PYPRJ, "1.0", "9.0"),
+                ("yarn.lock", "packages/x/package.json", PKG, "^1.0.0", "^9.0.0")):  # above: the root of a yarn workspace
+            with self.subTest(lock=lock_path, path=path):
+                r = self.manifest(path, text % before, text % after, base_files={lock_path: "x\n"})
+                self.assertRefused(r, f"{lock_path} sits beside or above it, a kind of lockfile this gate does not judge")
+
+    def test_a_workspace_child_manifest_needs_the_root_lockfile_that_lists_it(self) -> None:
+        root = '{"name": "root", "workspaces": ["packages/x"]}\n'
+        listed = lambda v: npm_lock_text(v, workspace=True)  # noqa: E731
+        child = "packages/x/package.json"
+        files = {"package.json": root}
+        # the root lockfile lists the child and changes: mergeable
+        self.fresh()
+        self.make(base_files={**files, child: PKG % "^1.0.0", "package-lock.json": listed("1.0.0")},
+                  head_files={child: PKG % "^1.0.1", "package-lock.json": listed("1.0.1")})
+        self.assertMergeable(self.run_gate())
+        # the root lockfile lists the child and does not change: refused
+        self.assertRefused(self.manifest(child, PKG % "^1.0.0", PKG % "^9.0.0", lock=False,
+                                         base_files={**files, "package-lock.json": listed("1.0.0")}),
+                           f"{child}: changes without package-lock.json")
+        # the root lockfile does not list the child: nothing governs it
+        self.assertRefused(self.manifest(child, PKG % "^1.0.0", PKG % "^9.0.0", lock=False,
+                                         base_files={**files, "package-lock.json": npm_lock_text("1.0.0")}),
+                           f"{child}: changes without a lockfile that governs it")
+
+    def test_a_manifest_and_its_lockfile_in_a_subfolder_are_mergeable(self) -> None:
+        self.fresh()
+        self.make(base_files={"sub/package.json": PKG % "^1.0.0", "sub/package-lock.json": npm_lock_text("1.0.0")},
+                  head_files={"sub/package.json": PKG % "^1.0.1", "sub/package-lock.json": npm_lock_text("1.0.1")})
+        self.assertMergeable(self.run_gate())
+
+    # --- the head the gate judged is the head the checks belong to -------------------------------------------------
+
+    def test_a_head_that_moves_while_the_gate_waits_for_checks_is_refused(self) -> None:
+        self.make(checks=[[{"name": "ci", "state": "PENDING", "bucket": "pending"}], PASS], head_moves_at_view=2)
+        r = self.run_gate(wait="5", poll="0.1")
+        self.assertRefused(r, "the pull request head moved while the gate waited")
+        self.assertIn(self.head_sha[:12], r.stdout)
+
+    def test_a_head_that_moves_while_the_check_command_runs_is_refused(self) -> None:
+        # view 1 judges, view 2 follows the wait, view 3 follows the check command: only the last one sees the new head
+        self.make(head_moves_at_view=3)
+        self.assertRefused(self.run_gate(), "the pull request head moved while the gate waited")
+
+    def test_a_plain_version_bump_in_every_kind_that_can_be_mergeable_is_mergeable(self) -> None:
         npm = lambda v: json.dumps({"packages": {"node_modules/left": {  # noqa: E731
             "version": v, "resolved": f"https://registry.npmjs.org/left/-/left-{v}.tgz", "integrity": "sha512-" + v}}})
         base = {"package.json": '{"dependencies": {"left": "^1.0.0"}}', "package-lock.json": npm("1.0.0"),
-                "requirements.txt": "left==1.0.0 --hash=sha256:aa\n", "pyproject.toml": '[project]\ndependencies = ["left>=1.0.0"]\n'}
+                "requirements.txt": "left==1.0.0 --hash=sha256:aa\n", "pyproject.toml": '[project]\ndependencies = ["left>=1.0.0"]\n',
+                "uv.lock": UV_LOCK_BASE}
         head = {"package.json": '{"dependencies": {"left": "^1.0.1"}}', "package-lock.json": npm("1.0.1"),
-                "requirements.txt": "left==1.0.1 --hash=sha256:bb\n", "pyproject.toml": '[project]\ndependencies = ["left>=1.0.1"]\n'}
+                "requirements.txt": "left==1.0.1 --hash=sha256:bb\n", "pyproject.toml": '[project]\ndependencies = ["left>=1.0.1"]\n',
+                "uv.lock": UV_LOCK_HEAD}
         self.make(base_files=base, head_files=head)
         r = self.run_gate()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -774,14 +885,14 @@ class GateTest(unittest.TestCase):
         self.cfg["pr"].update(fields)
         return self.run_gate()
 
-    def test_the_pull_request_of_a_dependency_bot_from_the_same_repository_merges(self) -> None:
+    def test_the_pull_request_of_a_dependency_bot_from_the_same_repository_is_mergeable(self) -> None:
         for login in ("app/dependabot", "app/renovate", "dependabot[bot]", "renovate[bot]"):
             with self.subTest(login=login):
                 self.fresh()
                 r = self.gate_with(author={"is_bot": True, "login": login})
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_a_human_on_a_deps_branch_merges(self) -> None:
+    def test_a_human_on_a_deps_branch_is_mergeable(self) -> None:
         r = self.gate_with(author={"is_bot": False, "login": "alice"}, headRefName="deps/GHSA-x-lodash")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
@@ -828,7 +939,7 @@ class GateTest(unittest.TestCase):
                         ("package-lock.json", "newdep", "1.0.0", ())))
         self.assertRefused(self.run_gate(), "newdep in package-lock.json: new to this lockfile")
 
-    def test_a_new_package_beside_a_replaced_version_still_merges(self) -> None:
+    def test_a_new_package_beside_a_replaced_version_is_still_mergeable(self) -> None:
         self.make(head=(("package-lock.json", "lodash", "4.17.16", ()), ("package-lock.json", "newdep", "1.0.0", ())))
         r = self.run_gate()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -1084,7 +1195,7 @@ class GateTest(unittest.TestCase):
     def test_a_manifest_that_changes_without_the_lockfile_beside_it_refuses(self) -> None:
         # pass 7, V3: `^1.0.0` to `^9.0.0` in package.json alone; the scans of the unchanged lockfile see no step
         self.make(base_files=self.npm_files("1.0.0"), head_files={"package.json": self.NPM_MANIFEST % "^9.0.0"})
-        self.assertRefused(self.run_gate(), "package-lock.json, which sits beside it")
+        self.assertRefused(self.run_gate(), "package-lock.json, which governs it")
 
     def test_a_manifest_that_changes_together_with_its_lockfile_is_judged_by_the_other_rules(self) -> None:
         self.make(base_files=self.npm_files("1.0.0"), head_files=self.npm_files("1.0.1"))
@@ -1093,7 +1204,7 @@ class GateTest(unittest.TestCase):
     def test_a_pyproject_that_changes_without_its_uv_lock_refuses(self) -> None:
         toml = '[project]\nname = "a"\nversion = "0"\ndependencies = ["left>=%s"]\n'
         self.make(base_files={"pyproject.toml": toml % "1.0", "uv.lock": "version = 1\n"}, head_files={"pyproject.toml": toml % "9.0"})
-        self.assertRefused(self.run_gate(), "uv.lock, which sits beside it")
+        self.assertRefused(self.run_gate(), "uv.lock, which governs it")
 
     def test_a_requirements_file_has_no_lockfile_to_move_with(self) -> None:
         self.make(base_files={"requirements.txt": "left==1.0.0\n"}, head_files={"requirements.txt": "left==1.0.1\n"})
@@ -1550,7 +1661,7 @@ class LockEntriesTest(ContentCase):
                     **(more or {})}
         return json.dumps({"name": "app", "version": "1.0.0", "lockfileVersion": 3, "requires": True, **(header or {}), "packages": packages})
 
-    def test_a_plain_npm_bump_merges(self) -> None:
+    def test_a_plain_npm_bump_is_mergeable(self) -> None:
         base = self.npm_lock()
         bumped = self.npm_lock(left=self.npm_entry("left", "1.0.1", **self.NPM_FIELDS), project={"dependencies": {"left": "^1.0.1"}})
         self.accepts("package-lock.json", base, bumped)
@@ -1691,7 +1802,7 @@ class LockEntriesTest(ContentCase):
                 new = {**self.uv_package("idna", "3.7"), "source": source}
                 self.refuses("uv.lock", self.uv_lock(idna=old), self.uv_lock(idna=new), "idna")
 
-    def test_a_plain_uv_bump_merges(self) -> None:
+    def test_a_plain_uv_bump_is_mergeable(self) -> None:
         bumped = self.uv_package("idna", "3.7")
         bumped["sdist"]["hash"], bumped["wheels"][0]["hash"] = "sha256:new", "sha256:neww"
         self.accepts("uv.lock", self.uv_lock(), self.uv_lock(idna=bumped))
@@ -1876,7 +1987,7 @@ class VersionReadingTest(ContentCase):
         self.assertTrue(merge_gate.is_npm_spec("1.2.3+build.5-x"))
 
 
-class NeverMergedTest(ContentCase):
+class NeverMergeableTest(ContentCase):
     """Only `package.json` with `package-lock.json`, `pyproject.toml` with `uv.lock` and `requirements*.txt` can merge:
     the kinds with a differential test against the real tool (tests/test_gate_vs_tools.py). A pull request that touches
     any other dependency file stays open, whatever the change, and the refusal names the file. One test per kind below."""
@@ -1898,21 +2009,21 @@ class NeverMergedTest(ContentCase):
         "pnpm-lock.yaml": ("lockfileVersion: 9\n", "lockfileVersion: 10\n"),
     }
 
-    def never_merges(self, name: str) -> None:
+    def never_mergeable(self, name: str) -> None:
         base, bump = self.KINDS[name]
         for before, after in ((base, bump), (base, base), (base, None), (None, bump)):
             with self.subTest(before=before, after=after):
                 self.refuses(name, before, after, "no content rule for this kind of file")
 
     def test_a_poetry_dependency_table_of_a_pyproject_is_not_a_declaration(self) -> None:
-        """A Poetry project keeps its pins in poetry.lock, which never merges, so a pyproject.toml of one that changes alone
+        """A Poetry project keeps its pins in poetry.lock, which the gate never judges, so a pyproject.toml of one that changes alone
         is compared as it is: a bump in `[tool.poetry]` refuses (Q9a)."""
         base = '[tool.poetry.dependencies]\nleft = "^1.0.0"\n'
         self.refuses("pyproject.toml", base, base.replace("1.0.0", "1.0.1"), "tool.poetry.dependencies.left")
         group = '[tool.poetry.group.dev.dependencies]\nx = "1.0"\n'
         self.refuses("pyproject.toml", group, group.replace("1.0", "1.1"), "tool.poetry.group.dev.dependencies.x")
 
-    def test_no_parser_of_a_kind_that_never_merges_is_left_in_the_gate(self) -> None:
+    def test_no_parser_of_a_kind_that_is_never_mergeable_is_left_in_the_gate(self) -> None:
         for leftover in ("cargo_entries", "poetry_entries", "pipenv_entries", "composer_entries", "go_mod_problems", "go_sum_problems",
                          "table_masker", "cargo_map", "poetry_map", "pipfile_map", "composer_map", "GO_REQUIRE"):
             self.assertFalse(hasattr(merge_gate, leftover), leftover)
@@ -1920,9 +2031,9 @@ class NeverMergedTest(ContentCase):
         self.assertEqual(set(merge_gate.LOCKFILES), {"package-lock.json", "uv.lock"})
 
 
-for _name in NeverMergedTest.KINDS:
-    setattr(NeverMergedTest, "test_" + _name.replace(".", "_").replace("-", "_").lower() + "_never_merges",
-            lambda self, _name=_name: self.never_merges(_name))
+for _name in NeverMergeableTest.KINDS:
+    setattr(NeverMergeableTest, "test_" + _name.replace(".", "_").replace("-", "_").lower() + "_never_mergeable",
+            lambda self, _name=_name: self.never_mergeable(_name))
 
 
 class LineReaderTest(unittest.TestCase):
