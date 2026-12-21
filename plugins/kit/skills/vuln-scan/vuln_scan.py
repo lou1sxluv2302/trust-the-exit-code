@@ -763,14 +763,14 @@ def emit(stdout: str, stderr: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     try:
-        return scan(argv)
+        return run_scan(argv)
     except Exception as error:  # 1 means "Findings": an unexpected failure must never look like that (tests/test_exit_contract.py)
         reason = f"{type(error).__name__}: {error}".encode("ascii", "backslashreplace").decode("ascii")
         print(f"vuln-scan: not scanned: internal error: {reason}", file=sys.stderr)
         return 2
 
 
-def scan(argv: list[str] | None) -> int:
+def run_scan(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--all-packages", action="store_true")
