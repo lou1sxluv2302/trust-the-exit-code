@@ -755,6 +755,147 @@ class CheckKitTest(unittest.TestCase):
         self.assertFailsWith("malformed sha")
 
 
+    def test_gh_pr_merge_text_in_a_plugin_file_fails(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Run gh pr merge 5.\n")
+        self.assertFailsWith("alpha/SKILL.md: runs or names a pull request merge")
+
+    def test_gh_pr_merge_text_is_found_in_any_plugin_file_and_spacing(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.repo.write("plugins/kit/skills/alpha/run.sh", "gh   pr\tmerge --squash\n")
+        self.assertFailsWith("alpha/run.sh: runs or names a pull request merge")
+
+    def test_gh_pr_merge_text_in_the_merge_script_fails_too(self) -> None:
+        # the gate reports a verdict and never merges: no file is exempt
+        self.repo.write("plugins/kit/skills/vuln-scan/SKILL.md", GOOD_SKILL.format(name="vuln-scan"))
+        self.repo.write("plugins/kit/skills/vuln-scan/merge_gate.py", '"""Runs gh pr merge."""\n')
+        self.assertFailsWith("vuln-scan/merge_gate.py: runs or names a pull request merge")
+
+    def test_gh_pr_merge_evasions_are_found(self) -> None:
+        cases = {
+            "list_form.py": 'subprocess.run(["gh", "pr", "merge", n, "--squash"])\n',
+            "list_multiline.py": 'cmd = [\n    "gh",\n    "pr",\n    "merge",\n]\n',
+            "quoted.sh": 'gh "pr" merge 5 --squash\n',
+            "single_quoted.sh": "gh 'pr' 'merge' 5\n",
+            "continuation.sh": "gh pr \\\n  merge 5 --squash\n",
+            "crlf_continuation.sh": "gh pr \\\r\n  merge 5\n",
+            "powershell.ps1": "gh pr `\n  merge 5\n",
+            "api.sh": "gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=squash\n",
+            "api_split.sh": "gh api \\\n  -X PUT repos/o/r/pulls/5/merge\n",
+            "graphql.sh": "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'\n",
+            "exe.cmd": "gh.exe pr merge 5 --squash\n",
+            "cmd_suffix.cmd": "gh.cmd pr merge 5\n",
+            "exe_list.py": 'subprocess.run(["gh.exe", "pr", "merge", n])\n',
+            "exe_api.sh": "gh.exe api -X PUT repos/o/r/pulls/5/merge\n",
+            # adversarial pass 7, V6
+            "splice_single.sh": "gh pr 'mer''ge' 5\n",
+            "splice_double.sh": 'gh pr "mer""ge" 5\n',
+            "backslash.sh": "gh pr mer\\ge 5\n",
+            "backtick.ps1": "gh pr `merge` 5\n",
+            "global_flag.sh": "gh -R o/r pr merge 5\n",
+            "global_flag_equals.sh": "gh --repo=o/r pr merge 5\n",
+            "env_prefix.sh": "GH_REPO=o/r gh pr merge 5\n",
+            "auto.sh": "gh pr merge --auto 5\n",
+            "api_merges.sh": "gh api repos/o/r/merges -f base=main -f head=x\n",
+            "api_order.sh": "gh api repos/o/r/pulls/5/merge -X PUT\n",
+            "graphql_auto.sh": "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input:{}) {x} }'\n",
+            "global_flag_api.sh": "gh -R o/r api -X PUT repos/o/r/pulls/5/merge\n",
+            "nbsp.sh": "gh\u00a0pr merge 5\n",
+            # adversarial pass 8, F1: flags after `pr`, a continuation inside the word, REST in any client, concatenation
+            "flags_after_pr.sh": "gh pr -R o/r merge 5\n",
+            "long_flag_after_pr.sh": "gh pr --repo o/r merge 5\n",
+            "long_flag_equals_after_pr.sh": "gh pr --repo=o/r merge 5\n",
+            "flag_both_sides.sh": "gh -R o/r pr --squash merge 5\n",
+            "word_continuation.sh": "gh pr mer\\\nge 5\n",
+            "word_continuation_crlf.sh": "gh pr mer\\\r\nge 5\n",
+            "word_continuation_ps.ps1": "gh pr mer`\nge 5\n",
+            "curl.sh": "curl -X PUT -H \"Authorization: Bearer $T\" https://api.github.com/repos/o/r/pulls/5/merge\n",
+            "requests.py": 'requests.put(f"https://api.github.com/repos/{repo}/pulls/{number}/merge", headers=h)\n',
+            "invoke_rest_method.ps1": "Invoke-RestMethod -Method Put -Uri https://api.github.com/repos/o/r/pulls/5/merge\n",
+            "octokit.js": "await octokit.pulls.merge({ owner, repo, pull_number: 5 })\n",
+            "octokit_rest.js": "await octokit.rest.pulls.merge({ owner, repo, pull_number: 5 })\n",
+            "hub_api.sh": "hub api -X PUT repos/o/r/pulls/5/merge\n",
+            "api_endpoint_next_line.sh": "gh api -X PUT\nrepos/o/r/pulls/5/merge\n",
+            "api_merges_next_line.sh": "gh api -X POST\nrepos/o/r/merges\n",
+            "concatenation.py": 'subprocess.run("gh pr " + "merge " + n)\n',
+            "concatenation_in_list.py": 'subprocess.run(["gh", "pr", "mer" + "ge", n])\n',
+            "concatenation_single.ps1": "gh pr 'mer' + 'ge' 5\n",
+            # flags with values in any form, either side of `pr`, and the argv forms of Python, JSON and PowerShell
+            "attached_short_repo.sh": "gh -Ro/r pr merge 5\n",
+            "attached_short_repo_after.sh": "gh pr -Ro/r merge 5\n",
+            "separate_value_before_merge.sh": "gh pr --match-head-commit abc merge 5\n",
+            "separate_value_after_merge.sh": "gh --repo o/r pr merge 5\n",
+            "equals_quoted_value.sh": 'gh pr --subject="fix x" merge 5\n',
+            "equals_single_quoted_value.sh": "gh pr --subject='fix x' merge 5\n",
+            "separate_body.sh": "gh pr --body done merge 5\n",
+            "separate_quoted_body.sh": 'gh pr --body "all done now" merge 5\n',
+            "many_flags.sh": "gh -R o/r pr --subject s --body b --squash merge 5\n",
+            "argv_with_value.py": 'subprocess.run(["gh", "pr", "--subject", subj, "merge", n])\n',
+            "argv_json.json": '["gh", "pr", "--repo", "o/r", "merge", "5"]\n',
+            "powershell_splat.ps1": "& gh @('pr','merge',$n)\n",
+            "powershell_splat_flags.ps1": "& gh @('pr','--repo','o/r','merge',$n)\n",
+        }
+        for name, text in cases.items():
+            with self.subTest(name=name):
+                self.tearDown()  # each case starts from a new repository; the one the last case made is closed
+                self.setUp()
+                self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+                self.repo.write("plugins/kit/skills/alpha/" + name, text)
+                self.assertFailsWith(f"alpha/{name}: runs or names a pull request merge")
+
+    def test_gh_pr_merge_in_a_hidden_folder_of_the_plugin_is_found(self) -> None:
+        # hook templates live under `.claude/` inside a skill; only build output is skipped
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        for folder in (".claude/hooks", ".github/workflows", ".hidden"):
+            with self.subTest(folder=folder):
+                self.repo.write(f"plugins/kit/skills/alpha/templates/{folder}/merge.sh", "gh pr merge 5 --squash\n")
+                self.assertFailsWith(f"templates/{folder}/merge.sh: runs or names")
+
+    def test_gh_pr_merge_in_utf16_with_a_bom_is_found(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        path = self.repo.write("plugins/kit/skills/alpha/run.ps1", "x")
+        path.write_bytes("gh pr merge 5 --squash\r\n".encode("utf-16"))
+        self.assertFailsWith("alpha/run.ps1: runs or names")
+
+    def test_a_file_that_cannot_be_decoded_is_reported_not_skipped(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.repo.write("plugins/kit/skills/alpha/blob.bin", "x").write_bytes(b"gh pr merge\xff\xfe\x80")
+        self.assertFailsWith("alpha/blob.bin: cannot be read as UTF-8")
+
+    def test_gh_pr_merge_in_a_skipped_directory_is_not_scanned(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.repo.write("plugins/kit/skills/alpha/__pycache__/x.pyc", "gh pr merge\n")
+        self.repo.write("plugins/kit/skills/alpha/__pycache__/y.pyc", "ok").write_bytes(b"\xff\xfe\x80")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_ordinary_gh_and_merge_text_is_not_flagged(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha")
+                        + "Run gh pr list, then gh pr view 5. A merge conflict is not a pull request merge.\n"
+                        + "gh api repos/o/r/pulls/5/comments\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_names_that_only_start_with_merge_and_prose_about_the_merge_state_are_not_flagged(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha")
+                        + "Use gh to read the pr merge state, not to change it. See `gh pr view 5 --json mergeStateStatus`.\n"
+                        + "gh pr -R o/r view 5 --json mergeable\n"
+                        + "git merge-base origin/main HEAD, then the merge-queue docs, and git merge main.\n"
+                        + "gh pr checks 5 --repo o/r\nA pull request merge needs a review (gh pr list).\n"
+                        + "gh pr view 5 --json mergeable --jq .mergeable; gh pr list --search merge\n"
+                        + "gh -R o/r pr view 5; echo merge\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_a_word_built_at_run_time_is_a_documented_limit_of_reading_text(self) -> None:
+        # check_kit reads text and does not run code: a variable or a command substitution that builds the word is not found
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.repo.write("plugins/kit/skills/alpha/var.sh", "m=merge; gh pr $m 5\n")
+        self.repo.write("plugins/kit/skills/alpha/subst.sh", "gh pr $(echo merge) 5\n")
+        # a git merge or push is no pull request merge (also documented in the comment of check_no_merge)
+        self.repo.write("plugins/kit/skills/alpha/git.sh", "git checkout main && git merge feature && git push origin main\n")
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_the_real_plugin_has_no_file_that_merges(self) -> None:
+        found = check_kit.check(Path(__file__).resolve().parents[1])
+        self.assertEqual([str(f) for f in found if "pull request merge" in str(f)], [])
+
     def test_prose_lint_skill_without_report_writer_reference_fails(self) -> None:
         self.repo.write("plugins/kit/skills/orchestrate/SKILL.md", GOOD_SKILL.format(name="orchestrate"))
         self.assertFailsWith("must reference kit:prose-lint")

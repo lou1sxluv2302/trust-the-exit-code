@@ -53,3 +53,17 @@ _Avoid_: stop hook, merge gate
 **Review record**:
 A note, kept inside the repository's git directory, that a reviewer looked at one exact commit, or that the owner waived the review.
 _Avoid_: review file, approval
+
+## Vulnerability response in a target project
+
+**Advisory**:
+A published record of one vulnerability in a package. Its ids from different databases (CVE, GHSA, PYSEC) are aliases of the same **Advisory** and count once.
+_Avoid_: CVE (for the record itself), vulnerability alert
+
+**Finding**:
+An **Advisory** that applies to one package at the version one lockfile of a project resolves it to. The same **Advisory** in three lockfiles is three **Findings**. Urgency and deadlines belong to a **Finding**, not to an id.
+_Avoid_: CVE error, vuln, hit
+
+**Accepted finding**:
+An **Advisory** the owner chose to leave unfixed for now, in every lockfile where it is a **Finding**, recorded with its reason, who accepted it and an expiry date at most 90 days away. Only a person accepts a **Finding**; an agent never does.
+_Avoid_: ignore, suppression, waiver

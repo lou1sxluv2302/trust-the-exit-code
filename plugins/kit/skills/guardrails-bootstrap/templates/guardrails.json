@@ -1,5 +1,5 @@
 {
-  "protected": [".env", ".env.*", "**/secrets/**", "data/raw/**"],
+  "protected": [".env", ".env.*", "**/secrets/**", "data/raw/**", "osv-scanner.toml"],
   "lint": {
     "*.py": "ruff check {file}",
     "*.ts": "npx eslint {file}",
