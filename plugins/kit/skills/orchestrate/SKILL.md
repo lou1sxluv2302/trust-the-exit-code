@@ -36,6 +36,7 @@ Route any change to what people see, including UI declared in config (dashboard 
 - A finding without evidence is a lead, not a fact. Run the search or command that settles it before it reaches the owner, a commit message or a PR.
 - Every worker result opens with a status: `PASS` (done, nothing wrong, with the commit or files it checked), `ISSUES` (every problem it can prove, not only the first) or `BLOCKED` (what stopped it). A result with no status (section 3 has the brief ask for it), or missing what its brief required (the commit, the evidence format), is dropped and the worker is briefed again once. A second miss is a **gap**: it goes into the final report under Not verified, and a gap is never a pass. When work was split into parts, every part needs a valid result before the whole counts as done.
 - When two agents disagree on a fact, run the command that settles it. Report the resolved fact, its evidence, and which agent was wrong. Never pass both versions to the owner.
+- The author of a change (the builder, or the session that wrote it) may contest a finding only with a command and its output, or a quoted file:line. "I disagree" is not evidence, and the author never changes a finding's severity: the reviewer's stands, and only the owner accepts a finding without a fix.
 
 ## 5. Scope
 
@@ -44,6 +45,23 @@ Never propose a fix for a defect nobody has reproduced. An effect outside the sp
 ## 6. Review record
 
 After you have checked a review of the branch's last commit against the real files, write `<git common dir>/kit-reviews/<full sha>.md`, where `git rev-parse --path-format=absolute --git-common-dir` gives the folder (in a linked worktree `.git` is a file, so never build the path by hand). Create `kit-reviews` if missing; it sits inside git's own folder, so it is never committed. Write UTF-8 with: reviewer, commit, verdict, findings and what was done about each. If the owner waives review, write the record with `waived by owner:` and their reason. Where the owner turned on the review gate (`guard.py stop`, from `kit:guardrails-bootstrap`), ending the turn is blocked while the branch has commits with no record.
+
+### Review loop
+
+When a change is reviewed in several rounds, keep one record per round (one commit per round, so one file) and put a ledger in each, as plain lines the coordinator writes:
+
+```
+round: 2
+finding <key> | <severity> | <status> | <evidence>
+not-run: <reviewer>
+```
+
+`<key>` is a short stable key for the scope and the issue, the same in every round. Severity is `blocker`, `major`, `minor` or `nit`. Status is `open`, `fixed`, `settled-accepted` or `settled-contested`. `not-run` names a reviewer that returned no valid result (no status, `BLOCKED`, a gap). Run `python <this skill's folder>/review_ledger.py` before each new round; it reads the records, prints the history per key and exits 0 to continue, 1 at the cap, 2 when a record cannot be read.
+
+- **Settled**: a finding is settled when the owner accepted it without a fix (`settled-accepted`) or the author contested it with evidence (`settled-contested`, evidence as in section 4). Keep the settled list across rounds and put it in the next reviewer's brief. A reviewer who raises a settled finding again (same scope, same issue) does not reopen it; the script flags it `reopened-settled`.
+- **A fix does not settle**: an applied fix marks the finding `fixed` only. The same issue at the same scope in a later round means the fix failed or a later edit undid it: reopen the finding and say so (`fix-failed`).
+- **Clean round**: no open `blocker` or `major` finding that is not settled, and no reviewer that did not run. **Converged**: two clean rounds in a row.
+- **Stop**: at the cap of 5 rounds (the number is borrowed from the elephant-goldfish-model review loop, Google, Apache 2.0, and unmeasured here; the script's `--cap` changes it), or on churn: a new finding sits at the scope of an applied fix and reverting that fix would resolve it. Only the cap is checked by the script; churn is your judgment. On either, list the open findings by severity and ask the owner one question: accept and proceed, continue past the cap, or go back to the plan.
 
 ## 7. Final report
 
