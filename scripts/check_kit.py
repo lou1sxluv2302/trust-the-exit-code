@@ -1113,8 +1113,9 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
 # brackets become spaces, so `["gh", "pr", "merge"]` and `gh "pr" merge` read as `gh pr merge`. Spliced: quotes,
 # backslashes and backticks are deleted and a quoted `+` concatenation is joined, so `'mer''ge'`, `mer\ge` and
 # `"gh pr " + "merge"` read as `gh pr merge`. Found: `gh pr merge` (also `gh.exe`, and flags before or after `pr`, such as
-# `gh -R o/r pr merge` and `gh pr --repo o/r merge`: a token between counts only when it looks like a flag, `-x`, `--xx`,
-# `--xx=v`, or the value after `-R` / `--repo`, so prose such as "use gh to read the pr merge state" is not found),
+# `gh -R o/r pr merge`, `gh -Ro/r pr merge` and `gh pr --body "all done" merge`: what stands between counts only when it
+# starts with a flag, `-x`, `--xx`, `--xx=v`, with up to 5 value words after it, or a PowerShell `@(` before the first word,
+# so prose such as "use gh to read the pr merge state" is not found; the price is that "gh --help to find the pr merge rules" is),
 # `gh api` on a `/merges` path, the REST merge endpoint `/pulls/<n>/merge` in any client (`gh api`, `hub api`, curl,
 # requests, Invoke-RestMethod, ...) and the octokit call `pulls.merge`, and the GraphQL mutations `mergePullRequest` and
 # `enablePullRequestAutoMerge`. `merge-base` and `merge-queue` are not a merge. Not found, by design: a variable or a command
@@ -1122,7 +1123,8 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
 # than octokit, and `git merge` or `git push` to the default branch (a git push is not a pull request merge; the branch
 # protection of the repository is what stops it). This reads text, it does not run code.
 GH = r"\bgh(?:\.exe|\.cmd|\.bat)?\b"
-FLAGS = r"(?:\s+(?:(?:-R|--repo)\s+[^\s;|&]+|--?[A-Za-z][\w-]*(?:=[^\s;|&]*)?))*"  # flags, and the value after -R / --repo
+_WORD = r"[^\s;|&]+"  # a token that does not end the command
+FLAGS = rf"(?:\s+@)?(?:\s+-(?:{_WORD})?(?:\s+(?!-){_WORD}){{0,5}})*"  # PowerShell `@(`, then flags, each with up to 5 value words
 MERGE_RE = re.compile(rf"{GH}{FLAGS}\s+pr{FLAGS}\s+merge(?![\w-])"
                       rf"|{GH}{FLAGS}\s+api\b[\s\S]{{0,300}}?/merges(?![\w-])"
                       r"|\bpulls/[^\s/]+/merge(?![\w-])|\bpulls\.merge\b"

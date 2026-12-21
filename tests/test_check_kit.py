@@ -819,6 +819,20 @@ class CheckKitTest(unittest.TestCase):
             "concatenation.py": 'subprocess.run("gh pr " + "merge " + n)\n',
             "concatenation_in_list.py": 'subprocess.run(["gh", "pr", "mer" + "ge", n])\n',
             "concatenation_single.ps1": "gh pr 'mer' + 'ge' 5\n",
+            # flags with values in any form, either side of `pr`, and the argv forms of Python, JSON and PowerShell
+            "attached_short_repo.sh": "gh -Ro/r pr merge 5\n",
+            "attached_short_repo_after.sh": "gh pr -Ro/r merge 5\n",
+            "separate_value_before_merge.sh": "gh pr --match-head-commit abc merge 5\n",
+            "separate_value_after_merge.sh": "gh --repo o/r pr merge 5\n",
+            "equals_quoted_value.sh": 'gh pr --subject="fix x" merge 5\n',
+            "equals_single_quoted_value.sh": "gh pr --subject='fix x' merge 5\n",
+            "separate_body.sh": "gh pr --body done merge 5\n",
+            "separate_quoted_body.sh": 'gh pr --body "all done now" merge 5\n',
+            "many_flags.sh": "gh -R o/r pr --subject s --body b --squash merge 5\n",
+            "argv_with_value.py": 'subprocess.run(["gh", "pr", "--subject", subj, "merge", n])\n',
+            "argv_json.json": '["gh", "pr", "--repo", "o/r", "merge", "5"]\n',
+            "powershell_splat.ps1": "& gh @('pr','merge',$n)\n",
+            "powershell_splat_flags.ps1": "& gh @('pr','--repo','o/r','merge',$n)\n",
         }
         for name, text in cases.items():
             with self.subTest(name=name):
@@ -864,7 +878,9 @@ class CheckKitTest(unittest.TestCase):
                         + "Use gh to read the pr merge state, not to change it. See `gh pr view 5 --json mergeStateStatus`.\n"
                         + "gh pr -R o/r view 5 --json mergeable\n"
                         + "git merge-base origin/main HEAD, then the merge-queue docs, and git merge main.\n"
-                        + "gh pr checks 5 --repo o/r\nA pull request merge needs a review (gh pr list).\n")
+                        + "gh pr checks 5 --repo o/r\nA pull request merge needs a review (gh pr list).\n"
+                        + "gh pr view 5 --json mergeable --jq .mergeable; gh pr list --search merge\n"
+                        + "gh -R o/r pr view 5; echo merge\n")
         self.assertEqual(self.repo.errors(), [])
 
     def test_a_word_built_at_run_time_is_a_documented_limit_of_reading_text(self) -> None:
