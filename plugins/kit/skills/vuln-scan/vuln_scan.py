@@ -3,7 +3,7 @@
 
     python vuln_scan.py [--json] [--force] [--all-packages] [--renotify] [--issue-body PREVIOUS_FILE]
 
-Exit 0 clean, 1 Findings, 2 not scanned, 3 no Findings but a broken Accepted finding. Python 3.11+, standard library only.
+Exit 0 clean, 1 Findings, 2 not scanned (an unexpected error too), 3 no Findings but a broken Accepted finding. Python 3.11+, standard library only.
 
 Without --force the script scans at most once a day: inside the git common directory it keeps the last result with a
 fingerprint (HEAD, hash of every file the scanner listed as a source, hash of the root osv-scanner.toml, UTC date) and
@@ -762,6 +762,15 @@ def emit(stdout: str, stderr: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return scan(argv)
+    except Exception as error:  # 1 means "Findings": an unexpected failure must never look like that (tests/test_exit_contract.py)
+        reason = f"{type(error).__name__}: {error}".encode("ascii", "backslashreplace").decode("ascii")
+        print(f"vuln-scan: not scanned: internal error: {reason}", file=sys.stderr)
+        return 2
+
+
+def scan(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--all-packages", action="store_true")

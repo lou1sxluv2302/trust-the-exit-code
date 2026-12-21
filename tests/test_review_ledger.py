@@ -12,13 +12,20 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import git_env  # noqa: E402
+import input_variants  # noqa: E402
 
 SCRIPT = Path(os.environ.get("KIT_LEDGER_PATH") or Path(__file__).resolve().parents[1] / "plugins" / "kit" / "skills" / "orchestrate" / "review_ledger.py")
 
 # every way a ledger line may be dressed: leading whitespace, blockquote marks, list markers, task boxes
 PREFIXES = ("", "  ", "- ", "* ", "+ ", "1. ", "12) ", "> ", ">", "> - ", "- [ ] ", "- [x] ", "* [X] ", "[x] ", "> 1. [x] ", "\t- ")
 CASES = {"lower": str.lower, "upper": str.upper, "title": str.capitalize}
+# File forms the rule "read like the plain file or exit 2" does not hold for yet, found by tests/input_variants.py on
+# 2026-12-21 and left alone on purpose (the lines are split at \n only, an owner decision): a record whose lines end in a bare
+# CR is one line, its `loop:` value is the whole file, so it is a record of another loop and is skipped, and the verdict
+# is computed from the other records (exit 0 "continue"). Empty: nothing open. Needs the owner's decision.
+OPEN_FILE_GAPS = {"cr only"}
 
 
 class LedgerTest(unittest.TestCase):
@@ -268,31 +275,6 @@ class LedgerTest(unittest.TestCase):
                     self.assertEqual(2, done.returncode, (args, done.stdout))
                     self.assertIn("bad.md", done.stderr)
 
-    def test_utf16_utf32_nul_and_latin1_records_are_exit_2_for_every_loop(self) -> None:
-        text = "loop: {}\nround: 1\nfinding k | blocker | open | caf\u00e9\n"
-        encodings = {
-            "utf-16-le bom": lambda t: b"\xff\xfe" + t.encode("utf-16-le"),
-            "utf-16-be bom": lambda t: b"\xfe\xff" + t.encode("utf-16-be"),
-            "utf-16-le no bom": lambda t: t.encode("utf-16-le"),
-            "utf-16-be no bom": lambda t: t.encode("utf-16-be"),
-            "utf-32-le bom": lambda t: b"\xff\xfe\x00\x00" + t.encode("utf-32-le"),
-            "utf-32-be bom": lambda t: b"\x00\x00\xfe\xff" + t.encode("utf-32-be"),
-            "utf-32-le no bom": lambda t: t.encode("utf-32-le"),
-            "latin-1": lambda t: t.encode("latin-1"),
-            "nul byte in ascii": lambda t: t.encode("ascii", "replace").replace(b"\n", b"\x00\n", 1),
-            "ascii utf-16 only": lambda t: "loop: {}\nround: 1\n".format("{}").encode("utf-16-le"),
-        }
-        self.record("mine", "round: 1", "finding z | nit | open | e")
-        for label, encode in encodings.items():
-            for loop in ("t", "other"):
-                with self.subTest(label, loop=loop):
-                    (self.reviews / "enc.md").write_bytes(encode(text.format(loop)))
-                    for args in (("--loop", "t"), ("--dir", str(self.reviews))):
-                        done = self.run_script(*args, loop=None)
-                        self.assertEqual(2, done.returncode, (args, done.stdout, done.stderr))
-                        self.assertIn("enc.md", done.stderr)
-                        self.assertNotIn("Traceback", done.stderr)
-
     def test_a_utf8_bom_record_is_still_read(self) -> None:
         (self.reviews / "bom.md").write_bytes(b"\xef\xbb\xbf" + b"loop: t\nround: 1\n")
         self.assertEqual(0, self.run_script().returncode)
@@ -331,10 +313,8 @@ class LedgerTest(unittest.TestCase):
         done = self.run_script()
         self.assertEqual(0, done.returncode, done.stderr)
 
-    def test_every_unicode_space_in_every_position_reads_right_or_exits_2(self) -> None:
-        """In-process (about 400 variants): each ledger line kind with each Unicode space before the marker, after the
-        marker and before the colon (between keyword and key for finding and status) gives the canonical record's
-        output or exit 2, never a silently dropped line."""
+    def in_process(self):
+        """run(lines) -> (exit code, stdout) of `review_ledger.run` on a record made of those lines (UTF-8, LF)."""
         spec = importlib.util.spec_from_file_location("review_ledger_under_test", SCRIPT)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -346,30 +326,45 @@ class LedgerTest(unittest.TestCase):
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = module.run(["--loop", "t", str(path)])
             return code, out.getvalue()
+        return run
 
+    def test_every_line_variant_reads_like_the_canonical_form_or_exits_2(self) -> None:
+        """tests/input_variants.py, in-process (about 1400 variants): each ledger line kind with every Unicode space before
+        the marker, after it and before the colon, every list, quote and task-box marker and each keyword case gives the
+        canonical record's output or exit 2, never a silently dropped or differently read line (801be4f, 2128732)."""
+        run = self.in_process()
         canonical = ["loop: t", "round: 1", "finding k | blocker | open | e", "not-run: rev", "status k | fixed | c", "round: 2"]
         base_code, base_out = run(canonical)
         self.assertEqual(0, base_code)
         self.assertIn("round 1: not clean (not run: rev)", base_out)
         self.assertIn("k: round 1: blocker open; round 1: status fixed", base_out)
         self.assertIn("round 2: clean", base_out)
-        spaces = [chr(c) for c in range(0x3001) if chr(c).isspace()]
-        self.assertGreater(len(spaces), 20)
-        for index, line in enumerate(canonical):
-            keyword, sep, rest = line.partition(":" if line.split(" ")[0].endswith(":") else " ")
-            for space in spaces:
-                variants = {
-                    "before marker": space + "- " + line,
-                    "after marker": "-" + space + line,
-                    "before colon": keyword + space + sep + rest,
-                }
-                for position, variant in variants.items():
-                    lines = list(canonical)
-                    lines[index] = variant
-                    code, out = run(lines)
-                    if code == 2:
-                        continue
-                    self.assertEqual((base_code, base_out), (code, out), (line, position, hex(ord(space))))
+        checked = input_variants.assert_same_or_refused(self, run, canonical, input_variants.variant_records(canonical))
+        self.assertGreater(checked, 1000)
+
+    def test_every_file_variant_reads_like_the_canonical_file_or_exits_2(self) -> None:
+        """The same record as UTF-8, with a BOM, CRLF, UTF-16 and UTF-32, Latin-1, with a NUL byte (801be4f, 2128732): the
+        forms a UTF-8 reader reads are read like the plain file, every other is exit 2 naming the file, in a record of
+        the named loop and of another."""
+        text = "loop: {}\nround: 2\nfinding k | blocker | open | caf\u00e9\nnot-run: rev\nround: 3\n"
+        self.record("mine", "round: 1", "finding z | nit | open | e")
+        (self.reviews / "enc.md").write_bytes(text.format("t").encode("utf-8"))
+        canonical = self.run_script()
+        self.assertEqual(0, canonical.returncode, canonical.stderr)
+        for loop in ("t", "other"):
+            for label, data, readable in input_variants.file_variants(text.format(loop)):
+                if label in OPEN_FILE_GAPS:
+                    continue
+                for args in (("--loop", "t"), ("--dir", str(self.reviews))):
+                    with self.subTest(label, loop=loop, args=args[0]):
+                        (self.reviews / "enc.md").write_bytes(data)
+                        done = self.run_script(*args, loop=None)
+                        self.assertNotIn("Traceback", done.stderr)
+                        if readable and loop == "t" and args[0] == "--loop":
+                            self.assertEqual((canonical.returncode, canonical.stdout), (done.returncode, done.stdout), done.stderr)
+                        elif not readable:
+                            self.assertEqual(2, done.returncode, (done.stdout, done.stderr))
+                            self.assertIn("enc.md", done.stderr)
 
     def test_round_value_must_be_ascii_digits_from_1(self) -> None:
         for value in ("\u00b2", "\u0660\u0661", "0", "00", "-1", "1.5", "\uff11"):

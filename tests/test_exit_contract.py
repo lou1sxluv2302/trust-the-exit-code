@@ -1,0 +1,111 @@
+"""An unexpected exception must exit with the script's "could not run" code, never with a code that means something.
+
+Seen in kit:behaviour-pin and kit:orchestrate (review_ledger.py), each found by a reviewer after the fact: pin-cp1252
+(580a26a: UnicodeEncodeError on a cp1252 pipe, exit 1 instead of 2), pin-timeout-nan (334d31e: `--timeout nan`, ValueError,
+exit 1), ledger-round-digit (334d31e: `round: ²`, ValueError, exit 1). In those scripts 1 means "differs" or "cap reached",
+so a crash read as a verdict. vuln_scan.py had the same gap (1 means Findings) until this test was written.
+
+Each kit script whose exit codes mean something is started as a real process, stdout and stderr on a cp1252 pipe, with one
+inner step replaced by a function that prints a character that pipe cannot write (a plain print then raises
+UnicodeEncodeError, pin-cp1252) and raises an exception. It must exit with its "could not run" code (2) and print the
+reason on stderr, not a traceback. A new script with a `__main__` guard has
+to be listed in CONTRACT (the step to break, the arguments, the code) or in NO_CONTRACT (with the reason): the second test
+fails naming the file otherwise. Forked skills (upstream.json) are not read.
+
+`KIT_SCRIPT_OVERRIDE='{"behaviour-pin/pin.py": "<path>"}'` runs another copy of a script (a path under plugins/kit/skills as
+the key): against 580a26a and 334d31e of pin.py and 334d31e of review_ledger.py the matching case fails, at HEAD all pass."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import git_env  # noqa: E402
+
+SKILLS = ROOT / "plugins" / "kit" / "skills"
+OVERRIDE = json.loads(os.environ.get("KIT_SCRIPT_OVERRIDE") or "{}")
+
+# script (under plugins/kit/skills) -> (module function to replace, arguments given to main, how main is called)
+CONTRACT = {
+    "behaviour-pin/pin.py": ("cmd_compare", ["compare", "x", "--", "echo"], "argv"),
+    "orchestrate/review_ledger.py": ("load", ["--loop", "a", "record.md"], "argv"),
+    "vuln-scan/merge_gate.py": ("gate", ["1"], "argv0"),  # main(argv) takes sys.argv, program name first
+    "vuln-scan/vuln_scan.py": ("captured", ["--force"], "argv"),
+}
+NO_CONTRACT = {
+    "kickoff/stage.py": "prints one JSON document; exit 0, or 2 for a path that is not a folder; 1 has no meaning",
+    "guardrails-bootstrap/templates/hooks/guard.py": "hook exit codes (0 pass, 2 block, an invalid config reported) are tested "
+                                                      "by tests/test_guard_hook.py",
+    "guardrails-bootstrap/templates/python/check.py": "template of a check runner: any non-zero code is a failed check, "
+                                                       "so a crash fails closed",
+}
+
+RUNNER = r'''
+import importlib.util, json, sys
+path, patched, args, style = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]), sys.argv[4]
+spec = importlib.util.spec_from_file_location("script_under_test", path)
+module = importlib.util.module_from_spec(spec)
+sys.modules["script_under_test"] = module
+spec.loader.exec_module(module)
+def boom(*a, **k):
+    print("output with \u65e5\u672c")  # a diff of other text, on a cp1252 pipe: strict stdout raises UnicodeEncodeError
+    raise ValueError("unexpected \u65e5\u672c \u00b2")
+setattr(module, patched, boom)
+sys.exit(module.main((["script.py"] if style == "argv0" else []) + args))
+'''
+
+
+def forked_folders() -> set[str]:
+    sources = json.loads((ROOT / "upstream.json").read_text(encoding="utf-8"))["sources"]
+    return {Path(folder).name for source in sources.values() for folder in source.get("skills", {}).values()}
+
+
+def scripts_with_a_main_guard() -> set[str]:
+    forked = forked_folders()
+    found = set()
+    for path in sorted(SKILLS.rglob("*.py")):
+        relative = path.relative_to(SKILLS)
+        if relative.parts[0] in forked or "__pycache__" in relative.parts:
+            continue
+        if re.search(r'^if __name__ == "__main__":', path.read_text(encoding="utf-8"), re.MULTILINE):
+            found.add(relative.as_posix())
+    return found
+
+
+class ExitContractTest(unittest.TestCase):
+    def test_an_unexpected_exception_exits_2_with_a_reason_on_a_cp1252_pipe(self) -> None:
+        for relative, (patched, args, style) in CONTRACT.items():
+            with self.subTest(script=relative), tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
+                git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
+                script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+                env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+                done = subprocess.run([sys.executable, "-c", RUNNER, str(script), patched, json.dumps(args), style], cwd=tmp,
+                                      env=env, capture_output=True, timeout=120)
+                err = done.stderr.decode("cp1252", "replace")
+                self.assertEqual(
+                    done.returncode, 2,
+                    f"{relative}: an exception raised in {patched}() ended with exit {done.returncode}, not 2 (its code for "
+                    f"\"could not run\"). Catch Exception in main(), print `<reason>: internal error: <type>: <message>` "
+                    f"to stderr (stderr never fails on text a console cannot show; stdout does, so write the reason there only after "
+                    f"reconfiguring it with errors=\"backslashreplace\") and return 2.\nstderr: {err[-400:]}")
+                self.assertNotIn("Traceback", err, f"{relative}: a traceback is not a reason")
+                self.assertRegex(err, r"\w+Error", f"{relative}: stderr names no reason: {err[-300:]!r}")
+
+    def test_every_script_with_a_main_guard_is_classified(self) -> None:
+        found = scripts_with_a_main_guard()
+        listed = set(CONTRACT) | set(NO_CONTRACT)
+        self.assertEqual(found - listed, set(), "a kit script with a `__main__` guard is in neither CONTRACT nor NO_CONTRACT "
+                         "of tests/test_exit_contract.py: if its exit codes mean something (1 = differs, findings, refused), "
+                         "add it to CONTRACT with the step to break; otherwise add it to NO_CONTRACT with the reason")
+        self.assertEqual(listed - found, set(), "listed in tests/test_exit_contract.py but gone or without a `__main__` guard")
+
+
+if __name__ == "__main__":
+    unittest.main()

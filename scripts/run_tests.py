@@ -91,7 +91,9 @@ MEASURED_SECONDS = {
     "test_kickoff_stage": 3.8,
     "test_check_kit": 2.8,
     "test_gate_vs_tools": 0.3,
-    "test_review_ledger": 15.0,  # measured 2026-12-21, one run, 45 tests
+    "test_review_ledger": 19.5,  # measured 2026-12-21, one run, 45 tests (the variant matrix of tests/input_variants.py in two of them)
+    "test_exit_contract": 0.6,  # measured 2026-12-21, one run, 2 tests
+    "test_pin_growth": 1.4,  # measured 2026-12-21, one run, 2 tests (a quadratic pin.py takes minutes here: 580a26a 165 s)
     "test_behaviour_pin": 24.0,  # measured 2026-12-21, one run, 34 tests
 }
 TIMEOUT_FACTOR = 3
