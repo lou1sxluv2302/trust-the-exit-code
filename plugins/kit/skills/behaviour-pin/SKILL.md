@@ -26,7 +26,7 @@ pin.py writes nothing in the project work tree. Its only writes are the pin, in 
 ## Reading the result
 
 - **Exit 0**: same. Exact bytes: line endings and trailing whitespace count. Only what `--ignore` declared at record time is removed from both sides; nothing is ignored by default, so a timestamp or an absolute path in the output must be declared, never stripped by hand.
-- **Exit 1**: differs; a short diff per differing part (exit code, stdout, stderr, each file) is printed. Stop and report it. Do not widen `--ignore` or re-record to make it pass; recording over an existing pin is refused unless `--replace` is given, and `--replace` is only for a change the owner approved as behaviour-changing.
-- **Exit 2**: could not run (no pin, command not found, unreadable pin, a different command than the pinned one, a timeout, a pin that exists without `--replace`, not a git repository, or an unstable record). Say "not compared" and the reason; never report it as same or as passed.
+- **Exit 1**: differs; a short diff per differing part (exit code, stdout, stderr) is printed. Stop and report it. Do not widen `--ignore` or re-record to make it pass; recording over an existing pin is refused unless `--replace` is given, and `--replace` is only for a change the owner approved as behaviour-changing.
+- **Exit 2**: could not run (no pin, command not found, unreadable pin, a different command than the pinned one, a timeout, a bad `--timeout`, a pin written by another version (record it again with `--replace`), an internal error, a pin that exists without `--replace`, not a git repository, or an unstable record). Say "not compared" and the reason; never report it as same or as passed.
 
 Not covered: output the command does not print (files it writes and does not print, databases, network calls). Say so in the report when the change touches them.
