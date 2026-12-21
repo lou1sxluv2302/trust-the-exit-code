@@ -48,17 +48,18 @@ After you have checked a review of the branch's last commit against the real fil
 
 ### Review loop
 
-When a change is reviewed in several rounds, keep one record per round (one commit per round, so one file) and put a ledger in each, as plain lines the coordinator writes:
+When a change is reviewed in several rounds, write a ledger in the review records, as plain lines the coordinator writes. Pick one short loop name per review loop (the branch name will do) and write `loop: <name>` in every ledger record: the folder holds the records of every branch and loop, and the script reads only the loop you name. One record (one commit) may hold several rounds, for example two clean rounds on the same commit: each `round: <n>` line starts a round, and the finding and not-run lines after it belong to it until the next round line.
 
 ```
+loop: <name>
 round: 2
 finding <key> | <severity> | <status> | <evidence>
 not-run: <reviewer>
 ```
 
-`<key>` is a short stable key for the scope and the issue, the same in every round. Severity is `blocker`, `major`, `minor` or `nit`. Status is `open`, `fixed`, `settled-accepted` or `settled-contested`. `not-run` names a reviewer that returned no valid result (no status, `BLOCKED`, a gap). Run `python <this skill's folder>/review_ledger.py` before each new round; it reads the records, prints the history per key and exits 0 to continue, 1 at the cap, 2 when a record cannot be read.
+`<key>` is a short stable key for the scope and the issue, the same in every round. Severity is `blocker`, `major`, `minor` or `nit`. Status is `open`, `fixed`, `settled-accepted` or `settled-contested`. `not-run` names a reviewer that returned no valid result (no status, `BLOCKED`, a gap). Round numbers in a loop run 1, 2, 3 without a gap and none is used twice, across all its records. A line starting `finding ` with no `|` is free text and ignored; one with pipes that is malformed is an error, as is a ledger line before the first round line. Run `python <this skill's folder>/review_ledger.py --loop <name>` before each new round (without `--loop` it lists the loop names found and their round counts); it reads the loop's records, prints the history per key and exits 0 to continue, 1 at the cap, 2 when a record cannot be read (a ledger record with no `loop:` line, a gap in the round numbers, a malformed ledger line).
 
-- **Settled**: a finding is settled when the owner accepted it without a fix (`settled-accepted`) or the author contested it with evidence (`settled-contested`, evidence as in section 4). Keep the settled list across rounds and put it in the next reviewer's brief. A reviewer who raises a settled finding again (same scope, same issue) does not reopen it; the script flags it `reopened-settled`.
+- **Settled**: a finding is settled when the owner accepted it without a fix (`settled-accepted`) or the author contested it with evidence (`settled-contested`, evidence as in section 4). Keep the settled list across rounds and put it in the next reviewer's brief. A reviewer who raises a settled finding again (same scope, same issue) does not reopen it; the script flags it `reopened-settled` every time, and the finding stays settled for the loop. Only a later line for that key with status `fixed` or `settled-*` changes that, as your explicit decision.
 - **A fix does not settle**: an applied fix marks the finding `fixed` only. The same issue at the same scope in a later round means the fix failed or a later edit undid it: reopen the finding and say so (`fix-failed`).
 - **Clean round**: no open `blocker` or `major` finding that is not settled, and no reviewer that did not run. **Converged**: two clean rounds in a row.
 - **Stop**: at the cap of 5 rounds (the number is borrowed from the elephant-goldfish-model review loop, Google, Apache 2.0, and unmeasured here; the script's `--cap` changes it), or on churn: a new finding sits at the scope of an applied fix and reverting that fix would resolve it. Only the cap is checked by the script; churn is your judgment. On either, list the open findings by severity and ask the owner one question: accept and proceed, continue past the cap, or go back to the plan.

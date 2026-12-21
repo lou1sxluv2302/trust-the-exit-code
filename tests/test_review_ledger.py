@@ -22,10 +22,14 @@ class LedgerTest(unittest.TestCase):
         self.reviews = self.repo / ".git" / "kit-reviews"
         self.reviews.mkdir()
 
-    def record(self, name: str, *lines: str) -> None:
-        (self.reviews / f"{name}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    def record(self, name: str, *lines: str, loop: str | None = "t") -> None:
+        head = [f"loop: {loop}"] if loop else []
+        (self.reviews / f"{name}.md").write_text("\n".join(head + list(lines)) + "\n", encoding="utf-8")
 
-    def run_script(self, *args: str) -> subprocess.CompletedProcess:
+    def run_script(self, *args: str, loop: str | None = "t") -> subprocess.CompletedProcess:
+        """Reads loop `t` unless the arguments name a loop or `loop=None`."""
+        if loop and "--loop" not in args:
+            args = ("--loop", loop, *args)
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, encoding="utf-8")
 
     def test_new_findings_continue(self) -> None:
@@ -82,7 +86,10 @@ class LedgerTest(unittest.TestCase):
             "finding without round": ["finding k | major | open | e"],
             "bad status": ["round: 1", "finding k | major | done | e"],
             "missing field": ["round: 1", "finding k | major"],
-            "round twice": ["round: 1", "round: 2"],
+            "round number twice": ["round: 1", "round: 1"],
+            "pipes but malformed": ["round: 1", "finding k | major | open"],
+            "pipe form before the first round": ["finding k | major | open | e", "round: 1"],
+            "gap": ["round: 1", "round: 3"],
         }
         for label, lines in cases.items():
             with self.subTest(label):
@@ -98,7 +105,7 @@ class LedgerTest(unittest.TestCase):
     def test_named_records_are_read_instead_of_the_folder(self) -> None:
         self.record("a1", "round: 1", "finding k | major | open | e")
         other = self.repo / "other.md"
-        other.write_text("round: 1\nfinding z | nit | open | e\n", encoding="utf-8")
+        other.write_text("loop: t\nround: 1\nfinding z | nit | open | e\n", encoding="utf-8")
         done = self.run_script(str(other))
         self.assertIn("z: round 1", done.stdout)
         self.assertNotIn("k:", done.stdout)
@@ -107,6 +114,90 @@ class LedgerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             done = subprocess.run([sys.executable, str(SCRIPT)], cwd=folder, capture_output=True, text=True)
             self.assertEqual(2, done.returncode)
+
+    def test_loops_do_not_mix(self) -> None:
+        self.record("a1", "round: 1", "finding k | major | open | e", loop="one")
+        self.record("a2", "round: 1", "finding z | nit | open | e", loop="two")
+        done = self.run_script("--loop", "two")
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("z: round 1", done.stdout)
+        self.assertNotIn("k:", done.stdout)
+        self.assertEqual(2, self.run_script("--loop", "three").returncode)
+
+    def test_no_loop_argument_lists_the_loops(self) -> None:
+        self.record("a1", "round: 1", loop="one")
+        self.record("a2", "round: 1", "round: 2", loop="two")
+        done = self.run_script("--dir", str(self.reviews), loop=None)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("loop one: 1 rounds", done.stdout)
+        self.assertIn("loop two: 2 rounds", done.stdout)
+        self.reviews.joinpath("a1.md").unlink()
+        self.reviews.joinpath("a2.md").unlink()
+        self.assertEqual(2, self.run_script("--dir", str(self.reviews), loop=None).returncode)
+
+    def test_ledger_record_without_loop_line_exits_2_naming_the_file(self) -> None:
+        self.record("noloop", "round: 1", loop=None)
+        done = self.run_script("--loop", "t")
+        self.assertEqual(2, done.returncode, done.stdout)
+        self.assertIn("noloop.md", done.stderr)
+
+    def test_one_record_holds_two_clean_rounds_and_converges(self) -> None:
+        self.record("sha", "round: 1", "finding k | minor | open | e", "round: 2", "round: 3")
+        done = self.run_script()
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("round 1: clean", done.stdout)
+        self.assertIn("converged: two consecutive clean rounds (3 rounds)", done.stdout)
+
+    def test_lines_belong_to_the_round_they_follow(self) -> None:
+        self.record("sha", "round: 1", "not-run: x", "round: 2", "finding k | blocker | open | e")
+        out = self.run_script().stdout
+        self.assertIn("round 1: not clean (not run: x)", out)
+        self.assertIn("round 2: not clean", out)
+        self.assertNotIn("round 2: not clean (not run", out)
+
+    def test_round_numbers_stay_unique_across_records(self) -> None:
+        self.record("a", "round: 1")
+        self.record("b", "round: 1")
+        self.assertEqual(2, self.run_script().returncode)
+
+    def test_settled_stays_settled_across_three_rounds(self) -> None:
+        self.record("a", "round: 1", "finding k | major | settled-accepted | owner",
+                    "round: 2", "finding k | major | open | again",
+                    "round: 3", "finding k | major | open | again again", "round: 4")
+        done = self.run_script()
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("reopened-settled: k raised again in round 2", done.stdout)
+        self.assertIn("reopened-settled: k raised again in round 3", done.stdout)
+        self.assertIn("round 3: clean", done.stdout)
+        self.assertIn("converged", done.stdout)
+
+    def test_explicit_fixed_after_settled_changes_the_state(self) -> None:
+        self.record("a", "round: 1", "finding k | major | settled-accepted | owner",
+                    "round: 2", "finding k | major | fixed | owner changed mind",
+                    "round: 3", "finding k | major | open | again")
+        done = self.run_script()
+        self.assertIn("fix-failed: k raised again in round 3", done.stdout)
+        self.assertIn("round 3: not clean", done.stdout)
+
+    def test_non_consecutive_rounds_exit_2_naming_the_gap(self) -> None:
+        self.record("a", "round: 1")
+        self.record("b", "round: 7")
+        done = self.run_script()
+        self.assertEqual(2, done.returncode, done.stdout)
+        self.assertIn("round 2 is missing", done.stderr)
+
+    def test_bom_is_accepted(self) -> None:
+        (self.reviews / "bom.md").write_bytes("\ufeffloop: t\nround: 1\nfinding k | nit | open | e\n".encode("utf-8"))
+        done = self.run_script()
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("k: round 1: nit open", done.stdout)
+
+    def test_free_text_starting_with_finding_is_ignored_but_pipes_must_be_well_formed(self) -> None:
+        self.record("a", "finding the cause took two runs", "round: 1", "finding the fix took one run",
+                    "finding k | nit | open | e")
+        done = self.run_script()
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("k: round 1: nit open", done.stdout)
 
 
 if __name__ == "__main__":
