@@ -1,0 +1,35 @@
+# Merge these sections into pyproject.toml. Pick the strictness you can pass today, then ratchet.
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PT", "TID"]
+# Ban an import with a message that names the fix (a lint whose error tells the agent what to do):
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"requests".msg = "Use app.http.client (retries, timeouts, logging) instead of requests."
+
+[tool.pyright]
+typeCheckingMode = "strict"
+reportMissingTypeStubs = false
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "Domain does not import infrastructure"
+type = "forbidden"
+source_modules = ["app.domain"]
+forbidden_modules = ["app.infra"]
+
+[tool.pytest.ini_options]
+addopts = "-q --strict-markers"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+
+[tool.mutmut]
+paths_to_mutate = ["app/"]
+tests_dir = ["tests/"]

@@ -1,0 +1,8 @@
+{
+  "protected": [".env", ".env.*", "**/secrets/**", "data/raw/**"],
+  "lint": {
+    "*.py": "ruff check {file}",
+    "*.ts": "npx eslint {file}",
+    "*.tsx": "npx eslint {file}"
+  }
+}
