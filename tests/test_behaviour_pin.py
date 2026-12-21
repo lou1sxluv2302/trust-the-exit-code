@@ -50,7 +50,45 @@ elif mode == "big":
     sys.stdout.buffer.write(b"x" * 100000)
 elif mode == "sleep":
     import time; time.sleep(30)
+elif mode == "ifchanged":  # write-if-changed generator: leaves identical bytes alone
+    data = arg.encode()
+    if not os.path.exists("out.txt") or open("out.txt", "rb").read() != data:
+        open("out.txt", "wb").write(data)
+    print("ok")
+elif mode == "copy2":  # copy2-style writer: identical content, mtime kept
+    import shutil
+    open("src.tmp", "wb").write(arg.encode())
+    os.utime("src.tmp", ns=(10**18, 10**18))
+    if os.path.exists("out.txt") and open("out.txt", "rb").read() == arg.encode():
+        pass
+    else:
+        shutil.copy2("src.tmp", "out.txt")
+    os.remove("src.tmp")
+    print("ok")
+elif mode == "tree":  # a grandchild that records its pid, then sleeps; so does this process
+    import subprocess, time
+    child = subprocess.Popen([sys.executable, "-c",
+        "import os,time; open(os.environ['PIDFILE'],'w').write(str(os.getpid())); time.sleep(60)"])
+    while not os.path.exists(os.environ["PIDFILE"]) or not open(os.environ["PIDFILE"]).read():
+        time.sleep(0.05)
+    time.sleep(60)
 '''
+
+
+def pid_alive(pid: int) -> bool:
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        return str(pid) in out.split()
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:  # a zombie still answers signal 0
+        return Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0] != "Z"
+    except OSError:
+        return True
 
 
 class PinTest(unittest.TestCase):
@@ -118,9 +156,8 @@ class PinTest(unittest.TestCase):
     def test_missing_output_file_is_a_difference(self) -> None:
         self.pin("record", "f", "--file", "out.txt", *self.prog(), mode="file", arg="one")
         done = self.pin("compare", "f", *self.prog(), mode="stable")
-        self.assertEqual(done.returncode, 1)  # out.txt still holds the recorded run's content, the command wrote nothing
-        self.assertIn("file out.txt written differs", done.stdout)
-        self.assertIn("not written by the command", done.stdout)
+        self.assertEqual(done.returncode, 1)  # the command no longer creates out.txt
+        self.assertIn("file out.txt: present in the pin, missing now", done.stdout)
 
     def test_crlf_is_not_normalised(self) -> None:
         self.pin("record", "a", *self.prog(), mode="crlf")
@@ -170,11 +207,44 @@ class PinTest(unittest.TestCase):
 
     # --- review findings ---
 
-    def test_file_the_command_does_not_write_is_never_deleted(self) -> None:
-        (self.repo / "input.txt").write_text("tracked input", encoding="utf-8", newline="\n")
-        self.assertEqual(self.pin("record", "i", "--file", "input.txt", *self.prog(), mode="stable").returncode, 0)
-        self.assertEqual(self.pin("compare", "i", *self.prog(), mode="stable").returncode, 0)
-        self.assertEqual((self.repo / "input.txt").read_text(encoding="utf-8"), "tracked input")
+    def test_preexisting_output_file_is_exit_2_and_untouched(self) -> None:
+        target = self.repo / "input.txt"
+        target.write_text("tracked input", encoding="utf-8", newline="\n")
+        os.utime(target, ns=(10**18, 10**18))
+        before = (target.read_bytes(), target.stat().st_mtime_ns)
+        done = self.pin("record", "i", "--file", "input.txt", *self.prog(), mode="stable")
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("exists before the run", done.stderr)
+        self.assertEqual((target.read_bytes(), target.stat().st_mtime_ns), before)
+        self.assertEqual(self.pin("record", "k", "--file", "out.txt", *self.prog(), mode="file", arg="x").returncode, 0)
+        target = self.repo / "out.txt"
+        target.write_text("stale", encoding="utf-8")
+        before = (target.read_bytes(), target.stat().st_mtime_ns)
+        done = self.pin("compare", "k", *self.prog(), mode="file", arg="x")
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("exists before the run", done.stderr)
+        self.assertEqual((target.read_bytes(), target.stat().st_mtime_ns), before)
+
+    def test_outputs_the_command_created_are_removed_after_record_and_compare(self) -> None:
+        self.assertEqual(self.pin("record", "f", "--file", "out.txt", *self.prog(), mode="file", arg="one").returncode, 0)
+        self.assertFalse((self.repo / "out.txt").exists())
+        self.assertEqual(self.pin("compare", "f", *self.prog(), mode="file", arg="one").returncode, 0)
+        self.assertFalse((self.repo / "out.txt").exists())
+        self.assertEqual(self.pin("compare", "f", *self.prog(), mode="file", arg="two").returncode, 1)
+        self.assertFalse((self.repo / "out.txt").exists())
+
+    def _replaced_generator_differs(self, mode: str) -> None:
+        done = self.pin("record", "g", "--file", "out.txt", *self.prog(), mode=mode, arg="data")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)  # recordable from a clean state
+        self.assertEqual(self.pin("compare", "g", *self.prog(), mode=mode, arg="data").returncode, 0)
+        done = self.pin("compare", "g", *self.prog(), mode="silent")  # the generator was replaced by `pass`
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+
+    def test_write_if_changed_generator_is_pinned_and_a_replacement_differs(self) -> None:
+        self._replaced_generator_differs("ifchanged")
+
+    def test_copy2_style_writer_is_pinned_and_a_replacement_differs(self) -> None:
+        self._replaced_generator_differs("copy2")
 
     def test_file_outside_the_project_root_is_exit_2_and_survives(self) -> None:
         outside = self.outer / "outside.txt"
@@ -202,7 +272,7 @@ class PinTest(unittest.TestCase):
         self.pin("record", "f", "--file", "out.txt", *self.prog(), mode="file", arg="one")
         done = self.pin("compare", "f", *self.prog(), mode="silent")
         self.assertEqual(done.returncode, 1, done.stdout)
-        self.assertIn("written", done.stdout)
+        self.assertIn("file out.txt", done.stdout)
 
     def test_non_ascii_and_binary_output_on_a_cp1252_pipe(self) -> None:
         cp = {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
@@ -243,6 +313,22 @@ class PinTest(unittest.TestCase):
         done = self.pin("compare", "t", "--timeout", "1", *self.prog(), mode="sleep")
         self.assertEqual(done.returncode, 2)
         self.assertIn("timed out", done.stderr)
+
+    def test_timeout_kills_the_whole_process_tree(self) -> None:
+        pidfile = self.outer / "grandchild.pid"
+        started = time.monotonic()
+        done = self.pin("record", "t", "--timeout", "2", *self.prog(), mode="tree", env={"PIDFILE": str(pidfile)},
+                        timeout=60)
+        self.assertLess(time.monotonic() - started, 10, done.stdout + done.stderr)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("timed out after 2 s", done.stderr)
+        self.assertIn("process tree was killed", done.stderr)
+        pid = int(pidfile.read_text())
+        for _ in range(50):
+            if not pid_alive(pid):
+                break
+            time.sleep(0.1)
+        self.assertFalse(pid_alive(pid), "the grandchild is still running")
 
     def test_compare_refuses_a_different_command(self) -> None:
         self.pin("record", "a", *self.prog(), mode="stable")

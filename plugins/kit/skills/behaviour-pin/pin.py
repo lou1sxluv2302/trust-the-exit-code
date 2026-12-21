@@ -11,16 +11,20 @@ Exit codes, the same for every subcommand:
     2  could not run: no pin, command not found, unreadable pin, bad arguments, not in a git repository, the command
        timed out (--timeout, default 600 s), compare with a command that differs from the pinned one, record over an
        existing pin without --replace (--replace is the owner's approval to re-record), a --file outside the project
-       root or a directory, or, for record, the two runs of the command differ (the output is unstable, so nothing is
+       root, a directory or already existing before the run, or, for record, the two runs of the command differ (the output is unstable, so nothing is
        stored). Report 2 as "not compared", never as same.
 
 What is pinned: exit code, stdout and stderr, plus each file named with --file (paths relative to the project root, the
 top of the git work tree the script is started in; the path must resolve inside it, symlinks and `..` followed, and
-be a file or absent). The script never deletes or writes anything in the project. A file is read before and after each
-run: its content after the run is pinned (a missing file as missing) together with whether the command wrote it, so a
-stale file the command did not write is pinned as "not written by the command", and a command that stops writing it
-differs. The command runs twice at record time; if the two runs differ the pin would prove nothing, so nothing is
-stored. All output of the script is UTF-8 whatever the console encoding, undecodable bytes shown as \\x escapes.
+not be a directory). A --file output must not exist when record or compare starts (exit 2, "exists before the run":
+the owner removes stale outputs first), so every file present after a run was created by the command in this
+invocation, and nothing is guessed. pin.py removes exactly those created files after each run (between the two record
+runs and after the last run of record and compare), including after a timeout; it never deletes a file that existed
+before it started and never writes anything in the project. A file the command did not create is pinned as missing, so
+a command that stops writing it differs. The command runs twice at record time; if the two runs differ the pin would
+prove nothing, so nothing is stored. A command that outlives --timeout, or a child of it that keeps the pipes open,
+is killed with its whole process tree (own process group; `taskkill /T` on Windows). All output of the script is UTF-8
+whatever the console encoding, undecodable bytes shown as \\x escapes.
 
 What "same" means: exact bytes, CRLF and trailing whitespace included. Nothing is ignored unless a --ignore regex (Python
 `re`, applied to bytes, so use (?s) for newlines) was given at record time; it is stored with the pin and removed from
@@ -37,8 +41,11 @@ import difflib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 REPOSITORY_LOCATING = (
@@ -47,7 +54,6 @@ REPOSITORY_LOCATING = (
 )
 NAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$")  # no trailing dot (collides on Windows)
 WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
-WRITTEN, NOT_WRITTEN = b"written by the command\n", b"not written by the command\n"
 DIFF_LINES = 30  # lines of unified diff printed per differing part
 
 
@@ -96,29 +102,84 @@ def resolve_files(root: Path, files: list[str]) -> dict[str, Path]:
     return targets
 
 
-def snapshot(target: Path) -> tuple[bytes | None, int | None]:
-    """(content, modification time) of a file, (None, None) when absent."""
+def run_command(argv: list[str], root: Path, timeout: float) -> tuple[int, bytes, bytes]:
+    """Run the command in its own process group, read its pipes on threads, and on timeout kill the whole tree."""
+    flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     try:
-        return target.read_bytes(), target.stat().st_mtime_ns
+        proc = subprocess.Popen(argv, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE, **flags)
+    except OSError as error:
+        raise CouldNotRun(f"cannot run {argv[0]!r}: {error}")
+    chunks: list[list[bytes]] = [[], []]
+
+    def drain(stream, into: list[bytes]) -> None:
+        into.append(stream.read())
+
+    readers = [threading.Thread(target=drain, args=(stream, into), daemon=True)
+               for stream, into in ((proc.stdout, chunks[0]), (proc.stderr, chunks[1]))]
+    for reader in readers:
+        reader.start()
+    deadline = time.monotonic() + timeout
+    code = None
+    try:
+        code = proc.wait(timeout=timeout)
+        for reader in readers:  # a child that kept the pipes open holds the readers past the deadline
+            reader.join(max(0.0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        pass
+    if any(reader.is_alive() for reader in readers) or code is None:
+        kill_tree(proc)
+        for reader in readers:
+            reader.join(5)
+        raise CouldNotRun(f"timed out after {timeout:g} s; the process tree was killed")
+    return code, b"".join(chunks[0]), b"".join(chunks[1])
+
+
+def kill_tree(proc: subprocess.Popen) -> None:
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=10)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        proc.kill()
+        proc.wait(timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def refuse_existing(targets: dict[str, Path]) -> None:
+    for path, target in targets.items():
+        if os.path.lexists(target):
+            raise CouldNotRun(f"{path!r} exists before the run; remove it first "
+                              "(pin.py removes only files its own runs created)")
+
+
+def read_output(target: Path) -> bytes | None:
+    try:
+        return target.read_bytes()
     except FileNotFoundError:
-        return None, None
+        return None
     except OSError as error:
         raise CouldNotRun(f"cannot read {str(target)!r}: {error}")
 
 
-def run_once(argv: list[str], root: Path, files: list[str], timeout: float) -> dict:
-    """{'exit', 'stdout', 'stderr', 'files': {path: bytes or None}, 'written': {path: bool}}; no shell, nothing deleted or written."""
-    targets = resolve_files(root, files)
-    before = {path: snapshot(target) for path, target in targets.items()}
+def run_once(argv: list[str], root: Path, targets: dict[str, Path], timeout: float) -> dict:
+    """{'exit', 'stdout', 'stderr', 'files': {path: bytes or None}}; no shell. None of the targets existed when the
+    invocation started (refuse_existing), so every file present after the run was created by the command; those
+    files are removed again, in a finally, and nothing else is deleted or written."""
     try:
-        done = subprocess.run(argv, cwd=str(root), capture_output=True, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        raise CouldNotRun(f"timed out after {timeout:g} s")
-    except OSError as error:
-        raise CouldNotRun(f"cannot run {argv[0]!r}: {error}")
-    after = {path: snapshot(target) for path, target in targets.items()}
-    return {"exit": done.returncode, "stdout": done.stdout, "stderr": done.stderr,
-            "files": {path: after[path][0] for path in files}, "written": {path: after[path] != before[path] for path in files}}
+        code, out, err = run_command(argv, root, timeout)
+        files = {path: read_output(target) for path, target in targets.items()}
+    finally:
+        for target in targets.values():
+            try:
+                if target.is_file() or target.is_symlink():
+                    target.unlink()
+            except OSError:
+                pass
+    return {"exit": code, "stdout": out, "stderr": err, "files": files}
 
 
 def parts(result: dict) -> dict[str, bytes | None]:
@@ -127,7 +188,6 @@ def parts(result: dict) -> dict[str, bytes | None]:
         "exit code": str(result["exit"]).encode(), "stdout": result["stdout"], "stderr": result["stderr"]}
     for path, data in result["files"].items():
         items[f"file {path}"] = data
-        items[f"file {path} written"] = WRITTEN if result["written"][path] else NOT_WRITTEN
     return items
 
 
@@ -175,8 +235,7 @@ def store_pin(folder: Path, result: dict, argv: list[str], files: list[str], ign
         if result["files"][path] is not None:
             (folder / f"file{index}.bin").write_bytes(result["files"][path])
             present.append(index)
-    meta = {"argv": argv, "exit": result["exit"], "files": files, "present": present, "ignores": ignores,
-            "written": [result["written"][path] for path in files]}
+    meta = {"argv": argv, "exit": result["exit"], "files": files, "present": present, "ignores": ignores}
     (folder / "pin.json").write_text(json.dumps(meta, indent=1), encoding="utf-8", newline="\n")
 
 
@@ -189,8 +248,7 @@ def load_pin(folder: Path) -> tuple[dict, dict]:
         files = {path: ((folder / f"file{i}.bin").read_bytes() if i in meta["present"] else None)
                  for i, path in enumerate(meta["files"])}
         result = {"exit": int(meta["exit"]), "stdout": (folder / "stdout.bin").read_bytes(),
-                  "stderr": (folder / "stderr.bin").read_bytes(), "files": files,
-                  "written": {path: bool(meta["written"][i]) for i, path in enumerate(meta["files"])}}
+                  "stderr": (folder / "stderr.bin").read_bytes(), "files": files}
         if not all(isinstance(p, str) for p in meta["ignores"]):
             raise ValueError("ignores")
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -212,8 +270,10 @@ def cmd_record(args: argparse.Namespace) -> int:
             re.compile(pattern.encode("utf-8"))
         except re.error as error:
             raise CouldNotRun(f"bad --ignore regex {pattern!r}: {error}")
-    first = run_once(args.command, root, args.file, args.timeout)
-    second = run_once(args.command, root, args.file, args.timeout)
+    targets = resolve_files(root, args.file)
+    refuse_existing(targets)
+    first = run_once(args.command, root, targets, args.timeout)
+    second = run_once(args.command, root, targets, args.timeout)
     unstable = differences(first, second, args.ignore)
     if unstable:
         print("not recorded: two runs of the command differ, so the output is unstable (declare what varies with --ignore):")
@@ -230,7 +290,9 @@ def cmd_compare(args: argparse.Namespace) -> int:
     meta, pinned = load_pin(pin_dir(store, args.name))
     if meta["argv"] != args.command:
         raise CouldNotRun(f"the command differs from the pinned one: pinned {meta['argv']!r}, now {args.command!r}")
-    now = run_once(args.command, root, meta["files"], args.timeout)
+    targets = resolve_files(root, meta["files"])
+    refuse_existing(targets)
+    now = run_once(args.command, root, targets, args.timeout)
     blocks = differences(pinned, now, meta["ignores"])
     if blocks:
         print(f"differs from pin {args.name!r}:")
