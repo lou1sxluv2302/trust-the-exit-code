@@ -33,7 +33,7 @@ You upgrade dependencies without letting an upgrade become the attack. Reply in 
 ## 3. Upgrade, smallest step first
 - One package per branch and step, in order of urgency, fixing that package in every lockfile where it has a Finding. Prefer patch, then minor. A new direct dependency or removing a dependency is not done here: report it with the reason. A version step counts as major as the merge section of `kit:vuln-scan` defines it; a major follows the major rules under Publishing.
 - Before each step, read the changelog or release notes between the two versions from the official repository or registry; list breaking changes that touch code here.
-- Transitive fix: upgrade the direct parent if a fixed release exists; otherwise use the manager's override (`overrides`, `resolutions`, constraints file), recorded with the advisory id.
+- Transitive fix: upgrade the direct parent if a fixed release exists; otherwise use the manager's override (`overrides`, `resolutions`, constraints file), recorded with the advisory id. An override adds a line to a manifest, which `<gate>` never merges (it merges only changes of version numbers, so also no added or removed package, extras or transitive entry in a manifest, and in a lockfile no new dependency for the project or for a package that keeps its version): push that branch as a pull request and leave it to the owner, never run `<gate>` on it.
 - After each step: install from the lockfile, run the check command, then rescan with `<scan> --force` to prove the Finding is gone. Red: diagnose (`kit:diagnosing-bugs`), fix the call sites, or revert that step and report it. Commit on the package's `deps/` branch, one commit per package.
 - API changes repeated across files: write a codemod and keep it with the change.
 

@@ -14,27 +14,46 @@ all hold:
     reader (`claude_lines`) that drops a byte order mark, any Unicode whitespace, blockquote marks, list markers (`-`,
     `*`, `+`, `1.`, `1)`) and task boxes (`[ ]`, `[x]`) before the text;
   - the local HEAD is the pull request's head commit and the working tree has no uncommitted change to tracked files;
+  - the pull request comes from a branch of this repository (`isCrossRepository` false, never a fork) and was opened by
+    Dependabot or Renovate or sits on a branch that starts with `deps/` (Q7); a field that is missing or of another type
+    refuses;
   - every path in `git diff --raw -M <base commit> <head commit>` (both paths of a rename), read with submodules never
     ignored, is a dependency manifest or lockfile, matched case-sensitively on the file name in any directory, and none
     is a submodule (mode 160000);
-  - default deny: the pull request's only effect is changing version numbers. A changed manifest equals its base
-    character for character once every version specifier is masked (so adding, removing or renaming a package, and any
-    change to extras, markers, features, aliases, dist-tags, a comment of a requirements file or go.mod, or a source such as `file:`, git, a URL, `path`,
-    `-e`, `--index-url`, `replace` or `toolchain`, refuses). In a lockfile, an entry's download URL with its version
-    masked equals its base entry's, an entry new to the lockfile uses only its ecosystem's canonical registry URL, and
-    a hash or integrity value changes only together with its version. A manifest or lockfile that is added or renamed,
-    a `Gemfile` (code) and a file of a kind with no content rule never merge here (the kinds are the tables in the code
+  - default deny: the pull request's only effect is changing version numbers (Q5, Q6, Q8). The files are compared as
+    parsed data, never as text. A changed manifest equals its base once every version specifier is masked, so adding,
+    removing or renaming a package, and any change to extras, markers, features, aliases, dist-tags, a comment of a
+    requirements file or go.mod, or a source such as `file:`, git, a URL, `path`, `-e`, `--index-url`, `replace` or
+    `toolchain`, refuses. A version specifier is what the ecosystem's own tool reads as a registry version: for npm what
+    npm-package-arg types as `version` or `range` (`1abc`, `1.2.3.4`, `v1x`, `1e3` are dist-tags), for the others a list of
+    comparators over numbers; a name that ends in an archive extension of pip, npm or uv (`.tgz`, `.tbz`, `.tar.lz` ...)
+    is a file and never one, and the Poetry `python` key is a marker. A lockfile entry keeps its source and its download
+    URLs with the version masked (`masked_urls`), an entry new to the lockfile uses only its ecosystem's canonical registry
+    URL, and a hash or integrity value changes only with its version. Q8: the project's own entry and every entry whose
+    version did not change keep their dependency lists, versions masked. Per kind: package-lock.json `packages[""]` (every
+    key but `version`; v1 has none) and each entry's `dependencies`, `devDependencies`, `optionalDependencies`,
+    `peerDependencies`, `requires`; uv.lock the `editable` or `virtual` package, and each entry's `dependencies`,
+    `optional-dependencies`, `dev-dependencies`, `metadata`; Cargo.lock the packages with no source (workspace members),
+    and each entry's `dependencies` (names and sources, not versions); composer.lock the platform and stability keys, and
+    each entry's `require`, `require-dev`, `replace`, `provide`, `conflict`; poetry.lock each entry's `dependencies` and
+    `extras` (no project entry); Pipfile.lock each entry's `markers` and `extras` (no project entry, no dependency
+    lists); go.sum a hash changes only with its version, and a line goes only when its module has a version it did not
+    have (go.mod holds the version), so a deleted go.sum refuses. A manifest or lockfile that is added or renamed, a
+    `Gemfile` (code) and a file of a kind with no content rule never merge here (the kinds are the tables in the code
     below: `DECLARATIONS`, `LINE_MANIFESTS`, `LOCKFILES`, `NO_RULE`);
   - the check command, run in the repository root through Git's bash on Windows (found next to git, never the WSL
     bash of System32; else `cmd /c`) or bash (else sh) elsewhere, exits 0;
   - the version step of every package is patch or minor, from all-packages scans of the base and head trees (below):
     below 1.0 a minor step counts as major, below 0.1 any step, and a version that is not plain numeric
     `MAJOR[.MINOR[.PATCH]]` counts as major. A package is a (lockfile, ecosystem, name) with the name compared as the
-    ecosystem does (PyPI by PEP 503, others exactly). Every head version of a package needs a patch or minor step from
-    a base version of it (a package new to a lockfile but in another base lockfile of its ecosystem steps from there);
-    every base version needs a patch or minor successor in the same lockfile (a package gone from a lockfile is
-    accepted); a package new everywhere is accepted only without a Finding; a pull request that adds or removes a
-    whole lockfile is refused;
+    ecosystem does (PyPI by PEP 503, others exactly). A package of a base lockfile that is not in the same head lockfile
+    refuses (Q6a: a swap for another name, a removal, a move to another lockfile). A package new to a lockfile is accepted
+    only when some package in it has a base version replaced by another in the same pull request (Q6b: a copy added beside
+    the old one is no step), and then only without a Finding unless it is in another base lockfile of its ecosystem
+    (it steps from there). Every head version of a package needs a patch or minor step from a base version of it, every
+    base version needs a patch or minor successor in the same lockfile; a pull request that adds or removes a whole
+    lockfile is refused (a deleted lockfile compares as empty in the content rules, so this refusal is the one that
+    catches it);
   - `gh pr checks` reports at least one check, none failed, was cancelled or is in an unknown state, at least one
     passed (skipped checks alone are not a pass), waiting up to 30 minutes while some are pending.
 It then merges with the first allowed method (squash, merge, rebase), `--match-head-commit <head>` and `--delete-branch`,
@@ -318,7 +337,7 @@ def has_archive_name(text: str) -> bool:
 # What npm-package-arg types as `version` or `range` for a spec in package.json (node-semver, loose): comparators (`^`, `~`,
 # `~>`, `<`, `>=`, `=` ...) over `1`, `1.2`, `1.2.3-pre+build` (a prerelease may follow without a dash) and wildcards (`1.x`, `*`; nothing
 # but wildcards after one), joined by space or `||`, or a hyphen range. Anything else is a dist-tag, a file, a URL or an error: `1abc`, `1.2.3.4`, `v1x`, `1!2`,
-# `*.evil`. Stricter than npm in two places: an empty spec and an empty or unreadable part of a range refuse.
+# `*.evil`. Stricter than npm: an empty spec, an empty or unreadable part of a range, and a prerelease after a wildcard refuse.
 _W = r"[xX*]"
 _PRE = r"(?:\d*[A-Za-z-][A-Za-z0-9-]*|\d+)"
 NPM_PLAIN = (rf"[v=\s]*(?:{_W}(?:\.{_W}(?:\.{_W})?)?|\d+(?:\.{_W}(?:\.{_W})?)?"

@@ -39,9 +39,10 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "dependency_readings.json"
 
 
-# Not in the corpus: a lockfile's own dependency specs (`packages[""].dependencies`, an entry's `dependencies`). npm
-# fetches from an entry's `resolved`; the specs only draw edges, and a lock that disagrees with package.json is
-# re-resolved or refused by `npm ci` (Inference from Arborist's loadVirtual, not run here).
+# Not in the corpus: a lockfile entry's own dependency specs (`packages[""].dependencies`, an entry's `dependencies`) as npm
+# reads them. npm fetches from an entry's `resolved`; the specs only draw edges, and a lock that disagrees with package.json is
+# re-resolved or refused by `npm ci` (Inference from Arborist's loadVirtual, not run here). The gate holds them to the base by
+# Q8 anyway (tests/test_merge_gate.py); the uv case `root-dependency-added` is in the corpus because uv installs from them.
 # --- the corpus ---------------------------------------------------------------------------------------------------------
 # A case is {"id", "tool", "name" (the file name the gate sees), "base", "head", "note", optional "extra"}. The gate must
 # not accept a pair the tool reads differently; whether it refuses the others is the gate's own tests' business.
