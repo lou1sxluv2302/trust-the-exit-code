@@ -56,7 +56,7 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("reopened-settled: k1", self.run_script().stdout)
 
     def test_fixed_finding_raised_again_means_the_fix_failed(self) -> None:
-        self.record("a1", "round: 1", "finding k1 | blocker | fixed | commit abc")
+        self.record("a1", "round: 1", "finding k1 | blocker | open | e", "status k1 | fixed | commit abc")
         self.record("a2", "round: 2", "finding k1 | blocker | open | same scope")
         done = self.run_script()
         self.assertIn("fix-failed: k1 raised again in round 2", done.stdout)
@@ -90,6 +90,12 @@ class LedgerTest(unittest.TestCase):
             "pipes but malformed": ["round: 1", "finding k | major | open"],
             "pipe form before the first round": ["finding k | major | open | e", "round: 1"],
             "gap": ["round: 1", "round: 3"],
+            "status for a key never raised": ["round: 1", "status k | fixed | e"],
+            "status raised only in a later round": ["round: 1", "status k | fixed | e", "round: 2", "finding k | major | open | e"],
+            "status line before the first round": ["status k | fixed | e", "round: 1"],
+            "status malformed": ["round: 1", "finding k | major | open | e", "status k | fixed"],
+            "status with an unknown status": ["round: 1", "finding k | major | open | e", "status k | done | e"],
+            "fixed as the status of a raise": ["round: 1", "finding k | major | fixed | e"],
         }
         for label, lines in cases.items():
             with self.subTest(label):
@@ -173,22 +179,22 @@ class LedgerTest(unittest.TestCase):
 
     def test_explicit_fixed_after_settled_changes_the_state(self) -> None:
         self.record("a", "round: 1", "finding k | major | settled-accepted | owner",
-                    "round: 2", "finding k | major | fixed | owner changed mind",
+                    "round: 2", "status k | fixed | owner changed mind",
                     "round: 3", "finding k | major | open | again")
         done = self.run_script()
         self.assertIn("fix-failed: k raised again in round 3", done.stdout)
         self.assertIn("round 3: not clean", done.stdout)
 
     def test_a_raised_blocker_counts_against_its_round_whatever_its_status_now(self) -> None:
-        self.record("a", "round: 1", "finding k1 | blocker | fixed | fixed after round 1",
-                    "round: 2", "finding k2 | major | fixed | fixed after round 2")
+        self.record("a", "round: 1", "finding k1 | blocker | open | e", "status k1 | fixed | after round 1",
+                    "round: 2", "finding k2 | major | open | e", "status k2 | fixed | after round 2")
         done = self.run_script()
         self.assertIn("round 1: not clean", done.stdout)
         self.assertIn("round 2: not clean", done.stdout)
         self.assertNotIn("converged", done.stdout)
 
     def test_only_minors_and_nits_leave_a_round_clean(self) -> None:
-        self.record("a", "round: 1", "finding k1 | minor | open | e", "finding k2 | nit | fixed | e",
+        self.record("a", "round: 1", "finding k1 | minor | open | e", "finding k2 | nit | open | e", "status k2 | fixed | e",
                     "round: 2", "finding k3 | minor | open | e")
         done = self.run_script()
         self.assertIn("round 1: clean", done.stdout)
@@ -203,7 +209,7 @@ class LedgerTest(unittest.TestCase):
         self.assertIn("converged", done.stdout)
 
     def test_blockers_then_two_clean_rounds_converge(self) -> None:
-        self.record("a", "round: 1", "finding k1 | blocker | fixed | e", "round: 2", "round: 3")
+        self.record("a", "round: 1", "finding k1 | blocker | open | e", "status k1 | fixed | e", "round: 2", "round: 3")
         done = self.run_script()
         self.assertIn("round 1: not clean", done.stdout)
         self.assertIn("converged: two consecutive clean rounds (3 rounds)", done.stdout)
@@ -227,6 +233,50 @@ class LedgerTest(unittest.TestCase):
         done = self.run_script()
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("k: round 1: nit open", done.stdout)
+
+    def test_status_after_round_two_does_not_rewrite_round_two(self) -> None:
+        """The owner accepts x-bug only after round 2: round 2 raised it unsettled, so it is not clean."""
+        self.record("a", "round: 1", "finding x-bug | blocker | open | e",
+                    "round: 2", "finding x-bug | blocker | open | again", "status x-bug | settled-accepted | owner, after round 2",
+                    "round: 3")
+        done = self.run_script()
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("round 1: not clean", done.stdout)
+        self.assertIn("round 2: not clean", done.stdout)
+        self.assertIn("round 3: clean", done.stdout)
+        self.assertNotIn("reopened-settled", done.stdout)
+        self.assertNotIn("converged", done.stdout)
+
+    def test_fix_landing_after_round_two_fails_only_in_round_three(self) -> None:
+        self.record("a", "round: 1", "finding k | major | open | e",
+                    "round: 2", "finding k | major | open | still", "status k | fixed | commit abc",
+                    "round: 3", "finding k | major | open | again")
+        done = self.run_script()
+        self.assertIn("fix-failed: k raised again in round 3", done.stdout)
+        self.assertNotIn("fix-failed: k raised again in round 2", done.stdout)
+        self.assertIn("round 2: not clean", done.stdout)
+        self.assertIn("round 3: not clean", done.stdout)
+
+    def test_status_line_settles_for_later_rounds_and_open_reopens(self) -> None:
+        self.record("a", "round: 1", "finding k | major | open | e", "status k | settled-contested | file.py:3",
+                    "round: 2", "finding k | major | open | again", "status k | open | coordinator reopens",
+                    "round: 3", "finding k | major | open | again")
+        done = self.run_script()
+        self.assertIn("reopened-settled: k raised again in round 2", done.stdout)
+        self.assertNotIn("reopened-settled: k raised again in round 3", done.stdout)
+        self.assertIn("round 2: clean", done.stdout)
+        self.assertIn("round 3: not clean", done.stdout)
+
+    def test_status_line_in_the_raising_round_applies_to_later_rounds_only(self) -> None:
+        self.record("a", "round: 1", "finding k | blocker | open | e", "status k | settled-accepted | owner",
+                    "round: 2", "round: 3")
+        done = self.run_script()
+        self.assertIn("round 1: not clean", done.stdout)
+        self.assertIn("converged", done.stdout)
+
+    def test_free_text_starting_with_status_is_ignored(self) -> None:
+        self.record("a", "status of the loop is fine", "round: 1", "status update for the owner")
+        self.assertEqual(0, self.run_script().returncode)
 
 
 if __name__ == "__main__":
