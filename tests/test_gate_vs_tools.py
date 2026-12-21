@@ -20,8 +20,8 @@ Check another version of the gate (for example the one before the fix):
 from __future__ import annotations
 
 # Rule (CLAUDE.md rules table):
-# | The merge script reads a manifest or lockfile the way the real tool does: for every pair in `tests/fixtures/dependency_readings.json` it accepts, the reading by pip (requirements parser), npm (npm-package-arg, pacote) or uv (`sync --frozen --offline`) of the head file differs from the base's only in versions; the fixture comes from `scripts/gen_reading_fixture.py` and the test fails when the case lists drift |
-# `tests/test_gate_vs_tools.py` (stdlib only; `KIT_GATE_PATH` swaps the gate) |
+# | The merge script reads a dependency file the way the real tool does (the gate's own parser once disagreed with pip, npm and uv): for every base/head pair in the fixture, when `content_problems` accepts it, the tool's reading of head differs from base only in versions. The tools are pip's requirements parser, npm-package-arg and pacote, and `uv sync --frozen --offline`, run once by the generator (needs pip, node with npm, uv; a missing one exits 2 naming it; `--check` compares the fixture with the tools now, local only), so the test is stdlib only and offline and needs no entry in `ALLOWED_SKIPS`. `KIT_GATE_PATH=<merge_gate.py>` swaps the gate: against 481f40b 15 of 284 cases fail (npm number parts of 17 digits 9, a `bin`, install script or `os` an npm entry gains 4, digits of another script 2), at HEAD none |
+# `tests/test_gate_vs_tools.py`, `tests/fixtures/dependency_readings.json` from `scripts/gen_reading_fixture.py` (the test fails when the case lists drift) |
 
 import importlib.util
 import json
@@ -114,10 +114,14 @@ class GateAgreesWithToolsTest(unittest.TestCase):
     def test_the_proof_cases_exist_and_the_tools_read_them_differently(self) -> None:
         """Each past finding has cases, and for each the tool really reads the head differently: else the test above
         could not fail on the bug it was written for."""
-        for note in ("F1", "F2", "F5", "V3", "V4", "V6"):  # V3 npm dist-tags, V4 pip archive extensions, V6 a uv root dependency
+        # V3 npm dist-tags, V4 pip archive extensions, V6 a uv root dependency; pass 6: P6F5 a number part npm cannot hold,
+        # P6B a field of an unchanged npm entry that npm acts on (`bin`)
+        tools = {"F1": {"pip"}, "F2": {"npm", "uv"}, "F5": {"pip", "npm"}, "V3": {"npm"}, "V4": {"pip"}, "V6": {"uv"}, "P6F5": {"npm"},
+                 "P6B": {"npm"}}
+        for note in tools:
             hits = {i: c for i, c in CASES.items() if c["note"] == note}
             self.assertGreaterEqual(len(hits), 1 if note == "V6" else 3, f"{note}: too few cases")
-            for tool in ({"F1": {"pip"}, "F2": {"npm", "uv"}, "F5": {"pip", "npm"}, "V3": {"npm"}, "V4": {"pip"}, "V6": {"uv"}}[note]):
+            for tool in tools[note]:
                 differing = [i for i, c in hits.items() if c["tool"] == tool and difference(c)]
                 self.assertTrue(differing, f"{note}: no {tool} case the tool reads as a change beyond versions")
 
@@ -126,6 +130,19 @@ class GateAgreesWithToolsTest(unittest.TestCase):
         merged = {c["name"] for c in CASES.values() if not gate.content_problems(c["name"], c["base"], c["head"])}
         for name in ("requirements.txt", "package.json", "package-lock.json", "uv.lock"):
             self.assertIn(name, merged, f"the gate refuses every {name} pair, so nothing here is checked for it")
+
+    def test_a_byte_order_mark_the_tools_ignore_does_not_refuse_a_bump(self) -> None:
+        """P6F7: pip and npm read a file that starts with a UTF-8 byte order mark as if it had none; the gate must too."""
+        for case_id in ("pip:bom", "npm:bom", "npm:bom-both"):
+            case = CASES[case_id]
+            self.assertIsNone(difference(case), f"{case_id}: the tool no longer reads it as equal")
+            self.assertEqual(gate.content_problems(case["name"], case["base"], case["head"]), [], case_id)
+
+    def test_digits_of_another_script_are_refused_whatever_the_tools_make_of_them(self) -> None:
+        for case_id, case in CASES.items():
+            if case["note"] == "P6F6":
+                with self.subTest(case=case_id):
+                    self.assertTrue(gate.content_problems(case["name"], case["base"], case["head"]))
 
     def test_a_plain_version_bump_reads_equal(self) -> None:
         for case_id in ("pip:bump", "npm:spec:bump", "npm:bump", "uv:bump"):
@@ -147,7 +164,7 @@ class VersionStepSeesTheSwapsTest(unittest.TestCase):
         self.assertEqual(gate.content_problems(case["name"], case["base"], case["head"]), [], "npm:key-renamed")
         # Q8: the project's own entry of the uv.lock names the new package, so the content rules refuse that swap as well
         case = CASES["uv:name-changed"]
-        self.assertTrue(any("dependencies changed" in p for p in gate.content_problems(case["name"], case["base"], case["head"])))
+        self.assertTrue(any("the project's own entry" in p for p in gate.content_problems(case["name"], case["base"], case["head"])))
 
     def test_a_package_swapped_for_another_name_is_refused_by_the_version_step(self) -> None:
         for path, ecosystem in (("uv.lock", "PyPI"), ("package-lock.json", "npm")):

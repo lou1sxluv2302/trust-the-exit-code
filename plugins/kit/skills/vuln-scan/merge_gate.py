@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import math
 import os
 import re
 import shutil
@@ -79,7 +80,6 @@ import tempfile
 import time
 import tomllib
 from pathlib import Path
-from typing import NamedTuple
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -92,7 +92,7 @@ OPT_OUT = "Dependency PRs: no auto-merge"
 LINE_PREFIX = re.compile(r"(?:>|(?:[-*+]|\d+[.)]|\[[ xX]\])(?=\s|$))")
 WAIT_S, POLL_S = 1800.0, 30.0
 CHECK_LINE = re.compile(r"^Check everything:[^`\n]*`([^`\n]+)`")
-VERSION = re.compile(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
+VERSION = re.compile(r"^([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?$", re.ASCII)  # ASCII only: `int()` and `\d` take other scripts' digits
 
 
 class Refused(Exception):
@@ -189,12 +189,22 @@ def check_buckets(gh: str, number: str) -> list[dict]:
     return [c for c in data if isinstance(c, dict)]
 
 
-def wait_for_checks(gh: str, number: str) -> None:
+def seconds(name: str, default: float) -> float:
+    """The environment variable `name` as a finite, non-negative number of seconds; anything else is no wait the gate can
+    keep (`nan` and `inf` never end, a negative number is no time), so the gate could not run."""
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
     try:
-        wait = float(os.environ.get("VULN_MERGE_WAIT_S", WAIT_S))
-        poll = float(os.environ.get("VULN_MERGE_POLL_S", POLL_S))
+        value = float(raw)
     except ValueError:
-        wait, poll = WAIT_S, POLL_S
+        value = math.nan
+    if not math.isfinite(value) or value < 0:
+        raise CouldNotRun(f"{name} must be a finite, non-negative number of seconds, not {raw!r}")
+    return value
+
+
+def wait_for_checks(gh: str, number: str, wait: float, poll: float) -> None:
     deadline = time.monotonic() + wait
     while True:
         checks = check_buckets(gh, number)
@@ -318,10 +328,10 @@ MASK = VersionMask()
 # tlz, tar.lz, tar.lzma, tar, tar.gz, tgz) and the ones npm and uv add (gz, bz2, xz, egg), by their last part
 ARCHIVE = re.compile(r"(?i)\.(?:tgz|tar|gz|bz2|xz|zip|whl|egg|tbz|txz|tlz|lz|lzma)$")
 NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
-_PCMP = r"(?:===|==|!=|~=|<=|>=|<|>)\s*v?\d[A-Za-z0-9.*+!_-]*"
+_PCMP = r"(?:===|==|!=|~=|<=|>=|<|>)\s*v?[0-9][A-Za-z0-9.*+!_-]*"
 _PSPEC = rf"{_PCMP}(?:\s*,\s*{_PCMP})*"
 REQUIREMENT = re.compile(rf"(?P<name>{NAME})\s*(?P<extras>\[[A-Za-z0-9._, -]*\])?\s*"
-                         rf"(?:\(\s*(?P<paren>{_PSPEC})\s*\)|(?P<spec>{_PSPEC}))?\s*(?:;(?P<marker>[^@]*))?")
+                         rf"(?:\(\s*(?P<paren>{_PSPEC})\s*\)|(?P<spec>{_PSPEC}))?\s*(?:;(?P<marker>[^@]*))?", re.ASCII)
 
 
 def has_archive_name(text: str) -> bool:
@@ -333,12 +343,13 @@ def has_archive_name(text: str) -> bool:
 # but wildcards after one), joined by space or `||`, or a hyphen range. Anything else is a dist-tag, a file, a URL or an error: `1abc`, `1.2.3.4`, `v1x`, `1!2`,
 # `*.evil`. Stricter than npm: an empty spec, an empty or unreadable part of a range, and a prerelease after a wildcard refuse.
 _W = r"[xX*]"
-_PRE = r"(?:\d*[A-Za-z-][A-Za-z0-9-]*|\d+)"
-NPM_PLAIN = (rf"[v=\s]*(?:{_W}(?:\.{_W}(?:\.{_W})?)?|\d+(?:\.{_W}(?:\.{_W})?)?"
-             rf"|\d+\.\d+(?:\.{_W}|\.\d+(?:-?{_PRE}(?:\.{_PRE})*)?(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?)?)")
-NPM_COMPARATOR = re.compile(rf"(?:\^|~>?|[<>]?=?)\s*{NPM_PLAIN}")
-NPM_HYPHEN = re.compile(rf"{NPM_PLAIN}\s+-\s+{NPM_PLAIN}")
-NPM_OPERATOR = re.compile(r"(\^|~>?|[<>]=?|=)\s+")
+_PRE = r"(?:[0-9]*[A-Za-z-][A-Za-z0-9-]*|[0-9]+)"
+_N = r"[0-9]{1,15}"  # a number part of 16 digits or more can pass 2**53 - 1, and then npm reads the whole spec as a dist-tag
+NPM_PLAIN = (rf"[v=\s]*(?:{_W}(?:\.{_W}(?:\.{_W})?)?|{_N}(?:\.{_W}(?:\.{_W})?)?"
+             rf"|{_N}\.{_N}(?:\.{_W}|\.{_N}(?:(?:-|(?![0-9])){_PRE}(?:\.{_PRE})*)?(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?)?)")
+NPM_COMPARATOR = re.compile(rf"(?:\^|~>?|[<>]?=?)\s*{NPM_PLAIN}", re.ASCII)
+NPM_HYPHEN = re.compile(rf"{NPM_PLAIN}\s+-\s+{NPM_PLAIN}", re.ASCII)
+NPM_OPERATOR = re.compile(r"(\^|~>?|[<>]=?|=)\s+", re.ASCII)
 
 
 def is_npm_spec(value: object) -> bool:
@@ -533,31 +544,44 @@ def requirements_problems(before: str, after: str) -> list[str]:
     return out or [f"the lines are in another order, which changes {NO}"]
 
 
-# --- lockfiles: an entry keeps its source and URLs, a hash changes only with the version ------------------------------
+# --- lockfiles: the project entry and every entry whose version did not change equal their base entries ---------------------
+# Q9b. A lockfile entry is compared whole, field by field, against its base entry. Default deny: a field this table does not
+# name counts as a change, so an unknown field refuses. What may differ is what moves with a version number:
+#
+#   kind              entry                      may differ from the base entry
+#   package-lock.json project (`packages[""]`)   the specifiers inside its dependency lists (`dependencies`,
+#                                                `devDependencies`, `optionalDependencies`, `peerDependencies`, `requires`)
+#                     version did not change     the same specifiers (a spec that is a registry version or range)
+#                     version changed            `version`; `integrity` (kept when the base has it); `resolved` with the
+#                                                version blanked; the dependency lists, which may also gain names
+#   uv.lock           project (source `editable` the `specifier` and `version` values inside `dependencies`,
+#                     or `virtual`)              `optional-dependencies`, `dev-dependencies` and `metadata`
+#                     version did not change     the same `version` values (they name other packages' versions)
+#                     version changed            `version`; `sdist` and `wheels` (url with the version blanked, `hash`,
+#                                                `size`, `upload-time`; a wheel for another platform may come or go);
+#                                                `dependencies` and `optional-dependencies`, which may also gain items
+#   both              the keys outside the       equal, but the `specifier` values of uv's `manifest`
+#                     entries
+#
+# A dependency list that gains names is Q10: the gate runs offline and cannot read which dependencies the registry lists
+# for the new version, so a name invented there stays a known limitation (Q7 limits who can open such a pull request). An
+# entry new to the lockfile uses only its ecosystem's canonical registry URL and (uv) only the fields a registry package has.
+MASKED_FIELDS = {
+    "package-lock.json": {"changed": ("version", "integrity", "resolved"),
+                          "lists": ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "requires")},
+    "uv.lock": {"changed": ("version", "sdist", "wheels"), "lists": ("dependencies", "optional-dependencies", "dev-dependencies", "metadata"),
+                "grow": ("dependencies", "optional-dependencies"), "new": ("name", "version", "source", "sdist", "wheels", "dependencies",
+                                                                           "optional-dependencies", "resolution-markers"),
+                "file": ("url", "hash", "size", "upload-time")},
+}
+NPM_LISTS = MASKED_FIELDS["package-lock.json"]["lists"]
+UV_LISTS, UV_GROW = MASKED_FIELDS["uv.lock"]["lists"], MASKED_FIELDS["uv.lock"]["grow"]
 
-class Entry(NamedTuple):
-    name: str
-    version: str
-    source: object  # where the package comes from (None: nowhere recorded, as for a crate of the workspace)
-    urls: tuple  # what its files are downloaded from
-    tokens: tuple  # other strings that change with the version inside those URLs (a commit)
-    digest: object  # the checksum or hashes of its files
-    canonical: bool  # it comes from its ecosystem's canonical registry, by the URLs it downloads from
-    deps: str = ""  # what it depends on, version numbers masked (Q8); for a project entry, everything it records but versions
-    project: bool = False  # the project's own entry: its dependency list is compared whatever happens to its version
-
-
-VERSION_TEXT = re.compile(r"v?\d[A-Za-z0-9.+!_-]*")
-TOKEN_TEXT = re.compile(r"[0-9A-Za-z]{7,64}")
+VERSION_TEXT = re.compile(r"v?\d[A-Za-z0-9.+!_-]*", re.ASCII)
 PYPI_FILE = re.compile(r"https://files\.pythonhosted\.org/packages/(?:[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{60,}|"
                        r"[A-Za-z0-9._]+/[A-Za-z0-9]/[A-Za-z0-9._-]+)/(?P<file>[^/?#]+)")
 NPM_REGISTRY = "https://registry.npmjs.org"
 PYPI_INDEXES = ("https://pypi.org/simple", "https://pypi.org/simple/")
-
-
-def host(url: object) -> str | None:
-    name = urlsplit(url).hostname if isinstance(url, str) else None
-    return name.lower() if name else None
 
 
 def pep503(name: object) -> str:
@@ -578,109 +602,243 @@ def canon(value: object, masked: frozenset = frozenset(), mask=None) -> str:
     return json.dumps(walk(value), sort_keys=True, default=repr)
 
 
+def same(old: object, new: object, masked: frozenset = frozenset(), mask=None) -> bool:
+    """Two parsed values (MISSING: the key is absent) that canon() reads as one."""
+    if old is MISSING or new is MISSING:
+        return old is new
+    return canon(old, masked, mask) == canon(new, masked, mask)
+
+
 def is_version(text: str) -> bool:
     return bool(VERSION_TEXT.fullmatch(text)) and not ARCHIVE.search(text)
 
 
-def masked_urls(entry: Entry) -> frozenset:
-    """Its download URLs with the version (and the commits) blanked. A file of the Python index is told only by its
+def blanked(text: object, version: object) -> object:
+    """`text` with the version blanked, for an entry whose version is one."""
+    return text.replace(version, "<v>") if isinstance(text, str) and isinstance(version, str) and is_version(version) else text
+
+
+def outside_entries(data: dict, entries: tuple[str, ...], specifiers: tuple[str, ...] = ()) -> object:
+    """The keys of a lockfile that are not entries, with the value of every key in `specifiers` masked."""
+    def walk(item: object) -> object:
+        if isinstance(item, dict):
+            return {k: MASK if k in specifiers else walk(v) for k, v in item.items()}
+        return [walk(v) for v in item] if isinstance(item, list) else item
+    return walk({k: v for k, v in data.items() if k not in entries})
+
+
+def difference(prefix: str, fields: list[str]) -> str:
+    return f"{prefix}changes {NO}: " + ", ".join(fields)
+
+
+# --- package-lock.json ---
+
+def spec_mask(value: str) -> object:
+    return MASK if is_npm_spec(value) else value
+
+
+def npm_entries(data: dict) -> dict[tuple, dict]:
+    """(`packages`, path) of every entry of `packages`, (`dependencies`, name, ...) of every nested entry of the older
+    `dependencies` tree (lockfile v1, and the copy v2 keeps); the nested entries are taken out of their parent."""
+    out = {("packages", key): e for key, e in (data.get("packages") or {}).items()}
+
+    def walk(dependencies: dict, path: tuple[str, ...]) -> None:
+        for name, e in dependencies.items():
+            out[("dependencies", *path, name)] = {k: v for k, v in e.items() if k != "dependencies"}
+            walk(e.get("dependencies") or {}, (*path, name))
+
+    walk(data.get("dependencies") or {}, ())
+    return out
+
+
+def npm_name(where: tuple, e: dict) -> str:
+    return str(e.get("name") or where[-1].rsplit("node_modules/", 1)[-1])
+
+
+def npm_grows(old: object, new: object) -> bool:
+    """A dependency list of an entry whose version changed: every name of the base is still there (its specifier may move)
+    and a name that is new has a registry version or range for a specifier."""
+    base = {} if old is MISSING else old
+    if not isinstance(base, dict) or not isinstance(new, dict):
+        return False
+    return (all(n in new and canon(base[n], mask=spec_mask) == canon(new[n], mask=spec_mask) for n in base)
+            and all(is_npm_spec(new[n]) for n in new if n not in base))
+
+
+def npm_fields(old: dict, new: dict, kind: str) -> list[str]:
+    """The fields of `new` that differ from `old` beyond what MASKED_FIELDS lets move; kind is project, same or changed."""
+    out = []
+    for key in sorted(set(old) | set(new)):
+        a, b = old.get(key, MISSING), new.get(key, MISSING)
+        if kind == "changed" and key == "version":
+            continue
+        if kind == "changed" and key == "integrity":
+            ok = (a is MISSING) == (b is MISSING)
+        elif kind == "changed" and key == "resolved":
+            ok = same(blanked(a, old.get("version")), blanked(b, new.get("version")))
+        elif key in NPM_LISTS:
+            ok = npm_grows(a, b) if kind == "changed" else same(a, b, mask=spec_mask)
+        else:
+            ok = same(a, b)
+        if not ok:
+            out.append(key)
+    return out
+
+
+def npm_problems(old_data: dict, new_data: dict) -> list[str]:
+    old, new, out = npm_entries(old_data), npm_entries(new_data), []
+    keys = differing_keys(outside_entries(old_data, ("packages", "dependencies")), outside_entries(new_data, ("packages", "dependencies")))
+    if keys:
+        out.append(difference("the lockfile's own keys: ", keys))
+    if ("packages", "") in old and ("packages", "") not in new:
+        out.append("the project's own entry is gone from the lockfile, so its dependency lists cannot be compared")
+    for where, e in new.items():
+        label = f"{npm_name(where, e)} {e.get('version', '')}".strip()
+        base = old.get(where)
+        if where == ("packages", ""):
+            if base is None:
+                out.append(f"{label}: the project's own entry is new in the lockfile")
+            elif fields := npm_fields(base, e, "project"):
+                out.append(difference(f"{label}: the project's own entry ", fields))
+            continue
+        version = str(e.get("version", ""))
+        if base is not None and base.get("version") == e.get("version"):
+            if fields := npm_fields(base, e, "same"):
+                out.append(difference(f"{label}: an entry that keeps its version ", fields))
+            continue
+        if not is_version(version):
+            out.append(f"{label}: not a version")
+        if base is None:
+            name = npm_name(where, e)
+            if e.get("resolved") != f"{NPM_REGISTRY}/{name}/-/{name.rsplit('/', 1)[-1]}-{version}.tgz":
+                out.append(f"{label}: a new package that does not come from its ecosystem's canonical registry URL ({e.get('resolved')})")
+            continue
+        parts = urlsplit(base["resolved"]) if isinstance(base.get("resolved"), str) else None
+        if not parts or parts.scheme not in ("http", "https") or not parts.hostname:
+            out.append(f"{label}: its version changes, but the base entry does not come from a registry")
+        elif fields := npm_fields(base, e, "changed"):
+            out.append(difference(f"{label}: an entry whose version changed ", fields))
+    return out
+
+
+# --- uv.lock ---
+
+def uv_is_project(package: dict) -> bool:
+    return isinstance(package.get("source"), dict) and bool({"editable", "virtual"} & set(package["source"]))
+
+
+def uv_files(package: dict) -> list:
+    return [*([package["sdist"]] if package.get("sdist") else []), *(package.get("wheels") or [])]
+
+
+def masked_urls(version: object, files: list) -> frozenset:
+    """The download URLs of an entry's files with the version blanked. A file of the Python index is told only by its
     project: the folder holds a hash of the file, and a new release can add a wheel for another platform."""
-    tokens = ([entry.version] if is_version(entry.version) else []) + [t for t in entry.tokens if TOKEN_TEXT.fullmatch(t)]
     out = set()
-    for url in entry.urls:
-        masked = url
-        for token in sorted(set(tokens), key=len, reverse=True):
-            masked = masked.replace(token, "<v>")
+    for f in files:
+        url = f.get("url") if isinstance(f, dict) else None
         found = PYPI_FILE.fullmatch(url) if isinstance(url, str) else None
-        file_name = found["file"].replace(entry.version, "<v>") if found and entry.version else ""
-        out.add(("pypi", pep503(file_name.split("-<v>", 1)[0])) if "-<v>" in file_name else masked)
+        file_name = blanked(found["file"], version) if found else ""
+        out.add(("pypi", pep503(file_name.split("-<v>", 1)[0])) if "-<v>" in file_name else blanked(url, version))
     return frozenset(out)
 
 
-NPM_DEPENDENCY_KEYS = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "requires")
+def uv_files_are_shaped(files: list) -> bool:
+    """Every file has a URL and a hash and no field but the ones a registry file has."""
+    return all(isinstance(f, dict) and set(f) <= set(MASKED_FIELDS["uv.lock"]["file"]) and isinstance(f.get("url"), str) and f.get("hash")
+               for f in files)
 
 
-def npm_entries(data: dict) -> list[Entry]:
+def uv_file_problem(old: dict, new: dict) -> str | None:
+    files = uv_files(new)
+    if not uv_files_are_shaped(files):
+        return "a file with a field a registry file does not have, no URL or no hash"
+    if masked_urls(old.get("version"), uv_files(old)) != masked_urls(new.get("version"), files):
+        return "download URL changed beyond its version"
+    return None
+
+
+def uv_grows(old: object, new: object) -> bool:
+    """`dependencies` (a list of tables with a name) or `optional-dependencies` (such lists by extra) of an entry whose
+    version changed: everything the base lists is still there (a `version` of another package may move), and what is new
+    is a table with a name."""
+    freeze = lambda item: canon(item, masked=frozenset({"version", "specifier"}))  # noqa: E731
+    if isinstance(new, dict) and (old is MISSING or isinstance(old, dict)):
+        base = {} if old is MISSING else old
+        return all(k in new and uv_grows(base[k], new[k]) for k in base) and all(uv_grows(MISSING, new[k]) for k in new if k not in base)
+    base = [] if old is MISSING else old
+    if not isinstance(new, list) or not isinstance(base, list) or not all(isinstance(i, dict) and isinstance(i.get("name"), str) for i in new):
+        return False
+    return {freeze(i) for i in base} <= {freeze(i) for i in new}
+
+
+def uv_fields(old: dict, new: dict, kind: str) -> list[str]:
     out = []
-
-    def add(name: str, e: dict, project: bool = False) -> None:
-        resolved, version = e.get("resolved"), str(e.get("version", ""))
-        parts = urlsplit(resolved) if isinstance(resolved, str) else None
-        source = None if parts is None else ("registry", host(resolved)) if parts.scheme in ("http", "https") and parts.hostname \
-            else ("other", resolved)
-        canonical = resolved == f"{NPM_REGISTRY}/{name}/-/{name.rsplit('/', 1)[-1]}-{version}.tgz"
-        deps = {k: {n: v for n, v in (e.get(k) or {}).items() if isinstance(v, str)} for k in NPM_DEPENDENCY_KEYS if isinstance(e.get(k), dict)}
-        rest = {k: v for k, v in e.items() if k not in NPM_DEPENDENCY_KEYS and k != "version"} if project else {}
-        out.append(Entry(name, version, source, (resolved,) if isinstance(resolved, str) else (), (), e.get("integrity"),
-                         canonical or project, canon([deps, rest], mask=lambda v: MASK if is_npm_spec(v) else v), project))
-
-    def walk(dependencies: dict) -> None:
-        for name, e in dependencies.items():
-            add(name, e)
-            walk(e.get("dependencies") or {})
-
-    for key, e in (data.get("packages") or {}).items():
-        add(e.get("name") or key.rsplit("node_modules/", 1)[-1], e) if key else add(e.get("name") or "<project>", e, project=True)
-    walk(data.get("dependencies") or {})
+    for key in sorted(set(old) | set(new)):
+        a, b = old.get(key, MISSING), new.get(key, MISSING)
+        if kind == "changed" and key in MASKED_FIELDS["uv.lock"]["changed"]:
+            continue
+        if key in UV_LISTS:
+            ok = uv_grows(a, b) if kind == "changed" and key in UV_GROW else same(a, b, masked=frozenset({"version", "specifier"}))
+        else:
+            ok = same(a, b)
+        if not ok:
+            out.append(key)
+    if kind == "changed":
+        if not isinstance(new.get("source"), dict) or set(new["source"]) != {"registry"}:
+            out.append("source (only a registry package changes its version)")
+        if why := uv_file_problem(old, new):
+            out.append(why)
     return out
 
 
-UV_DEPENDENCY_KEYS = ("dependencies", "optional-dependencies", "dev-dependencies", "metadata")
-
-
-def uv_entries(data: dict) -> list[Entry]:
-    out = []
-    for p in data.get("package") or []:
-        src = p.get("source") or {}
-        files = [*([p["sdist"]] if p.get("sdist") else []), *(p.get("wheels") or [])]
-        urls = tuple(str(f["url"]) for f in files if f.get("url"))
-        deps = canon([p.get(k) for k in UV_DEPENDENCY_KEYS], masked=frozenset({"version", "specifier"}))
-        entry = Entry(pep503(p["name"]), str(p.get("version", "")), tuple(sorted((k, str(v).split("#")[0]) for k, v in src.items())),
-                      urls, (), tuple(sorted(str(f.get("hash")) for f in files)), False, deps, bool({"editable", "virtual"} & set(src)))
-        canonical = (src.get("registry") in PYPI_INDEXES and set(src) == {"registry"} and len(urls) == len(files)
-                     and masked_urls(entry) <= {("pypi", entry.name)})
-        out.append(entry._replace(canonical=canonical))
+def uv_problems(old_data: dict, new_data: dict) -> list[str]:
+    old_packages, new_packages, out = old_data.get("package") or [], new_data.get("package") or [], []
+    by_name: dict[str, list[dict]] = {}
+    for p in old_packages:
+        by_name.setdefault(pep503(p["name"]), []).append(p)
+    keys = differing_keys(outside_entries(old_data, ("package",), ("specifier",)), outside_entries(new_data, ("package",), ("specifier",)))
+    if keys:
+        out.append(difference("the lockfile's own keys: ", keys))
+    projects = {pep503(p["name"]) for p in new_packages if uv_is_project(p)}
+    out += [f"{name}: the project's own entry is gone from the lockfile, so its dependency lists cannot be compared"
+            for name in sorted({pep503(p["name"]) for p in old_packages if uv_is_project(p)} - projects)]
+    for p in new_packages:
+        name, version = pep503(p["name"]), str(p.get("version", ""))
+        label = f"{name} {version}".strip()
+        known = [o for o in by_name.get(name, []) if uv_is_project(o) == uv_is_project(p)]
+        if uv_is_project(p):
+            if not known:
+                out.append(f"{label}: the project's own entry is new in the lockfile")
+            elif (fields := min((uv_fields(o, p, "project") for o in known), key=len)):
+                out.append(difference(f"{label}: the project's own entry ", fields))
+            continue
+        kept = [o for o in known if o.get("version") == p.get("version")]
+        if kept:
+            if fields := min((uv_fields(o, p, "same") for o in kept), key=len):
+                out.append(difference(f"{label}: an entry that keeps its version ", fields))
+            continue
+        if not is_version(version):
+            out.append(f"{label}: not a version")
+        if known:
+            if fields := min((uv_fields(o, p, "changed") for o in known), key=len):
+                out.append(difference(f"{label}: an entry whose version changed ", fields))
+            continue
+        source, files = p.get("source"), uv_files(p)
+        canonical = (set(p) <= set(MASKED_FIELDS["uv.lock"]["new"]) and isinstance(source, dict) and set(source) == {"registry"}
+                     and source["registry"] in PYPI_INDEXES and uv_files_are_shaped(files)
+                     and masked_urls(p.get("version"), files) <= {("pypi", name)})
+        if not canonical:
+            out.append(f"{label}: a new package that does not come from its ecosystem's canonical registry URL ({source})")
     return out
 
 
-LOCKFILES = {"package-lock.json": (json.loads, npm_entries), "uv.lock": (tomllib.loads, uv_entries)}
+LOCKFILES = {"package-lock.json": (json.loads, npm_problems), "uv.lock": (tomllib.loads, uv_problems)}
 MERGEABLE = ("package.json", "pyproject.toml", "requirements*.txt", *LOCKFILES)
 # every other dependency file: on the allowlist (so the refusal names the file), never merged here
 NEVER_MERGED = ("Cargo.toml", "Cargo.lock", "poetry.lock", "Pipfile", "Pipfile.lock", "composer.json", "composer.lock", "go.mod",
                 "go.sum", "Gemfile", "Gemfile.lock", "yarn.lock", "pnpm-lock.yaml")
 ALLOWED_NAMES = (*MERGEABLE, *NEVER_MERGED)
-
-
-def lock_problems(old: list[Entry], new: list[Entry]) -> list[str]:
-    by_name: dict[str, list[Entry]] = {}
-    for o in old:
-        by_name.setdefault(o.name, []).append(o)
-    out = []
-    was = {o.name: o for o in old if o.project}
-    for name in sorted(was.keys() - {e.name for e in new if e.project}):
-        out.append(f"{name}: the project's own entry is gone from the lockfile, so its dependency list cannot be compared")
-    for e in new:
-        same = by_name.get(e.name)
-        who = f"{e.name} {e.version}"
-        if e.project and e.name not in was:
-            out.append(f"{who}: the project's own entry is new in the lockfile")
-        elif e.project and e.deps != was[e.name].deps:
-            out.append(f"{who}: dependencies changed beyond version numbers (the project's own entry keeps its dependency list)")
-        kept = {o.deps for o in same or [] if o.version == e.version}
-        if kept and not e.project and e.deps not in kept:
-            out.append(f"{who}: dependencies changed beyond version numbers (an entry that keeps its version keeps its dependency list)")
-        if e.version and not any(o.version == e.version for o in same or []) and not is_version(e.version):
-            out.append(f"{who}: not a version")
-        if same:
-            if e.source not in {o.source for o in same}:
-                out.append(f"{who}: source changed from {sorted(map(str, {o.source for o in same}))} to {e.source}")
-            if masked_urls(e) not in {masked_urls(o) for o in same}:
-                out.append(f"{who}: download URL changed beyond its version ({sorted(map(str, e.urls))})")
-            if any(o.version == e.version for o in same) and e.digest not in {o.digest for o in same if o.version == e.version}:
-                out.append(f"{who}: integrity changed without a version change")
-        elif not e.canonical:
-            out.append(f"{who}: a new package that does not come from its ecosystem's canonical registry URL ({e.source})")
-    return out
 
 
 # --- one entry point per file ------------------------------------------------------------------------------------------
@@ -689,6 +847,8 @@ def content_problems(name: str, before: str | None, after: str | None) -> list[s
     """Why the change of the file `name` (its text before and after, None where it does not exist) is not only a change
     of version numbers; an empty list when it is."""
     manifest = name in DECLARATIONS or fnmatch.fnmatchcase(name, "requirements*.txt")
+    if manifest:  # npm, pip and uv read a file that starts with a UTF-8 byte order mark as if it had none
+        before, after = (t.removeprefix("\ufeff") if t is not None else None for t in (before, after))
     if not manifest and name not in LOCKFILES:
         return ["no content rule for this kind of file, so it is not merged automatically (the owner reviews it)"]
     if before is None:
@@ -699,8 +859,8 @@ def content_problems(name: str, before: str | None, after: str | None) -> list[s
             return manifest_problems(name, before, after)
         if manifest:
             return requirements_problems(before, after or "")
-        load, entries = LOCKFILES[name]
-        return lock_problems(entries(load(before)), entries(load(after)) if after is not None else [])
+        load, problems = LOCKFILES[name]
+        return problems(load(before), load(after) if after is not None else {})
     except (ValueError, KeyError, TypeError, AttributeError) as error:  # JSON and TOML errors are ValueErrors
         return [f"cannot be read ({tail(str(error), 120)}), so a change outside the versions cannot be ruled out"]
 
@@ -877,14 +1037,15 @@ def version_problems(base: dict, head: dict) -> list[str]:
     return out
 
 
-def with_base_worktree(root: Path, base_sha: str, work) -> object:
+def with_worktree(root: Path, sha: str, work) -> object:
+    """Run `work(tree)` on a temporary detached worktree of the commit `sha`, removed afterwards: the committed tree, never
+    the working tree, which a check command can change."""
     parent = Path(tempfile.mkdtemp(prefix="merge-gate-"))
-    tree = parent / "base"
+    tree = parent / "tree"
     try:
-        added = git(root, "worktree", "add", "--detach", str(tree), base_sha)
+        added = git(root, "worktree", "add", "--detach", str(tree), sha)
         if added.returncode != 0:
-            raise CouldNotRun(f"cannot check out the base commit {base_sha[:12]}: {tail(added.stderr)} "
-                              "(fetch it: `git fetch origin`)")
+            raise CouldNotRun(f"cannot check out the commit {sha[:12]}: {tail(added.stderr)} (fetch it: `git fetch origin`)")
         try:
             return work(tree)
         finally:
@@ -955,7 +1116,22 @@ def check_origin(pr: dict) -> None:
                       f"a `{BRANCH_PREFIX}` branch; the owner reviews it")
 
 
+def require_checkout(root: Path, head_sha: str, after_check: bool = False) -> None:
+    """HEAD is the pull request's head commit and no tracked file differs from it. Run before the check command and again
+    after it, since the check command is code of the pull request's repository and can move HEAD or rewrite files."""
+    who = "the check command " if after_check else ""
+    local = git(root, "rev-parse", "HEAD").stdout.strip()
+    if local != head_sha:
+        raise Refused(f"{who}left local HEAD at {local[:12]}, not at the pull request head {head_sha[:12]}"
+                      + ("" if after_check else ": check out the pull request"))
+    if git(root, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        raise Refused(f"{who}left changes to tracked files, so the check "
+                      + ("tested another tree than the one judged" if after_check else "would not test the pull request")
+                      + " (the uncommitted changes to tracked files)")
+
+
 def gate(number: str) -> str:
+    wait, poll = seconds("VULN_MERGE_WAIT_S", WAIT_S), seconds("VULN_MERGE_POLL_S", POLL_S)
     gh, _, root = resolve_tools()
     if run([gh, "auth", "status"]).returncode != 0:
         raise CouldNotRun("gh is not authenticated: run `gh auth login`")
@@ -971,24 +1147,21 @@ def gate(number: str) -> str:
         raise CouldNotRun("`gh pr view` did not give the head and base commits")
     check_origin(pr)
     head_sha, base_sha = str(pr["headRefOid"]), str(pr["baseRefOid"])
-    local = git(root, "rev-parse", "HEAD").stdout.strip()
-    if local != head_sha:
-        raise Refused(f"local HEAD {local[:12]} is not the pull request head {head_sha[:12]}: check out the pull request")
-    if git(root, "status", "--porcelain", "--untracked-files=no").stdout.strip():
-        raise Refused("the working tree has uncommitted changes to tracked files, so the check would not test the pull request")
+    require_checkout(root, head_sha)
     paths, submodules, pairs = changed_paths(root, base_sha, head_sha)
     check_files(paths, submodules)
     check_contents(root, base_sha, head_sha, pairs)
 
     run_check_command(command, root)
+    require_checkout(root, head_sha, after_check=True)
 
-    head_scan = scan_tree(root)
-    base_scan = with_base_worktree(root, base_sha, scan_tree)
+    head_scan = with_worktree(root, head_sha, scan_tree)
+    base_scan = with_worktree(root, base_sha, scan_tree)
     problems = version_problems(base_scan, head_scan)  # type: ignore[arg-type]
     if problems:
         raise Refused("the version step is not patch or minor:\n  " + "\n  ".join(problems))
 
-    wait_for_checks(gh, number)
+    wait_for_checks(gh, number, wait, poll)
 
     merged = run([gh, "pr", "merge", number, method, "--match-head-commit", head_sha, "--delete-branch"])
     if merged.returncode != 0:
@@ -1010,6 +1183,9 @@ def main(argv: list[str]) -> int:
         return 1
     except CouldNotRun as why:
         print(f"merge_gate: could not run: {why}", file=sys.stderr)
+        return 2
+    except Exception as why:  # noqa: BLE001  data of gh or git of a type or shape this script did not expect: no merge, no traceback
+        print(f"merge_gate: could not run: unexpected {type(why).__name__}: {tail(str(why), 300)}", file=sys.stderr)
         return 2
 
 

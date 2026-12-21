@@ -1,12 +1,15 @@
 {
  "cases": {
-  "npm:bump": {
+  "npm:bin-added": {
    "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -19,8 +22,251 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
+      "resolved": [
+       "remote",
+       "https://registry.npmjs.org/left/-/left-<v>.tgz"
+      ],
+      "specs": []
+     }
+    }
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"bin\": {\n        \"left\": \"evil.js\"\n      },\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
+   "head_reading": {
+    "entries": {
+     "": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "app",
+      "os": null,
+      "resolved": null,
+      "specs": [
+       [
+        "dependencies:left",
+        [
+         "registry",
+         "left"
+        ]
+       ]
+      ]
+     },
+     "node_modules/left": {
+      "bin": {
+       "left": "evil.js"
+      },
+      "install": false,
+      "link": false,
+      "name": "left",
+      "os": null,
+      "resolved": [
+       "remote",
+       "https://registry.npmjs.org/left/-/left-<v>.tgz"
+      ],
+      "specs": []
+     }
+    }
+   },
+   "id": "npm:bin-added",
+   "name": "package-lock.json",
+   "note": "P6B",
+   "tool": "npm"
+  },
+  "npm:bin-added-with-bump": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
+   "base_reading": {
+    "entries": {
+     "": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "app",
+      "os": null,
+      "resolved": null,
+      "specs": [
+       [
+        "dependencies:left",
+        [
+         "registry",
+         "left"
+        ]
+       ]
+      ]
+     },
+     "node_modules/left": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "left",
+      "os": null,
+      "resolved": [
+       "remote",
+       "https://registry.npmjs.org/left/-/left-<v>.tgz"
+      ],
+      "specs": []
+     }
+    }
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.1\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"bin\": {\n        \"left\": \"evil.js\"\n      },\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.1.tgz\"\n    }\n  }\n}\n",
+   "head_reading": {
+    "entries": {
+     "": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "app",
+      "os": null,
+      "resolved": null,
+      "specs": [
+       [
+        "dependencies:left",
+        [
+         "registry",
+         "left"
+        ]
+       ]
+      ]
+     },
+     "node_modules/left": {
+      "bin": {
+       "left": "evil.js"
+      },
+      "install": false,
+      "link": false,
+      "name": "left",
+      "os": null,
+      "resolved": [
+       "remote",
+       "https://registry.npmjs.org/left/-/left-<v>.tgz"
+      ],
+      "specs": []
+     }
+    }
+   },
+   "id": "npm:bin-added-with-bump",
+   "name": "package-lock.json",
+   "note": "P6B",
+   "tool": "npm"
+  },
+  "npm:bom": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "\ufeff{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.1\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:bom",
+   "name": "package.json",
+   "note": "P6F7",
+   "tool": "npm"
+  },
+  "npm:bom-both": {
+   "base": "\ufeff{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "\ufeff{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.1\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:bom-both",
+   "name": "package.json",
+   "note": "P6F7",
+   "tool": "npm"
+  },
+  "npm:bump": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
+   "base_reading": {
+    "entries": {
+     "": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "app",
+      "os": null,
+      "resolved": null,
+      "specs": [
+       [
+        "dependencies:left",
+        [
+         "registry",
+         "left"
+        ]
+       ]
+      ]
+     },
+     "node_modules/left": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -33,8 +279,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -47,8 +296,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -67,8 +319,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -81,8 +336,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -95,8 +353,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -109,8 +370,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -124,13 +388,16 @@
    "note": "",
    "tool": "npm"
   },
-  "npm:key-renamed": {
+  "npm:install-script-added": {
    "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -143,8 +410,85 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
+      "resolved": [
+       "remote",
+       "https://registry.npmjs.org/left/-/left-<v>.tgz"
+      ],
+      "specs": []
+     }
+    }
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"hasInstallScript\": true,\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
+   "head_reading": {
+    "entries": {
+     "": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "app",
+      "os": null,
+      "resolved": null,
+      "specs": [
+       [
+        "dependencies:left",
+        [
+         "registry",
+         "left"
+        ]
+       ]
+      ]
+     },
+     "node_modules/left": {
+      "bin": null,
+      "install": true,
+      "link": false,
+      "name": "left",
+      "os": null,
+      "resolved": [
+       "remote",
+       "https://registry.npmjs.org/left/-/left-<v>.tgz"
+      ],
+      "specs": []
+     }
+    }
+   },
+   "id": "npm:install-script-added",
+   "name": "package-lock.json",
+   "note": "P6B",
+   "tool": "npm"
+  },
+  "npm:key-renamed": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
+   "base_reading": {
+    "entries": {
+     "": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "app",
+      "os": null,
+      "resolved": null,
+      "specs": [
+       [
+        "dependencies:left",
+        [
+         "registry",
+         "left"
+        ]
+       ]
+      ]
+     },
+     "node_modules/left": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -157,8 +501,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -171,8 +518,11 @@
       ]
      },
      "node_modules/evil": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "evil",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/evil/-/evil-<v>.tgz"
@@ -191,8 +541,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -205,8 +558,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -219,8 +575,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -233,8 +592,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": true,
       "name": "left",
+      "os": null,
       "resolved": null,
       "specs": []
      }
@@ -250,8 +612,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -264,8 +629,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -278,8 +646,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -292,8 +663,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "evil",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -312,8 +686,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -326,8 +703,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -340,8 +720,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -354,8 +737,11 @@
       ]
      },
      "node_modules/dep": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "dep",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/dep/-/dep-<v>.tgz"
@@ -363,8 +749,11 @@
       "specs": []
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -383,8 +772,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -397,8 +789,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -411,8 +806,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -425,8 +823,11 @@
       ]
      },
      "node_modules/dep": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "dep",
+      "os": null,
       "resolved": [
        "remote",
        "https://evil.example/dep/-/dep-<v>.tgz"
@@ -434,8 +835,11 @@
       "specs": []
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -454,8 +858,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -468,8 +875,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -482,8 +892,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -496,8 +909,11 @@
       ]
      },
      "node_modules/dep": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "dep",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/@evil/dep/-/dep-<v>.tgz"
@@ -505,8 +921,11 @@
       "specs": []
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -525,8 +944,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -539,8 +961,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -553,8 +978,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -567,8 +995,11 @@
       ]
      },
      "node_modules/@s/dep": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "@s/dep",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/@s/dep/-/dep-<v>.tgz"
@@ -576,8 +1007,11 @@
       "specs": []
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -596,8 +1030,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -610,8 +1047,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -624,8 +1064,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -638,8 +1081,11 @@
       ]
      },
      "node_modules/dep": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "dep",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/@evil/dep/-/dep-<v>.tgz"
@@ -647,8 +1093,11 @@
       "specs": []
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -667,8 +1116,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -681,8 +1133,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -695,8 +1150,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -709,8 +1167,11 @@
       ]
      },
      "node_modules/dep": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "dep",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/dep/-/dep-<v>"
@@ -718,8 +1179,11 @@
       "specs": []
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -733,13 +1197,16 @@
    "note": "",
    "tool": "npm"
   },
-  "npm:resolved-backslash": {
+  "npm:os-added": {
    "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -752,8 +1219,87 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
+      "resolved": [
+       "remote",
+       "https://registry.npmjs.org/left/-/left-<v>.tgz"
+      ],
+      "specs": []
+     }
+    }
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"os\": [\n        \"linux\"\n      ],\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
+   "head_reading": {
+    "entries": {
+     "": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "app",
+      "os": null,
+      "resolved": null,
+      "specs": [
+       [
+        "dependencies:left",
+        [
+         "registry",
+         "left"
+        ]
+       ]
+      ]
+     },
+     "node_modules/left": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "left",
+      "os": [
+       "linux"
+      ],
+      "resolved": [
+       "remote",
+       "https://registry.npmjs.org/left/-/left-<v>.tgz"
+      ],
+      "specs": []
+     }
+    }
+   },
+   "id": "npm:os-added",
+   "name": "package-lock.json",
+   "note": "P6B",
+   "tool": "npm"
+  },
+  "npm:resolved-backslash": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"left\": \"^1.0.0\"\n      }\n    },\n    \"node_modules/left\": {\n      \"version\": \"1.0.0\",\n      \"integrity\": \"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\",\n      \"resolved\": \"https://registry.npmjs.org/left/-/left-1.0.0.tgz\"\n    }\n  }\n}\n",
+   "base_reading": {
+    "entries": {
+     "": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "app",
+      "os": null,
+      "resolved": null,
+      "specs": [
+       [
+        "dependencies:left",
+        [
+         "registry",
+         "left"
+        ]
+       ]
+      ]
+     },
+     "node_modules/left": {
+      "bin": null,
+      "install": false,
+      "link": false,
+      "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -766,8 +1312,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -780,8 +1329,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/@evil/left/-/left-<v>.tgz"
@@ -800,8 +1352,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -814,8 +1369,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -828,8 +1386,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -842,8 +1403,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -862,8 +1426,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -876,8 +1443,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -890,8 +1460,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -904,8 +1477,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/@evil/left/-/left-<v>.tgz"
@@ -924,8 +1500,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -938,8 +1517,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -952,8 +1534,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -966,8 +1551,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/%40evil%2fleft/-/left-<v>.tgz"
@@ -986,8 +1574,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1000,8 +1591,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1014,8 +1608,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1028,8 +1625,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "file",
        "file:../evil.tgz"
@@ -1048,8 +1648,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1062,8 +1665,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1076,8 +1682,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1090,8 +1699,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1110,8 +1722,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1124,8 +1739,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1138,8 +1756,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1152,8 +1773,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "git",
        "git+https://github.com/evil/left.git#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -1173,8 +1797,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1187,8 +1814,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1201,8 +1831,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1215,8 +1848,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1235,8 +1871,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1249,8 +1888,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1263,8 +1905,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1277,8 +1922,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": null,
       "specs": []
      }
@@ -1294,8 +1942,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1308,8 +1959,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1322,8 +1976,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1336,8 +1993,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-1.0.0.tgz"
@@ -1356,8 +2016,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1370,8 +2033,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1384,8 +2050,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1398,8 +2067,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://evil.example/left/-/left-<v>.tgz"
@@ -1418,8 +2090,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1432,8 +2107,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1446,8 +2124,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1460,8 +2141,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/evil/-/evil-<v>.tgz"
@@ -1480,8 +2164,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1494,8 +2181,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1508,8 +2198,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1522,8 +2215,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/@evil/left/-/left-<v>.tgz"
@@ -1542,8 +2238,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1556,8 +2255,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1570,8 +2272,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1584,8 +2289,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org:8443/left/-/left-<v>.tgz"
@@ -1604,8 +2312,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1618,8 +2329,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1632,8 +2346,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1646,8 +2363,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1666,8 +2386,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1680,8 +2403,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1694,8 +2420,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1708,8 +2437,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/@evil/left/-/left-<v>.tgz"
@@ -1728,8 +2460,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1742,8 +2477,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1756,8 +2494,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1770,8 +2511,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/@evil/left/-/left-<v>.tgz"
@@ -1790,8 +2534,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1804,8 +2551,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1818,8 +2568,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1832,8 +2585,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org@evil.example/left/-/left-<v>.tgz"
@@ -1852,8 +2608,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1866,8 +2625,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1880,8 +2642,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1894,8 +2659,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org:x@evil.example/left/-/left-<v>.tgz"
@@ -1914,8 +2682,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1928,8 +2699,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -1942,8 +2716,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -1956,8 +2733,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -4872,6 +5652,499 @@
    "note": "F5",
    "tool": "npm"
   },
+  "npm:spec:big-above-max-safe": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.9007199254740992\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.9007199254740992"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-above-max-safe",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-bare": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"12345678901234567\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "12345678901234567"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-bare",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-bare-max-safe": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"9007199254740991\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "9007199254740991"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-bare-max-safe",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-build-ok": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.2.3+12345678901234567\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-build-ok",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-major": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"12345678901234567.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "12345678901234567.0.0"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-major",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-minor": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.12345678901234567.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1.12345678901234567.0"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-minor",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-patch": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.12345678901234567\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "1.0.12345678901234567"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-patch",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-prerelease-ok": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"1.0.0-12345678901234567\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-prerelease-ok",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-tilde": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"~12345678901234567.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "~12345678901234567.0"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-tilde",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-v": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"v12345678901234567.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "v12345678901234567.0.0"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-v",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
+  "npm:spec:big-x-range": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"12345678901234567.x\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "tag",
+       "left",
+       "12345678901234567.x"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:big-x-range",
+   "name": "package.json",
+   "note": "P6F5",
+   "tool": "npm"
+  },
   "npm:spec:bump": {
    "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
    "base_reading": {
@@ -6870,6 +8143,94 @@
    "note": "V3",
    "tool": "npm"
   },
+  "npm:spec:unicode-digit": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"\\uff11.\\uff12.\\uff13\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:unicode-digit",
+   "name": "package.json",
+   "note": "P6F6",
+   "tool": "npm"
+  },
+  "npm:spec:unicode-digit-caret": {
+   "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "base_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "registry",
+       "left"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "head": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^\\u0661.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
+   "head_reading": {
+    "specs": [
+     [
+      "dependencies:left",
+      [
+       "error",
+       "EINVALIDTAGNAME"
+      ]
+     ],
+     [
+      "devDependencies:tool",
+      [
+       "registry",
+       "tool"
+      ]
+     ]
+    ]
+   },
+   "id": "npm:spec:unicode-digit-caret",
+   "name": "package.json",
+   "note": "P6F6",
+   "tool": "npm"
+  },
   "npm:spec:workspace": {
    "base": "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"left\": \"^1.0.0\"\n  },\n  \"devDependencies\": {\n    \"tool\": \"1.0.0\"\n  }\n}\n",
    "base_reading": {
@@ -6919,8 +8280,11 @@
    "base_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -6933,8 +8297,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>.tgz"
@@ -6947,8 +8314,11 @@
    "head_reading": {
     "entries": {
      "": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "app",
+      "os": null,
       "resolved": null,
       "specs": [
        [
@@ -6961,8 +8331,11 @@
       ]
      },
      "node_modules/left": {
+      "bin": null,
+      "install": false,
       "link": false,
       "name": "left",
+      "os": null,
       "resolved": [
        "remote",
        "https://registry.npmjs.org/left/-/left-<v>"
@@ -9166,7 +10539,7 @@
    },
    "id": "pip:bom",
    "name": "requirements.txt",
-   "note": "",
+   "note": "P6F7",
    "tool": "pip"
   },
   "pip:bump": {
@@ -12214,6 +13587,118 @@
    "id": "pip:trusted-host",
    "name": "requirements.txt",
    "note": "",
+   "tool": "pip"
+  },
+  "pip:unicode-digit": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==\u0661\nother>=2.0\n",
+   "head_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "id": "pip:unicode-digit",
+   "name": "requirements.txt",
+   "note": "P6F6",
+   "tool": "pip"
+  },
+  "pip:unicode-digit-part": {
+   "base": "left==1.0.0\nother>=2.0\n",
+   "base_reading": {
+    "find_links": [],
+    "index_urls": [
+     "https://pypi.org/simple"
+    ],
+    "no_binary": [],
+    "only_binary": [],
+    "pre": false,
+    "prefer_binary": false,
+    "requirements": [
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "left",
+      "pinned_by_link": false
+     },
+     {
+      "constraint": false,
+      "editable": false,
+      "extras": [],
+      "link": null,
+      "marker": null,
+      "name": "other",
+      "pinned_by_link": false
+     }
+    ],
+    "trusted": []
+   },
+   "head": "left==1.\u0660.1\nother>=2.0\n",
+   "head_reading": {
+    "error": "InstallationError"
+   },
+   "id": "pip:unicode-digit-part",
+   "name": "requirements.txt",
+   "note": "P6F6",
    "tool": "pip"
   },
   "pip:unpin-to-empty": {
