@@ -141,11 +141,64 @@ class LedgerTest(unittest.TestCase):
         self.reviews.joinpath("a2.md").unlink()
         self.assertEqual(2, self.run_script("--dir", str(self.reviews), loop=None).returncode)
 
-    def test_ledger_record_without_loop_line_exits_2_naming_the_file(self) -> None:
+    def test_ledger_record_without_loop_line_exits_2_naming_the_file_when_no_loop_is_named(self) -> None:
         self.record("noloop", "round: 1", loop=None)
-        done = self.run_script("--loop", "t")
+        done = self.run_script("--dir", str(self.reviews), loop=None)
         self.assertEqual(2, done.returncode, done.stdout)
         self.assertIn("noloop.md", done.stderr)
+
+    def test_with_loop_a_record_without_a_loop_line_is_skipped_with_a_note(self) -> None:
+        self.record("noloop", "round: 1", "finding k | blocker | open | e", loop=None)
+        self.record("mine", "round: 1", "finding z | nit | open | e")
+        done = self.run_script("--loop", "t")
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("skipped 1 record", done.stderr)
+        self.assertIn("noloop.md", done.stderr)
+        self.assertNotIn("k:", done.stdout)
+
+    def test_a_broken_record_of_another_loop_does_not_change_the_exit_code(self) -> None:
+        self.record("mine", "round: 1", "finding z | nit | open | e")
+        self.record("gap", "round: 1", "round: 3", loop="other")
+        self.record("bad", "round: 1", "finding k | nosuch | open | e", loop="other2")
+        done = self.run_script("--loop", "t")
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("skipped 2 records of other loops", done.stderr)
+        self.assertEqual(2, self.run_script("--loop", "other").returncode)  # its own loop is still validated
+        self.assertEqual(2, self.run_script("--dir", str(self.reviews), loop=None).returncode)
+
+    def test_bulleted_numbered_and_capitalised_ledger_lines_are_read(self) -> None:
+        for form in ("- finding k | blocker | open | e", "* finding k | blocker | open | e", "+ finding k | blocker | open | e",
+                     "1. finding k | blocker | open | e", "  Finding k | blocker | open | e", "FINDING k | blocker | open | e",
+                     "- Finding k | blocker | open | e"):
+            self.record("a", "round: 1", form)
+            done = self.run_script()
+            self.assertIn("k: round 1: blocker open", done.stdout, form)
+            self.assertIn("round 1: not clean", done.stdout, form)
+        self.record("a", "round: 1", "finding k | major | open | e", "round: 2", "- status k | fixed | c",
+                    "2. Status j | open | c")
+        done = self.run_script()
+        self.assertEqual(2, done.returncode)  # j was never raised: the numbered, capitalised status line was read
+        self.assertIn("'j'", done.stderr)
+        self.record("a", "round: 1", "finding k | major | open | e", "round: 2", "* Status k | fixed | c")
+        self.assertIn("round 2: status fixed", self.run_script().stdout)
+
+    def test_a_malformed_bulleted_ledger_line_is_exit_2_and_prose_stays_free_text(self) -> None:
+        self.record("a", "round: 1", "- finding k | huge | open | e")
+        done = self.run_script()
+        self.assertEqual(2, done.returncode, done.stdout)
+        self.assertIn("- finding k | huge | open | e", done.stderr)
+        self.record("a", "round: 1", "- status k | nosuch | e")
+        self.assertEqual(2, self.run_script().returncode)
+        self.record("a", "round: 1", "- finding the cause took two runs", "Status of the loop is fine")
+        self.assertEqual(0, self.run_script().returncode)
+
+    def test_round_value_must_be_ascii_digits_from_1(self) -> None:
+        for value in ("\u00b2", "\u0660\u0661", "0", "00", "-1", "1.5", "\uff11"):
+            self.record("a", f"round: {value}")
+            done = self.run_script()
+            self.assertEqual(2, done.returncode, (value, done.stdout, done.stderr))
+            self.assertIn("round:", done.stderr)
+            self.assertNotIn("Traceback", done.stderr)
 
     def test_one_record_holds_two_clean_rounds_and_converges(self) -> None:
         self.record("sha", "round: 1", "finding k | minor | open | e", "round: 2", "round: 3")

@@ -7,6 +7,9 @@ folder). With RECORDs it reads only those files. The folder holds the records of
 loop is named: a ledger record carries a line `loop: <name>` (a short name the coordinator picks per review loop, such
 as the branch name) and `--loop NAME` reads only the records whose loop line is NAME. Without `--loop` it prints each
 loop name found with its round count and exits 0 (2 when there is none).
+With `--loop` a record is selected by its `loop:` lines alone and only the selected records are checked: a broken record
+of another loop never changes the exit code (stderr says `skipped N records of other loops`), and a record with ledger
+lines but no loop line is skipped with a stderr note naming it. Without `--loop` such a record is exit 2.
 
 A record may hold several rounds. A line `round: <n>` starts a round; the lines after it up to the next round line
 belong to it (free text and lines before the first round line are ignored, apart from the cases below):
@@ -22,11 +25,14 @@ afterwards: ledger lines are append-only.
 `status` records a change of state that took effect after round n's review: fixed (the fix landed), settled-accepted
 (the owner accepted it without a fix), settled-contested (the author contested it with evidence) or open (the
 coordinator re-opens it). A status line for a key that was not raised in round n or an earlier round is an error.
-A line starting `finding ` or `status ` is a ledger line only when it has the exact pipe form (finding: three or more
-`|`; status: two or more); one without any `|` is free text ("finding the cause took two runs") and is ignored, one with
-pipes but malformed (missing field, key with a space, unknown severity or status) is an error. A pipe-form ledger line
+A line is a ledger line when, after leading whitespace, one list marker (`-`, `*`, `+`, `1.`, `1)`) and case are ignored,
+it starts with `finding ` or `status ` and holds a `|`: `- Finding k | blocker | open | e` is read like the plain form.
+It must then have the exact pipe form (finding: three or more `|`; status: two or more) and be well formed (missing
+field, key with a space, unknown severity or status are errors). One without any `|` is free text ("finding the cause
+took two runs") and is ignored. A round value is ASCII digits not starting with 0 (`round: ²`, `round: 0` and
+`round: ٠١` are errors). A pipe-form ledger line
 or a `not-run:` line before the first round line is an error too.
-Exit 2 (could not read) for: a record with a round line but no `loop:` line (the file is named), two different `loop:`
+Exit 2 (could not read) for: any unexpected exception ("internal error"; 1 is only ever the cap), a record with a round line but no `loop:` line (the file is named), two different `loop:`
 lines in one record, a round number used twice in a loop, round numbers that are not 1..N without a gap (the missing
 number is named), a malformed ledger line, a status line for a key never raised, a file that cannot be read, no round
 in the selected records. A UTF-8 BOM is accepted.
@@ -54,6 +60,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -67,6 +74,10 @@ STATUSES = ("open", "fixed", "settled-accepted", "settled-contested")
 RAISE_STATUSES = ("open", "settled-accepted", "settled-contested")
 BLOCKING = ("blocker", "major")
 DEFAULT_CAP = 5
+MARKER_RE = re.compile(r"^(?:[-*+]|[0-9]+[.)])\s+")  # a list marker before a ledger line
+LEDGER_RE = re.compile(r"^(finding|status)\s+(.*)$", re.IGNORECASE | re.DOTALL)
+ROUND_RE = re.compile(r"[1-9][0-9]*", re.ASCII)
+LOOP_LINE = "loop:"
 
 
 class LedgerError(Exception):
@@ -82,42 +93,60 @@ def git_out(*args: str) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
-def parse_record(path: Path) -> dict | None:
-    """{'loop': name, 'rounds': [{'round': n, 'findings': [...], 'not_run': [...], 'path': p}]}, or None with no round line."""
+def ledger_line(stripped: str) -> tuple[str, str] | None:
+    """("finding" | "status", the rest) for a ledger line: after list markers and case are normalised it starts with
+    `finding ` or `status ` and holds a `|`. Anything else is free text (None)."""
+    line = MARKER_RE.sub("", stripped, count=1)
+    found = LEDGER_RE.match(line)
+    if not found or "|" not in found.group(2):
+        return None
+    return found.group(1).lower(), found.group(2)
+
+
+def loop_names(text: str) -> set[str]:
+    return {line.strip()[len(LOOP_LINE):].strip() for line in text.splitlines() if line.strip().startswith(LOOP_LINE)}
+
+
+def has_ledger_lines(text: str) -> bool:
+    return any(line.strip().startswith(("round:", "not-run:")) or ledger_line(line.strip()) for line in text.splitlines())
+
+
+def read_text(path: Path) -> str:
     try:
-        text = path.read_text(encoding="utf-8-sig")
+        return path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as error:
         raise LedgerError(f"{path}: cannot read: {error}")
+
+
+def parse_record(path: Path, text: str) -> dict | None:
+    """{'loop': name, 'rounds': [{'round': n, 'findings': [...], 'not_run': [...], 'path': p}]}, or None with no round line."""
     loops: set[str] = set()
     rounds: list[dict] = []
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith("loop:"):
-            loops.add(stripped[len("loop:"):].strip())
+        ledger = ledger_line(stripped)
+        if stripped.startswith(LOOP_LINE):
+            loops.add(stripped[len(LOOP_LINE):].strip())
         elif stripped.startswith("round:"):
             value = stripped[len("round:"):].strip()
-            if not value.isdigit():
-                raise LedgerError(f"{path}: bad round line: {stripped!r}")
+            if not ROUND_RE.fullmatch(value):
+                raise LedgerError(f"{path}: bad round line (ASCII digits, 1 or more): {stripped!r}")
             rounds.append({"round": int(value), "findings": [], "statuses": [], "not_run": [], "path": str(path)})
-        elif stripped.startswith("finding "):
-            if "|" not in stripped:
-                continue  # free text such as "finding the cause took two runs"
+        elif ledger and ledger[0] == "finding":
             if not rounds:
                 raise LedgerError(f"{path}: finding line before any `round: <n>` line: {stripped!r}")
-            parts = [p.strip() for p in stripped[len("finding "):].split("|", 3)]
-            if len(parts) != 4 or not parts[0] or " " in parts[0]:
+            parts = [p.strip() for p in ledger[1].split("|", 3)]
+            if len(parts) != 4 or not parts[0] or re.search(r"\s", parts[0]):
                 raise LedgerError(f"{path}: finding line needs `<key> | <severity> | <status> | <evidence>`: {stripped!r}")
             key, severity, status = parts[0], parts[1].lower(), parts[2].lower()
             if severity not in SEVERITIES or status not in RAISE_STATUSES:
                 raise LedgerError(f"{path}: unknown severity or status (a raise is open or settled-*) in {stripped!r}")
             rounds[-1]["findings"].append((key, severity, status))
-        elif stripped.startswith("status "):
-            if "|" not in stripped:
-                continue  # free text such as "status of the loop is fine"
+        elif ledger:
             if not rounds:
                 raise LedgerError(f"{path}: status line before any `round: <n>` line: {stripped!r}")
-            parts = [p.strip() for p in stripped[len("status "):].split("|", 2)]
-            if len(parts) != 3 or not parts[0] or " " in parts[0]:
+            parts = [p.strip() for p in ledger[1].split("|", 2)]
+            if len(parts) != 3 or not parts[0] or re.search(r"\s", parts[0]):
                 raise LedgerError(f"{path}: status line needs `<key> | <status> | <evidence>`: {stripped!r}")
             if parts[1].lower() not in STATUSES:
                 raise LedgerError(f"{path}: unknown status in {stripped!r}")
@@ -135,11 +164,24 @@ def parse_record(path: Path) -> dict | None:
     return {"loop": loops.pop(), "rounds": rounds}
 
 
-def load(paths: list[Path]) -> dict[str, list[dict]]:
-    """Rounds per loop name, each loop sorted and checked to be 1..N."""
+def load(paths: list[Path], only: str | None = None) -> tuple[dict[str, list[dict]], list[Path], list[Path]]:
+    """(rounds per loop name, records of other loops skipped, records with ledger lines but no loop line skipped).
+    With `only` a record is selected by its `loop:` lines alone: the others are not parsed, so a defect in them cannot
+    matter. Each loop read is sorted and checked to be 1..N."""
     loops: dict[str, list[dict]] = {}
+    other: list[Path] = []
+    unnamed: list[Path] = []
     for path in paths:
-        record = parse_record(path)
+        text = read_text(path)
+        if only is not None:
+            names = loop_names(text)
+            if only not in names:
+                if names - {""}:
+                    other.append(path)
+                elif has_ledger_lines(text):
+                    unnamed.append(path)
+                continue
+        record = parse_record(path, text)
         if record:
             loops.setdefault(record["loop"], []).extend(record["rounds"])
     for name, rounds in loops.items():
@@ -150,7 +192,7 @@ def load(paths: list[Path]) -> dict[str, list[dict]]:
         if missing:
             raise LedgerError(f"loop {name}: round {missing[0]} is missing (rounds found: {numbers})")
         rounds.sort(key=lambda r: r["round"])
-    return loops
+    return loops, other, unnamed
 
 
 def analyse(rounds: list[dict]) -> dict:
@@ -182,7 +224,7 @@ def analyse(rounds: list[dict]) -> dict:
     return {"history": history, "flags": flags, "clean": clean, "converged": len(clean) >= 2 and clean[-1] and clean[-2]}
 
 
-def main(argv: list[str]) -> int:
+def run(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Read the finding ledger of the review records.")
     parser.add_argument("records", nargs="*")
     parser.add_argument("--loop")
@@ -202,8 +244,13 @@ def main(argv: list[str]) -> int:
             if not folder.is_dir():
                 raise LedgerError(f"{folder} is not a folder")
             paths = sorted(folder.glob("*.md"))
-        loops = load(paths)
-        if not loops:
+        loops, other, unnamed = load(paths, args.loop)
+        if other:
+            print(f"note: skipped {len(other)} record{'s' if len(other) != 1 else ''} of other loops", file=sys.stderr)
+        if unnamed:
+            print(f"note: skipped {len(unnamed)} record{'s' if len(unnamed) != 1 else ''} with ledger lines and no loop line: "
+                  + ", ".join(p.name for p in unnamed), file=sys.stderr)
+        if not loops and args.loop is None:
             raise LedgerError("no record with a `round: <n>` line")
         if args.loop is None:
             for name, found in sorted(loops.items()):
@@ -211,12 +258,8 @@ def main(argv: list[str]) -> int:
             print("name a loop with --loop <name>")
             return 0
         if args.loop not in loops:
-            raise LedgerError(f"no record of loop {args.loop!r} (loops found: {', '.join(sorted(loops))})")
+            raise LedgerError(f"no record of loop {args.loop!r}")
         rounds = loops[args.loop]
-    except LedgerError as error:
-        print(f"could not read: {error}", file=sys.stderr)
-        return 2
-    try:
         result = analyse(rounds)
     except LedgerError as error:
         print(f"could not read: {error}", file=sys.stderr)
@@ -238,6 +281,18 @@ def main(argv: list[str]) -> int:
         return 1
     print(f"continue: {count} rounds, cap {args.cap}")
     return 0
+
+
+def main(argv: list[str]) -> int:
+    for stream in (sys.stdout, sys.stderr):  # a record line of other text must not crash the report on a cp1252 pipe
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    try:
+        return run(argv)
+    except SystemExit:  # argparse: usage errors exit 2 already
+        raise
+    except Exception as error:  # 1 means "cap reached": an unexpected failure must never look like that
+        print(f"could not read: internal error: {type(error).__name__}: {error}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

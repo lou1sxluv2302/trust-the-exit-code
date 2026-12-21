@@ -45,6 +45,8 @@ elif mode == "binary":
     sys.stdout.buffer.write(b"\\xff\\xfe\\x80" + arg.encode())
 elif mode == "big":
     sys.stdout.buffer.write(b"x" * 100000)
+elif mode == "many":  # 100k lines; with ARG set every other line differs
+    sys.stdout.write("".join(f"line {i}{'x' if arg and i % 2 else ''}\\n" for i in range(100000)))
 elif mode == "sleep":
     import time; time.sleep(30)
 elif mode == "ls":  # the work tree as the command sees it while pin.py runs, plus a file the command itself writes
@@ -315,6 +317,51 @@ class PinTest(unittest.TestCase):
             self.assertEqual(done.returncode, 2, name)
         self.assertEqual(self.pin("record", "a.b", *self.prog(), mode="stable").returncode, 0)
         self.assertEqual(self.pin("record", "console", *self.prog(), mode="stable").returncode, 0)
+
+    # --- round 4 ---
+
+    def pin_dir(self) -> Path:
+        common = git_env.run_git("-C", str(self.repo), "rev-parse", "--path-format=absolute", "--git-common-dir",
+                                 capture_output=True, text=True).stdout.strip()
+        return Path(common) / "kit-pins"
+
+    def test_compare_of_a_huge_output_is_linear_and_the_diff_is_capped(self) -> None:
+        self.assertEqual(self.pin("record", "big", *self.prog(), mode="many").returncode, 0)
+        start = time.monotonic()
+        done = self.pin("compare", "big", *self.prog(), mode="many", arg="x", timeout=120)
+        self.assertLess(time.monotonic() - start, 10)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("stdout differs", done.stdout)
+        self.assertIn("50000 lines differ", done.stdout)
+        self.assertLess(len(done.stdout.splitlines()), 80)
+
+    def test_timeout_must_be_finite_positive_and_at_most_a_day(self) -> None:
+        for bad in ("nan", "inf", "-inf", "0", "-1", "86401"):
+            for action in ("record", "compare"):
+                done = self.pin(action, "t", "--timeout", bad, *self.prog(), mode="stable")
+                self.assertEqual(done.returncode, 2, (action, bad, done.stdout, done.stderr))
+                self.assertIn("timeout", done.stderr.lower() + done.stdout.lower())
+        self.assertEqual([p for p in self.tmp.iterdir()], [])
+        self.assertEqual(self.pin("record", "t", "--timeout", "86400", *self.prog(), mode="stable").returncode, 0)
+
+    def test_an_unexpected_exception_is_exit_2_not_1(self) -> None:
+        self.pin("record", "a", *self.prog(), mode="stable")
+        meta = self.pin_dir() / "a" / "pin.json"
+        meta.write_text(meta.read_text(encoding="utf-8").replace('"ignores": []', '"ignores": ["("]'), encoding="utf-8")
+        done = self.pin("compare", "a", *self.prog(), mode="stable")
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("not compared: internal error: ", done.stderr)
+        self.assertEqual([p for p in self.tmp.iterdir()], [])
+
+    def test_a_pin_with_a_key_this_version_does_not_know_is_unreadable(self) -> None:
+        self.pin("record", "a", *self.prog(), mode="stable")
+        meta = self.pin_dir() / "a" / "pin.json"
+        meta.write_text(meta.read_text(encoding="utf-8").replace('"exit"', '"files": [], "exit"'), encoding="utf-8")
+        for action in ("compare", "selftest"):
+            args = ("compare", "a", *self.prog()) if action == "compare" else ("selftest", "a")
+            done = self.pin(*args, mode="stable")
+            self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+            self.assertIn("pin 'a' was written by another version; record it again with --replace", done.stderr)
 
 
 if __name__ == "__main__":

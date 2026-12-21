@@ -11,11 +11,16 @@ Exit codes, the same for every subcommand:
     2  could not run: no pin, command not found, unreadable pin, bad arguments, not in a git repository, the command
        timed out (--timeout, default 600 s), compare with a command that differs from the pinned one, record over an
        existing pin without --replace (--replace is the owner's approval to re-record), or, for record, the two runs
-       of the command differ (the output is unstable, so nothing is stored). Report 2 as "not compared", never as same.
+       of the command differ (the output is unstable, so nothing is stored), --timeout that is not a finite number above 0
+       and at most 86400, a pin with a key this version does not write (record it again with --replace), or any
+       unexpected error ("not compared: internal error: <type>: <message>"; 1 is only ever "differs"). Report 2 as
+       "not compared", never as same.
 
 What is pinned: exit code, stdout and stderr. To pin a file the command writes, have the command print it (a small
 script that runs the generator and prints the file). The command runs twice at record time; if the two runs differ the
-pin would prove nothing, so nothing is stored.
+pin would prove nothing, so nothing is stored. A differing part prints the line of the first difference, how many lines
+differ (line by line, by position, in linear time) and at most 30 lines of a diff over a window of 100 lines around the
+first difference, so the cost does not grow with the size of the output.
 
 What the script writes: nothing in the project work tree, ever. Only the pin, under <git common dir>/kit-pins/<name>/,
 and a temporary folder made by tempfile.mkdtemp() outside the project, which holds the command's stdout and stderr as
@@ -56,10 +61,16 @@ REPOSITORY_LOCATING = (
 NAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$")  # no trailing dot (collides on Windows)
 WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 DIFF_LINES = 30  # lines of unified diff printed per differing part
+DIFF_WINDOW = 50  # lines each side of the first difference that difflib may see
+MAX_TIMEOUT = 86400
 
 
 class CouldNotRun(Exception):
     """Exit 2: the message says why."""
+
+
+class StalePin(CouldNotRun):
+    """A pin whose keys are not the ones this version writes."""
 
 
 def git_out(cwd: Path, *args: str) -> str:
@@ -145,6 +156,23 @@ def normalise(data: bytes, ignores: list[str]) -> bytes:
     return data
 
 
+def describe_difference(old: list[str], new: list[str], old_bytes: int, new_bytes: int) -> str:
+    """Bounded text for two differing line lists: time linear in their size, at most DIFF_LINES diff lines printed.
+    difflib never sees more than a window of 2 * DIFF_WINDOW lines around the first differing line."""
+    shared = min(len(old), len(new))
+    first = next((i for i in range(shared) if old[i] != new[i]), shared)
+    if first == len(old) == len(new):  # same text once decoded (a CR, an invalid byte): say so
+        return f"bytes differ: {old_bytes} in the pin, {new_bytes} now (line endings or invalid UTF-8)"
+    count = sum(1 for i in range(first, shared) if old[i] != new[i]) + abs(len(old) - len(new))
+    lo = max(0, first - DIFF_WINDOW)
+    diff = [line.rstrip("\r\n") for line in difflib.unified_diff(old[lo:first + DIFF_WINDOW], new[lo:first + DIFF_WINDOW],
+                                                                 "pin", "now", n=1)]
+    more = len(diff) - DIFF_LINES
+    return (f"first difference at line {first + 1}; {count} lines differ (compared line by line, by position; the pin "
+            f"has {len(old)} lines, now {len(new)}); diff of lines {lo + 1}-{first + DIFF_WINDOW} (@@ numbers count from "
+            f"line {lo + 1}):\n" + "\n".join(diff[:DIFF_LINES]) + (f"\n... {more} more lines" if more > 0 else ""))
+
+
 def differences(a: dict, b: dict, ignores: list[str]) -> list[str]:
     """One text block per part whose normalised bytes differ; empty when the results are the same."""
     left, right = parts(a), parts(b)
@@ -155,11 +183,7 @@ def differences(a: dict, b: dict, ignores: list[str]) -> list[str]:
             continue
         old = x.decode("utf-8", "replace").splitlines(keepends=True)
         new = y.decode("utf-8", "replace").splitlines(keepends=True)
-        diff = [line.rstrip("\r\n") for line in difflib.unified_diff(old, new, "pin", "now", n=1)]
-        if not diff:  # same text once decoded (a CR, an invalid byte): say so
-            diff = [f"bytes differ: {len(x)} in the pin, {len(y)} now (line endings or invalid UTF-8)"]
-        more = len(diff) - DIFF_LINES
-        blocks.append(f"{key} differs:\n" + "\n".join(diff[:DIFF_LINES]) + (f"\n... {more} more lines" if more > 0 else ""))
+        blocks.append(f"{key} differs:\n" + describe_difference(old, new, len(x), len(y)))
     return blocks
 
 
@@ -184,8 +208,12 @@ def load_pin(folder: Path) -> tuple[dict, dict]:
         meta = json.loads((folder / "pin.json").read_text(encoding="utf-8"))
         result = {"exit": int(meta["exit"]), "stdout": (folder / "stdout.bin").read_bytes(),
                   "stderr": (folder / "stderr.bin").read_bytes()}
+        if set(meta) != {"argv", "exit", "ignores"}:
+            raise StalePin(f"pin {folder.name!r} was written by another version; record it again with --replace")
         if not all(isinstance(p, str) for p in meta["ignores"]):
             raise ValueError("ignores")
+    except StalePin:
+        raise
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise CouldNotRun(f"unreadable pin {folder.name!r}: {error!r}")
     return meta, result
@@ -270,6 +298,13 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     return 1
 
 
+def timeout_seconds(text: str) -> float:
+    value = float(text)  # ValueError becomes argparse's "invalid timeout_seconds value"
+    if not 0 < value <= MAX_TIMEOUT:  # also false for nan
+        raise argparse.ArgumentTypeError(f"--timeout must be finite, above 0 and at most {MAX_TIMEOUT} seconds, not {text}")
+    return value
+
+
 def parse(argv: list[str]) -> argparse.Namespace:
     if "--" in argv:
         split = argv.index("--")
@@ -282,10 +317,10 @@ def parse(argv: list[str]) -> argparse.Namespace:
     record.add_argument("name")
     record.add_argument("--ignore", action="append", default=[], metavar="REGEX")
     record.add_argument("--replace", action="store_true", help="overwrite an existing pin (the owner's approval)")
-    record.add_argument("--timeout", type=float, default=600, metavar="SECONDS")
+    record.add_argument("--timeout", type=timeout_seconds, default=600, metavar="SECONDS")
     compare = sub.add_parser("compare")
     compare.add_argument("name")
-    compare.add_argument("--timeout", type=float, default=600, metavar="SECONDS")
+    compare.add_argument("--timeout", type=timeout_seconds, default=600, metavar="SECONDS")
     selftest = sub.add_parser("selftest")
     selftest.add_argument("name")
     args = parser.parse_args(argv)
@@ -308,6 +343,9 @@ def main(argv: list[str]) -> int:
         return {"record": cmd_record, "compare": cmd_compare, "selftest": cmd_selftest}[args.action](args)
     except CouldNotRun as error:
         print(f"not compared: {error}", file=sys.stderr)
+        return 2
+    except Exception as error:  # 1 means "differs": an unexpected failure must never look like that
+        print(f"not compared: internal error: {type(error).__name__}: {error}", file=sys.stderr)
         return 2
 
 
