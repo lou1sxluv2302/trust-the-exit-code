@@ -314,15 +314,9 @@ class VersionMask:
 
 MASK = VersionMask()
 
-# A version specifier starts with a digit (or `v` and a digit, or is a wildcard): a dist-tag (`latest`), a file name
-# (`left-1.0.1.tgz`), a branch (`dev-main`) or an alias (`1.0 as 2.0`) is not one, so it is compared as it is written.
-_NUM = r"(?:v?\d[A-Za-z0-9.*+!_-]*|[xX*](?:\.[A-Za-z0-9.*+!_-]*)?)"
-_CMP = rf"(?:\^|~=?|[<>]=?|!=|===?)?\s*{_NUM}"
-RANGE = re.compile(rf"{_CMP}(?:(?:\s*,\s*|\s*\|\|?\s*|\s+(?:-\s+)?){_CMP})*")
 # tools read a name that ends so as a file: every extension of pip 24.0 `ARCHIVE_EXTENSIONS` (zip, whl, tar.bz2, tbz, tar.xz, txz,
 # tlz, tar.lz, tar.lzma, tar, tar.gz, tgz) and the ones npm and uv add (gz, bz2, xz, egg), by their last part
 ARCHIVE = re.compile(r"(?i)\.(?:tgz|tar|gz|bz2|xz|zip|whl|egg|tbz|txz|tlz|lz|lzma)$")
-DEV = re.compile(r"(?i)dev")
 NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
 _PCMP = r"(?:===|==|!=|~=|<=|>=|<|>)\s*v?\d[A-Za-z0-9.*+!_-]*"
 _PSPEC = rf"{_PCMP}(?:\s*,\s*{_PCMP})*"
@@ -359,12 +353,6 @@ def is_npm_spec(value: object) -> bool:
     return True
 
 
-def is_version_spec(value: object, banned: re.Pattern | None = None) -> bool:
-    """A string that is a range of versions: comparators (`^`, `~`, `>=`, `==` ...) joined by space, comma, `|` or `||`."""
-    return (isinstance(value, str) and len(value) <= 200 and bool(RANGE.fullmatch(value)) and not has_archive_name(value)
-            and not (banned and banned.search(value)))
-
-
 def registry_requirement(text: str) -> re.Match | None:
     """The parts of a PEP 508 requirement that names a package of the registry (name, extras, version specifiers,
     marker); None for a URL, a path, an option, a file name or anything else."""
@@ -383,10 +371,6 @@ def mask_requirement(text: object) -> object:
             MASK if (found["paren"] or found["spec"]) else "", " ".join((found["marker"] or "").split()))
 
 
-def mask_range(banned: re.Pattern | None = None):
-    return lambda value: MASK if is_version_spec(value, banned) else value
-
-
 def map_masker(mask_value):
     """Dependencies written as {name: specifier}; `mask_value` also sees a nested table (npm overrides)."""
     def mask(value: object) -> object:
@@ -398,18 +382,6 @@ def npm_value(value: object) -> object:
     return {k: npm_value(v) for k, v in value.items()} if isinstance(value, dict) else MASK if is_npm_spec(value) else value
 
 
-def table_masker(keys: tuple[str, ...]):
-    """Dependencies written as {name: specifier or table (or a list of tables)}: only the `keys` of a table are
-    specifiers; any other key (`extras`, `features`, `markers`, `git`, `path`, `package`) stays as it is."""
-    def entry(value: object) -> object:
-        if isinstance(value, list):
-            return [entry(item) for item in value]
-        if isinstance(value, dict):
-            return {k: mask_range()(v) if k in keys else v for k, v in value.items()}
-        return mask_range()(value)
-    return map_masker(entry)
-
-
 def requirement_list(value: object) -> object:
     return [mask_requirement(item) for item in value] if isinstance(value, list) else value
 
@@ -419,30 +391,21 @@ def requirement_groups(value: object) -> object:
 
 
 npm_map = map_masker(npm_value)
-composer_map = map_masker(mask_range(DEV))
-cargo_map, poetry_map, pipfile_map = table_masker(("version",)), table_masker(("version",)), table_masker(("version",))  # poetry `python` is a marker
 
-# Where the version specifiers of each manifest are: (key path, `*` for any one key (a cfg of `target`, a group name);
-# how to mask what is there). Everything else, a section that names no version included, is compared as it is.
+# Where the version specifiers of each manifest are: (key path, `*` for any one key (a group name); how to mask what is
+# there). Everything else, a section that names no version included, is compared as it is. A `[tool.poetry]` table is not
+# a declaration: poetry.lock never merges, so a pyproject.toml of a Poetry project changing alone refuses.
 DECLARATIONS = {
     "package.json": [(("dependencies",), npm_map), (("devDependencies",), npm_map), (("optionalDependencies",), npm_map),
                      (("peerDependencies",), npm_map), (("overrides",), npm_map), (("resolutions",), npm_map),
                      (("pnpm", "overrides"), npm_map)],
-    "composer.json": [(("require",), composer_map), (("require-dev",), composer_map), (("conflict",), composer_map)],
     "pyproject.toml": [(("project", "dependencies"), requirement_list),
                        (("project", "optional-dependencies"), requirement_groups),
                        (("dependency-groups",), requirement_groups), (("build-system", "requires"), requirement_list),
-                       (("tool", "poetry", "dependencies"), poetry_map), (("tool", "poetry", "dev-dependencies"), poetry_map),
-                       (("tool", "poetry", "group", "*", "dependencies"), poetry_map),
                        (("tool", "uv", "constraint-dependencies"), requirement_list),
-                       (("tool", "uv", "override-dependencies"), requirement_list),
-                       (("tool", "pdm", "dev-dependencies"), requirement_groups)],
-    "Cargo.toml": [(("dependencies",), cargo_map), (("dev-dependencies",), cargo_map), (("build-dependencies",), cargo_map),
-                   (("target", "*", "dependencies"), cargo_map), (("target", "*", "dev-dependencies"), cargo_map),
-                   (("target", "*", "build-dependencies"), cargo_map), (("workspace", "dependencies"), cargo_map)],
-    "Pipfile": [(("packages",), pipfile_map), (("dev-packages",), pipfile_map)],
+                       (("tool", "uv", "override-dependencies"), requirement_list)],
 }
-JSON_MANIFESTS = {"package.json", "composer.json"}
+JSON_MANIFESTS = {"package.json"}
 MISSING = object()  # a key that one side does not have (None is a value in JSON)
 
 
@@ -489,11 +452,10 @@ def manifest_problems(name: str, before: str | None, after: str | None) -> list[
     return [f"changes {NO}: " + ", ".join(keys[:10]) + (" ..." if len(keys) > 10 else "")] if keys else []
 
 
-# --- requirements*.txt and go.mod: line by line -----------------------------------------------------------------------
+# --- requirements*.txt: line by line -----------------------------------------------------------------------
 
 COMMENT = re.compile(r"(^|\s+)#.*$")  # pip's COMMENT_RE: a `#` that starts the line or follows whitespace
 HASH_OPTION = re.compile(r"\s--hash=([A-Za-z0-9_]+:[0-9A-Fa-f]+)")
-GO_REQUIRE = re.compile(r"([A-Za-z0-9._~/-]+) (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.+-]+)?(?:\+incompatible)?)")
 
 
 def logical_lines(text: str) -> list[str]:
@@ -571,43 +533,6 @@ def requirements_problems(before: str, after: str) -> list[str]:
     return out or [f"the lines are in another order, which changes {NO}"]
 
 
-def go_mod_lines(text: str) -> list[tuple[str, ...]]:
-    """(directive, rest of the line, comment) for every line, a block's lines under the block's directive; a `require`
-    line with a version of the registry reads (directive, module, <version>, comment)."""
-    out, block = [], None
-    for raw in text.splitlines():
-        code, _, comment = raw.partition("//")
-        line, comment = code.strip(), " ".join(comment.split())
-        if not line:
-            if comment:
-                out.append(("", "", comment))
-            continue
-        if block:
-            if line == ")":
-                block = None
-                continue
-            directive, rest = block, " ".join(line.split())
-        else:
-            directive, _, rest = line.partition(" ")
-            directive, rest = directive.split("\t")[0], " ".join(rest.split()) or " ".join(line.split()[1:])
-            if rest == "(":
-                block = directive
-                continue
-        found = GO_REQUIRE.fullmatch(rest) if directive == "require" else None
-        out.append((directive, found[1], MASK, comment) if found else (directive, rest, comment))
-    return out
-
-
-def go_mod_problems(before: str, after: str) -> list[str]:
-    old, new = go_mod_lines(before), go_mod_lines(after)
-    if old == new:
-        return []
-    shown = lambda line: " ".join(str(part) for part in line if part != "")  # noqa: E731
-    out = [f"{shown(line)}: changes {NO}" for line in new if line not in old]
-    out += [f"{shown(line)}: removed, which changes {NO}" for line in old if line not in new]
-    return out or [f"the lines are in another order, which changes {NO}"]
-
-
 # --- lockfiles: an entry keeps its source and URLs, a hash changes only with the version ------------------------------
 
 class Entry(NamedTuple):
@@ -626,7 +551,6 @@ VERSION_TEXT = re.compile(r"v?\d[A-Za-z0-9.+!_-]*")
 TOKEN_TEXT = re.compile(r"[0-9A-Za-z]{7,64}")
 PYPI_FILE = re.compile(r"https://files\.pythonhosted\.org/packages/(?:[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{60,}|"
                        r"[A-Za-z0-9._]+/[A-Za-z0-9]/[A-Za-z0-9._-]+)/(?P<file>[^/?#]+)")
-CRATES = ("registry+https://github.com/rust-lang/crates.io-index", "sparse+https://index.crates.io/")
 NPM_REGISTRY = "https://registry.npmjs.org"
 PYPI_INDEXES = ("https://pypi.org/simple", "https://pypi.org/simple/")
 
@@ -701,59 +625,6 @@ def npm_entries(data: dict) -> list[Entry]:
     return out
 
 
-def pipenv_entries(data: dict) -> list[Entry]:
-    out = [Entry(f"source:{s.get('name')}", "", ("source", s.get("url")), (), (), None, False)
-           for s in (data.get("_meta") or {}).get("sources") or []]
-    for group in ("default", "develop"):
-        for name, e in (data.get(group) or {}).items():
-            plain = set(e) <= {"version", "hashes", "index", "markers", "extras"}
-            other = {k: v for k, v in e.items() if k not in ("version", "hashes", "markers")}
-            out.append(Entry(pep503(name), str(e.get("version", "")).lstrip("="),
-                             ("index", e.get("index")) if plain else ("other", json.dumps(other, sort_keys=True)),
-                             (), (), tuple(sorted(e.get("hashes") or [])), plain and e.get("index") == "pypi",
-                             canon([e.get("markers"), e.get("extras")])))
-    return out
-
-
-COMPOSER_DEPENDENCY_KEYS = ("require", "require-dev", "replace", "provide", "conflict")
-COMPOSER_PROJECT_KEYS = ("platform", "platform-dev", "minimum-stability", "stability-flags", "prefer-stable", "prefer-lowest", "aliases")
-
-
-def composer_entries(data: dict) -> list[Entry]:
-    out = []
-    for group in ("packages", "packages-dev"):
-        for p in data.get(group) or []:
-            src, dist, name = p.get("source") or {}, p.get("dist") or {}, str(p["name"])
-            reference = dist.get("reference")
-            canonical = (src.get("type") == "git" and str(src.get("url", "")).lower() == f"https://github.com/{name}.git".lower()
-                         and (not dist or (dist.get("type") == "zip" and isinstance(reference, str) and
-                                           str(dist.get("url", "")).lower() == f"https://api.github.com/repos/{name}/zipball/{reference}".lower())))
-            requires = {k: p[k] for k in COMPOSER_DEPENDENCY_KEYS if isinstance(p.get(k), dict)}
-            out.append(Entry(name, str(p.get("version", "")), (src.get("type"), src.get("url"), dist.get("type")),
-                             (dist["url"],) if isinstance(dist.get("url"), str) else (),
-                             tuple(r for r in (src.get("reference"), reference) if isinstance(r, str)),
-                             (src.get("reference"), reference, dist.get("shasum")), canonical,
-                             canon(requires, mask=mask_range(DEV))))
-    # the project's own entry: what composer.lock records about the root package (its platform requirements, stability)
-    project = {k: data[k] for k in COMPOSER_PROJECT_KEYS if k in data}
-    out.append(Entry("<project>", "", None, (), (), None, True, canon(project, mask=mask_range(DEV)), True))
-    return out
-
-
-def poetry_entries(data: dict) -> list[Entry]:
-    old_files = (data.get("metadata") or {}).get("files") or {}
-    out = []
-    for p in data.get("package") or []:
-        src = p.get("source")
-        files = p.get("files") if "files" in p else old_files.get(p["name"], [])
-        canonical = not src or (src.get("type") == "legacy" and src.get("url") in PYPI_INDEXES)
-        out.append(Entry(pep503(p["name"]), str(p.get("version", "")),
-                         (src.get("type"), src.get("url")) if src else ("pypi",), (), (),
-                         tuple(sorted(str(f.get("hash")) for f in files)), canonical,
-                         canon([poetry_map(p.get("dependencies") or {}), p.get("extras") or {}])))
-    return out
-
-
 UV_DEPENDENCY_KEYS = ("dependencies", "optional-dependencies", "dev-dependencies", "metadata")
 
 
@@ -772,22 +643,12 @@ def uv_entries(data: dict) -> list[Entry]:
     return out
 
 
-def cargo_entries(data: dict) -> list[Entry]:
-    out = []
-    for p in data.get("package") or []:
-        source = p.get("source")
-        listed = sorted((d.split(" ")[0], d.split(" ", 2)[2] if d.count(" ") > 1 else "") for d in p.get("dependencies") or [])
-        out.append(Entry(p["name"], str(p.get("version", "")), source.split("#")[0] if source else None, (), (),
-                         p.get("checksum"), bool(source) and source.split("#")[0] in CRATES, json.dumps(listed), not source))
-    return out
-
-
-LOCKFILES = {"package-lock.json": (json.loads, npm_entries), "Pipfile.lock": (json.loads, pipenv_entries),
-             "composer.lock": (json.loads, composer_entries), "poetry.lock": (tomllib.loads, poetry_entries),
-             "uv.lock": (tomllib.loads, uv_entries), "Cargo.lock": (tomllib.loads, cargo_entries)}
-LINE_MANIFESTS = ("requirements*.txt", "go.mod")
-NO_RULE = ("yarn.lock", "pnpm-lock.yaml", "Gemfile.lock", "Gemfile")  # on the allowlist, but never merged here
-ALLOWED_NAMES = (*DECLARATIONS, *LINE_MANIFESTS, *LOCKFILES, "go.sum", *NO_RULE)
+LOCKFILES = {"package-lock.json": (json.loads, npm_entries), "uv.lock": (tomllib.loads, uv_entries)}
+MERGEABLE = ("package.json", "pyproject.toml", "requirements*.txt", *LOCKFILES)
+# every other dependency file: on the allowlist (so the refusal names the file), never merged here
+NEVER_MERGED = ("Cargo.toml", "Cargo.lock", "poetry.lock", "Pipfile", "Pipfile.lock", "composer.json", "composer.lock", "go.mod",
+                "go.sum", "Gemfile", "Gemfile.lock", "yarn.lock", "pnpm-lock.yaml")
+ALLOWED_NAMES = (*MERGEABLE, *NEVER_MERGED)
 
 
 def lock_problems(old: list[Entry], new: list[Entry]) -> list[str]:
@@ -822,41 +683,13 @@ def lock_problems(old: list[Entry], new: list[Entry]) -> list[str]:
     return out
 
 
-def go_sum_lines(text: str) -> dict[tuple[str, str], str]:
-    out = {}
-    for line in text.splitlines():
-        if not line.strip():
-            continue
-        parts = line.split()
-        if len(parts) != 3 or not parts[2].startswith("h1:"):
-            raise ValueError(f"unreadable line {line!r}")
-        out[(parts[0], parts[1])] = parts[2]
-    return out
-
-
-def go_sum_problems(before: str, after: str) -> list[str]:
-    """A hash changes only with its version, and a line goes only when its module has a version it did not have (go.mod
-    declares the version; `go mod tidy` drops the lines of the old one). A deleted file drops every line."""
-    old, new = go_sum_lines(before), go_sum_lines(after)
-    versions = lambda lines: {(m, v.removesuffix("/go.mod")) for m, v in lines}  # noqa: E731
-    seen = {m: {v for n, v in versions(old) if n == m} for m, _ in old}
-    now = {m: {v for n, v in versions(new) if n == m} for m, _ in new}
-    out = [f"{module} {version}: integrity changed without a version change" for (module, version), h in
-           new.items() if (module, version) in old and old[(module, version)] != h]
-    out += [f"{module} {version}: removed while the module's version did not change" for module, version in old
-            if (module, version) not in new and not now.get(module, set()) - seen[module]]
-    return out
-
-
 # --- one entry point per file ------------------------------------------------------------------------------------------
 
 def content_problems(name: str, before: str | None, after: str | None) -> list[str]:
     """Why the change of the file `name` (its text before and after, None where it does not exist) is not only a change
     of version numbers; an empty list when it is."""
-    if name == "Gemfile":
-        return ["Gemfile is code (the owner reviews it)"]
-    manifest = name in DECLARATIONS or any(fnmatch.fnmatchcase(name, p) for p in LINE_MANIFESTS)
-    if not manifest and name not in LOCKFILES and name != "go.sum":
+    manifest = name in DECLARATIONS or fnmatch.fnmatchcase(name, "requirements*.txt")
+    if not manifest and name not in LOCKFILES:
         return ["no content rule for this kind of file, so it is not merged automatically (the owner reviews it)"]
     if before is None:
         return [f"{'a manifest' if manifest else 'a lockfile'} the pull request adds is never merged automatically "
@@ -864,10 +697,6 @@ def content_problems(name: str, before: str | None, after: str | None) -> list[s
     try:
         if name in DECLARATIONS:
             return manifest_problems(name, before, after)
-        if name == "go.mod":
-            return go_mod_problems(before, after or "")
-        if name == "go.sum":
-            return go_sum_problems(before, after or "")
         if manifest:
             return requirements_problems(before, after or "")
         load, entries = LOCKFILES[name]
