@@ -90,6 +90,7 @@ MEASURED_SECONDS = {
     "test_kickoff_stage": 3.8,
     "test_check_kit": 2.8,
     "test_gate_vs_tools": 0.3,
+    "test_behaviour_pin": 6.1,
 }
 TIMEOUT_FACTOR = 3
 
