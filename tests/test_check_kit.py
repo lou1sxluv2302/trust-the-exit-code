@@ -800,6 +800,25 @@ class CheckKitTest(unittest.TestCase):
             "graphql_auto.sh": "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input:{}) {x} }'\n",
             "global_flag_api.sh": "gh -R o/r api -X PUT repos/o/r/pulls/5/merge\n",
             "nbsp.sh": "gh\u00a0pr merge 5\n",
+            # adversarial pass 8, F1: flags after `pr`, a continuation inside the word, REST in any client, concatenation
+            "flags_after_pr.sh": "gh pr -R o/r merge 5\n",
+            "long_flag_after_pr.sh": "gh pr --repo o/r merge 5\n",
+            "long_flag_equals_after_pr.sh": "gh pr --repo=o/r merge 5\n",
+            "flag_both_sides.sh": "gh -R o/r pr --squash merge 5\n",
+            "word_continuation.sh": "gh pr mer\\\nge 5\n",
+            "word_continuation_crlf.sh": "gh pr mer\\\r\nge 5\n",
+            "word_continuation_ps.ps1": "gh pr mer`\nge 5\n",
+            "curl.sh": "curl -X PUT -H \"Authorization: Bearer $T\" https://api.github.com/repos/o/r/pulls/5/merge\n",
+            "requests.py": 'requests.put(f"https://api.github.com/repos/{repo}/pulls/{number}/merge", headers=h)\n',
+            "invoke_rest_method.ps1": "Invoke-RestMethod -Method Put -Uri https://api.github.com/repos/o/r/pulls/5/merge\n",
+            "octokit.js": "await octokit.pulls.merge({ owner, repo, pull_number: 5 })\n",
+            "octokit_rest.js": "await octokit.rest.pulls.merge({ owner, repo, pull_number: 5 })\n",
+            "hub_api.sh": "hub api -X PUT repos/o/r/pulls/5/merge\n",
+            "api_endpoint_next_line.sh": "gh api -X PUT\nrepos/o/r/pulls/5/merge\n",
+            "api_merges_next_line.sh": "gh api -X POST\nrepos/o/r/merges\n",
+            "concatenation.py": 'subprocess.run("gh pr " + "merge " + n)\n',
+            "concatenation_in_list.py": 'subprocess.run(["gh", "pr", "mer" + "ge", n])\n',
+            "concatenation_single.ps1": "gh pr 'mer' + 'ge' 5\n",
         }
         for name, text in cases.items():
             with self.subTest(name=name):
@@ -840,11 +859,21 @@ class CheckKitTest(unittest.TestCase):
                         + "gh api repos/o/r/pulls/5/comments\n")
         self.assertEqual(self.repo.errors(), [])
 
+    def test_names_that_only_start_with_merge_and_prose_about_the_merge_state_are_not_flagged(self) -> None:
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha")
+                        + "Use gh to read the pr merge state, not to change it. See `gh pr view 5 --json mergeStateStatus`.\n"
+                        + "gh pr -R o/r view 5 --json mergeable\n"
+                        + "git merge-base origin/main HEAD, then the merge-queue docs, and git merge main.\n"
+                        + "gh pr checks 5 --repo o/r\nA pull request merge needs a review (gh pr list).\n")
+        self.assertEqual(self.repo.errors(), [])
+
     def test_a_word_built_at_run_time_is_a_documented_limit_of_reading_text(self) -> None:
         # check_kit reads text and does not run code: a variable or a command substitution that builds the word is not found
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
         self.repo.write("plugins/kit/skills/alpha/var.sh", "m=merge; gh pr $m 5\n")
         self.repo.write("plugins/kit/skills/alpha/subst.sh", "gh pr $(echo merge) 5\n")
+        # a git merge or push is no pull request merge (also documented in the comment of check_no_merge)
+        self.repo.write("plugins/kit/skills/alpha/git.sh", "git checkout main && git merge feature && git push origin main\n")
         self.assertEqual(self.repo.errors(), [])
 
     def test_the_real_plugin_has_no_file_that_merges(self) -> None:

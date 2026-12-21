@@ -1106,22 +1106,32 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
     return out
 
 
-# No file of the plugin runs a merge: the merge script only reports a verdict and the owner merges by hand, so any text
-# that merges a pull request is a way around that. The text is read two ways. Flattened: quotes, commas, brackets and line
-# continuations (backslash, or backtick in PowerShell) become spaces, so the list form `["gh", "pr", "merge"]`,
-# `gh "pr" merge` and a command split over lines read as `gh pr merge`. Spliced: quotes, backslashes and backticks are
-# deleted, so `'mer''ge'`, `"mer""ge"` and `mer\ge` read as `merge`. Found: `gh pr merge` (also `gh.exe`, global flags
-# before `pr` such as `gh -R o/r pr merge`, and `--auto`), `gh api` on a `/pulls/<n>/merge` or `/merges` path, and the
-# GraphQL mutations `mergePullRequest` and `enablePullRequestAutoMerge`. Not found: a variable or a command substitution
-# that builds the word (`m=merge; gh pr $m`, `gh pr $(echo merge)`): this reads text, it does not run the code.
+# No file of the plugin runs a merge of a pull request: the merge script only reports a verdict and the owner merges by
+# hand, so any text that merges one is a way around that. The text is read in several shapes. A line continuation (a
+# backslash or, in PowerShell, a backtick at the end of a line) is joined both ways, with a space (`gh pr \` + newline +
+# `merge`) and with nothing (`mer\` + newline + `ge`, which bash reads as one word). Flattened: quotes, commas and
+# brackets become spaces, so `["gh", "pr", "merge"]` and `gh "pr" merge` read as `gh pr merge`. Spliced: quotes,
+# backslashes and backticks are deleted and a quoted `+` concatenation is joined, so `'mer''ge'`, `mer\ge` and
+# `"gh pr " + "merge"` read as `gh pr merge`. Found: `gh pr merge` (also `gh.exe`, and flags before or after `pr`, such as
+# `gh -R o/r pr merge` and `gh pr --repo o/r merge`: a token between counts only when it looks like a flag, `-x`, `--xx`,
+# `--xx=v`, or the value after `-R` / `--repo`, so prose such as "use gh to read the pr merge state" is not found),
+# `gh api` on a `/merges` path, the REST merge endpoint `/pulls/<n>/merge` in any client (`gh api`, `hub api`, curl,
+# requests, Invoke-RestMethod, ...) and the octokit call `pulls.merge`, and the GraphQL mutations `mergePullRequest` and
+# `enablePullRequestAutoMerge`. `merge-base` and `merge-queue` are not a merge. Not found, by design: a variable or a command
+# substitution that builds the word (`m=merge; gh pr $m`, `gh pr $(echo merge)`), the merge call of a client library other
+# than octokit, and `git merge` or `git push` to the default branch (a git push is not a pull request merge; the branch
+# protection of the repository is what stops it). This reads text, it does not run code.
 GH = r"\bgh(?:\.exe|\.cmd|\.bat)?\b"
-FLAGS = r"(?:\s+[^\s;|&]+){0,6}?"  # global flags and their values between `gh` and the subcommand (`-R o/r`, `--repo=o/r`)
-MERGE_RE = re.compile(rf"{GH}{FLAGS}\s+pr\s+merge\b|{GH}{FLAGS}\s+api\b[^\n]*?(?:\bpulls/[^\s/]+/merge\b|/merges\b)"
+FLAGS = r"(?:\s+(?:(?:-R|--repo)\s+[^\s;|&]+|--?[A-Za-z][\w-]*(?:=[^\s;|&]*)?))*"  # flags, and the value after -R / --repo
+MERGE_RE = re.compile(rf"{GH}{FLAGS}\s+pr{FLAGS}\s+merge(?![\w-])"
+                      rf"|{GH}{FLAGS}\s+api\b[\s\S]{{0,300}}?/merges(?![\w-])"
+                      r"|\bpulls/[^\s/]+/merge(?![\w-])|\bpulls\.merge\b"
                       r"|\b(?:mergePullRequest|enablePullRequestAutoMerge)\b", re.I)
 MERGE_SKIP_DIRS = {"__pycache__"}  # build output only: `.claude` and other hidden folders of the plugin (hook templates) are read
 CONTINUATION_RE = re.compile(r"[\\`][ \t\r]*\n")
 PUNCTUATION_RE = re.compile(r"[\"',\[\]()]")
 SPLICING_RE = re.compile(r"[\"'\\`]")
+CONCAT_RE = re.compile(r"[\"']\s*\+\s*[\"']")
 
 
 def read_for_merge_scan(path: Path) -> str | None:
@@ -1136,8 +1146,11 @@ def read_for_merge_scan(path: Path) -> str | None:
 
 
 def mentions_merge(text: str) -> bool:
-    flat = CONTINUATION_RE.sub(" ", text)
-    return any(MERGE_RE.search(variant) for variant in (PUNCTUATION_RE.sub(" ", flat), PUNCTUATION_RE.sub(" ", SPLICING_RE.sub("", flat))))
+    for joined in (CONTINUATION_RE.sub(" ", text), CONTINUATION_RE.sub("", text)):
+        for variant in (PUNCTUATION_RE.sub(" ", joined), PUNCTUATION_RE.sub(" ", SPLICING_RE.sub("", CONCAT_RE.sub("", joined)))):
+            if MERGE_RE.search(variant):
+                return True
+    return False
 
 
 def check_no_merge(kit: Kit) -> list[Finding]:
