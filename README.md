@@ -63,7 +63,7 @@ These steps were read in Claude Code's documentation and never run; the sources 
 | `/kit:to-spec`, `/kit:to-tickets` | turn the plan into a spec, then into tickets in your tracker |
 | `/kit:mistakes-to-checks` | an agent repeated a mistake you already corrected: turns it into a check that fails the build |
 | `/kit:vuln-scan` | scans the project for known vulnerable dependencies with `osv-scanner` and lists each finding by advisory |
-| `/kit:behaviour-pin` | records what a command prints and writes before a refactor and compares after, with an exit code as the verdict |
+| `/kit:behaviour-pin` | records what a command prints before a refactor and compares after, with an exit code as the verdict |
 | `/kit:interrogate` | tries to break a diff or design before it merges |
 | `/kit:layer-audit` | scores an existing repo on the seven layers below and ranks what to fix first |
 | `/kit:guardrails-bootstrap` | sets up one check command (lint, types, tests) run the same way by pre-commit, CI and Claude Code hooks |

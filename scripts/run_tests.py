@@ -90,7 +90,7 @@ MEASURED_SECONDS = {
     "test_kickoff_stage": 3.8,
     "test_check_kit": 2.8,
     "test_gate_vs_tools": 0.3,
-    "test_review_ledger": 3.8,  # measured 2026-12-21, one run, 20 tests
+    "test_review_ledger": 5.5,  # measured 2026-12-21, one run, 29 tests
     "test_behaviour_pin": 14.0,  # measured 2026-12-21, one run, 27 tests (13.4 s serial)
 }
 TIMEOUT_FACTOR = 3

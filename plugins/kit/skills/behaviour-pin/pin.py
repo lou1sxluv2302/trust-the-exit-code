@@ -1,6 +1,6 @@
-"""Record what a command prints and writes, then compare a later run with it: the check behind a behaviour-preserving change.
+"""Record what a command prints, then compare a later run with it: the check behind a behaviour-preserving change.
 
-    python pin.py record <name> [--file PATH]... [--ignore REGEX]... [--timeout SECONDS] [--replace] -- <command> [args...]
+    python pin.py record <name> [--ignore REGEX]... [--timeout SECONDS] [--replace] -- <command> [args...]
     python pin.py compare <name> [--timeout SECONDS] -- <command> [args...]
     python pin.py selftest <name>
 
@@ -10,21 +10,21 @@ Exit codes, the same for every subcommand:
        compare would be blind (every byte of the pinned output is covered by an --ignore pattern)
     2  could not run: no pin, command not found, unreadable pin, bad arguments, not in a git repository, the command
        timed out (--timeout, default 600 s), compare with a command that differs from the pinned one, record over an
-       existing pin without --replace (--replace is the owner's approval to re-record), a --file outside the project
-       root, a directory or already existing before the run, or, for record, the two runs of the command differ (the output is unstable, so nothing is
-       stored). Report 2 as "not compared", never as same.
+       existing pin without --replace (--replace is the owner's approval to re-record), or, for record, the two runs
+       of the command differ (the output is unstable, so nothing is stored). Report 2 as "not compared", never as same.
 
-What is pinned: exit code, stdout and stderr, plus each file named with --file (paths relative to the project root, the
-top of the git work tree the script is started in; the path must resolve inside it, symlinks and `..` followed, and
-not be a directory). A --file output must not exist when record or compare starts (exit 2, "exists before the run":
-the owner removes stale outputs first), so every file present after a run was created by the command in this
-invocation, and nothing is guessed. pin.py removes exactly those created files after each run (between the two record
-runs and after the last run of record and compare), including after a timeout; it never deletes a file that existed
-before it started and never writes anything in the project. A file the command did not create is pinned as missing, so
-a command that stops writing it differs. The command runs twice at record time; if the two runs differ the pin would
-prove nothing, so nothing is stored. A command that outlives --timeout, or a child of it that keeps the pipes open,
-is killed with its whole process tree (own process group; `taskkill /T` on Windows). All output of the script is UTF-8
-whatever the console encoding, undecodable bytes shown as \\x escapes.
+What is pinned: exit code, stdout and stderr. To pin a file the command writes, have the command print it (a small
+script that runs the generator and prints the file). The command runs twice at record time; if the two runs differ the
+pin would prove nothing, so nothing is stored.
+
+What the script writes: nothing in the project work tree, ever. Only the pin, under <git common dir>/kit-pins/<name>/,
+and a temporary folder made by tempfile.mkdtemp() outside the project, which holds the command's stdout and stderr as
+two files (not pipes, so a child that inherits them cannot block the script) and is removed when the run is done; if
+it cannot be removed (on Windows a process still holding a file in it) the script says so on stderr and goes on. A
+command that outlives --timeout gets a best-effort stop (POSIX: its own session, SIGKILL to the group; Windows:
+`taskkill /T`, then a kill of the process) and exit 2 within 5 s of the deadline; processes it started may still be
+running, the script does not claim otherwise. All output of the script is UTF-8 whatever the console encoding,
+undecodable bytes shown as \\x escapes.
 
 What "same" means: exact bytes, CRLF and trailing whitespace included. Nothing is ignored unless a --ignore regex (Python
 `re`, applied to bytes, so use (?s) for newlines) was given at record time; it is stored with the pin and removed from
@@ -41,10 +41,11 @@ import difflib
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
-import threading
+import tempfile
 import time
 from pathlib import Path
 
@@ -88,112 +89,57 @@ def pin_dir(store: Path, name: str) -> Path:
     return store / name
 
 
-def resolve_files(root: Path, files: list[str]) -> dict[str, Path]:
-    """Each --file path resolved (symlinks and `..` followed); it must lie inside the project root and not be a directory."""
-    real_root = Path(os.path.realpath(root))
-    targets = {}
-    for path in files:
-        target = Path(os.path.realpath(root / path))
-        if target == real_root or not target.is_relative_to(real_root):
-            raise CouldNotRun(f"--file {path!r} is not inside the project root {str(real_root)!r}")
-        if target.is_dir():
-            raise CouldNotRun(f"--file {path!r} is not a file (it is a directory)")
-        targets[path] = target
-    return targets
-
-
-def run_command(argv: list[str], root: Path, timeout: float) -> tuple[int, bytes, bytes]:
-    """Run the command in its own process group, read its pipes on threads, and on timeout kill the whole tree."""
-    flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
-    try:
-        proc = subprocess.Popen(argv, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE, **flags)
-    except OSError as error:
-        raise CouldNotRun(f"cannot run {argv[0]!r}: {error}")
-    chunks: list[list[bytes]] = [[], []]
-
-    def drain(stream, into: list[bytes]) -> None:
-        into.append(stream.read())
-
-    readers = [threading.Thread(target=drain, args=(stream, into), daemon=True)
-               for stream, into in ((proc.stdout, chunks[0]), (proc.stderr, chunks[1]))]
-    for reader in readers:
-        reader.start()
-    deadline = time.monotonic() + timeout
-    code = None
-    try:
-        code = proc.wait(timeout=timeout)
-        for reader in readers:  # a child that kept the pipes open holds the readers past the deadline
-            reader.join(max(0.0, deadline - time.monotonic()))
-    except subprocess.TimeoutExpired:
-        pass
-    if any(reader.is_alive() for reader in readers) or code is None:
-        kill_tree(proc)
-        for reader in readers:
-            reader.join(5)
-        raise CouldNotRun(f"timed out after {timeout:g} s; the process tree was killed")
-    return code, b"".join(chunks[0]), b"".join(chunks[1])
-
-
-def kill_tree(proc: subprocess.Popen) -> None:
+def kill_tree(proc: subprocess.Popen, budget: float) -> None:
+    """Best-effort stop, at most `budget` seconds in all; says nothing about whether the tree is gone."""
+    end = time.monotonic() + budget
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=10)
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True,
+                           timeout=max(0.1, end - time.monotonic()))
         else:
             os.killpg(proc.pid, signal.SIGKILL)
     except (OSError, subprocess.SubprocessError):
         pass
     try:
         proc.kill()
-        proc.wait(timeout=5)
+        proc.wait(timeout=max(0.1, end - time.monotonic()))
     except (OSError, subprocess.SubprocessError):
         pass
 
 
-def refuse_existing(targets: dict[str, Path]) -> None:
-    for path, target in targets.items():
-        if os.path.lexists(target):
-            raise CouldNotRun(f"{path!r} exists before the run; remove it first "
-                              "(pin.py removes only files its own runs created)")
-
-
-def read_output(target: Path) -> bytes | None:
+def run_once(argv: list[str], root: Path, timeout: float) -> dict:
+    """{'exit', 'stdout', 'stderr'}; no shell. The command's stdout and stderr go to files in a temporary folder outside
+    the project, so a child that inherits them cannot block the wait. Nothing is written in the project."""
+    base = Path(os.path.realpath(tempfile.gettempdir()))
+    if base == root or root in base.parents:
+        raise CouldNotRun(f"the temporary folder {str(base)!r} is inside the project; set TMPDIR (TEMP on Windows) elsewhere")
+    scratch = Path(tempfile.mkdtemp(prefix="kit-pin-"))
     try:
-        return target.read_bytes()
-    except FileNotFoundError:
-        return None
-    except OSError as error:
-        raise CouldNotRun(f"cannot read {str(target)!r}: {error}")
-
-
-def run_once(argv: list[str], root: Path, targets: dict[str, Path], timeout: float) -> dict:
-    """{'exit', 'stdout', 'stderr', 'files': {path: bytes or None}}; no shell. None of the targets existed when the
-    invocation started (refuse_existing), so every file present after the run was created by the command; those
-    files are removed again, in a finally, and nothing else is deleted or written."""
-    try:
-        code, out, err = run_command(argv, root, timeout)
-        files = {path: read_output(target) for path, target in targets.items()}
-    finally:
-        for target in targets.values():
+        with open(scratch / "stdout", "wb") as out, open(scratch / "stderr", "wb") as err:
+            flags = {} if os.name == "nt" else {"start_new_session": True}
             try:
-                if target.is_file() or target.is_symlink():
-                    target.unlink()
-            except OSError:
-                pass
-    return {"exit": code, "stdout": out, "stderr": err, "files": files}
+                proc = subprocess.Popen(argv, cwd=str(root), stdout=out, stderr=err, **flags)
+            except OSError as error:
+                raise CouldNotRun(f"cannot run {argv[0]!r}: {error}")
+            try:
+                code = proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                kill_tree(proc, 5)
+                raise CouldNotRun(f"timed out after {timeout:g} s; processes the command started may still be running")
+        return {"exit": code, "stdout": (scratch / "stdout").read_bytes(), "stderr": (scratch / "stderr").read_bytes()}
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+        if scratch.exists():
+            print(f"pin.py: could not remove the temporary folder {str(scratch)!r} (a process may still hold a file in it)",
+                  file=sys.stderr)
 
 
-def parts(result: dict) -> dict[str, bytes | None]:
-    """The comparable parts by name: exit, stdout, stderr, file:<path>."""
-    items: dict[str, bytes | None] = {
-        "exit code": str(result["exit"]).encode(), "stdout": result["stdout"], "stderr": result["stderr"]}
-    for path, data in result["files"].items():
-        items[f"file {path}"] = data
-    return items
+def parts(result: dict) -> dict[str, bytes]:
+    """The comparable parts by name: exit code, stdout, stderr."""
+    return {"exit code": str(result["exit"]).encode(), "stdout": result["stdout"], "stderr": result["stderr"]}
 
 
-def normalise(data: bytes | None, ignores: list[str]) -> bytes | None:
-    if data is None:
-        return None
+def normalise(data: bytes, ignores: list[str]) -> bytes:
     for pattern in ignores:
         data = re.sub(pattern.encode("utf-8"), b"", data)
     return data
@@ -203,13 +149,9 @@ def differences(a: dict, b: dict, ignores: list[str]) -> list[str]:
     """One text block per part whose normalised bytes differ; empty when the results are the same."""
     left, right = parts(a), parts(b)
     blocks = []
-    for key in list(left) + [k for k in right if k not in left]:
-        x, y = normalise(left.get(key), ignores), normalise(right.get(key), ignores)
+    for key in left:
+        x, y = normalise(left[key], ignores), normalise(right[key], ignores)
         if x == y:
-            continue
-        if x is None or y is None:
-            blocks.append(f"{key}: {'missing' if x is None else 'present'} in the pin, "
-                          f"{'missing' if y is None else 'present'} now")
             continue
         old = x.decode("utf-8", "replace").splitlines(keepends=True)
         new = y.decode("utf-8", "replace").splitlines(keepends=True)
@@ -224,18 +166,13 @@ def differences(a: dict, b: dict, ignores: list[str]) -> list[str]:
 # --- pin storage -------------------------------------------------------------------------------------------------
 
 
-def store_pin(folder: Path, result: dict, argv: list[str], files: list[str], ignores: list[str]) -> None:
+def store_pin(folder: Path, result: dict, argv: list[str], ignores: list[str]) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.iterdir():
         old.unlink()
     (folder / "stdout.bin").write_bytes(result["stdout"])
     (folder / "stderr.bin").write_bytes(result["stderr"])
-    present = []
-    for index, path in enumerate(files):
-        if result["files"][path] is not None:
-            (folder / f"file{index}.bin").write_bytes(result["files"][path])
-            present.append(index)
-    meta = {"argv": argv, "exit": result["exit"], "files": files, "present": present, "ignores": ignores}
+    meta = {"argv": argv, "exit": result["exit"], "ignores": ignores}
     (folder / "pin.json").write_text(json.dumps(meta, indent=1), encoding="utf-8", newline="\n")
 
 
@@ -245,10 +182,8 @@ def load_pin(folder: Path) -> tuple[dict, dict]:
         raise CouldNotRun(f"no pin named {folder.name!r}: run `record` first")
     try:
         meta = json.loads((folder / "pin.json").read_text(encoding="utf-8"))
-        files = {path: ((folder / f"file{i}.bin").read_bytes() if i in meta["present"] else None)
-                 for i, path in enumerate(meta["files"])}
         result = {"exit": int(meta["exit"]), "stdout": (folder / "stdout.bin").read_bytes(),
-                  "stderr": (folder / "stderr.bin").read_bytes(), "files": files}
+                  "stderr": (folder / "stderr.bin").read_bytes()}
         if not all(isinstance(p, str) for p in meta["ignores"]):
             raise ValueError("ignores")
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -270,18 +205,16 @@ def cmd_record(args: argparse.Namespace) -> int:
             re.compile(pattern.encode("utf-8"))
         except re.error as error:
             raise CouldNotRun(f"bad --ignore regex {pattern!r}: {error}")
-    targets = resolve_files(root, args.file)
-    refuse_existing(targets)
-    first = run_once(args.command, root, targets, args.timeout)
-    second = run_once(args.command, root, targets, args.timeout)
+    first = run_once(args.command, root, args.timeout)
+    second = run_once(args.command, root, args.timeout)
     unstable = differences(first, second, args.ignore)
     if unstable:
         print("not recorded: two runs of the command differ, so the output is unstable (declare what varies with --ignore):")
         print("\n".join(unstable))
         return 2
-    store_pin(folder, first, args.command, args.file, args.ignore)
+    store_pin(folder, first, args.command, args.ignore)
     print(f"recorded {args.name!r}: exit {first['exit']}, {len(first['stdout'])} bytes stdout, "
-          f"{len(first['stderr'])} bytes stderr, {len(args.file)} file(s), {len(args.ignore)} ignore pattern(s)")
+          f"{len(first['stderr'])} bytes stderr, {len(args.ignore)} ignore pattern(s)")
     return 0
 
 
@@ -290,9 +223,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     meta, pinned = load_pin(pin_dir(store, args.name))
     if meta["argv"] != args.command:
         raise CouldNotRun(f"the command differs from the pinned one: pinned {meta['argv']!r}, now {args.command!r}")
-    targets = resolve_files(root, meta["files"])
-    refuse_existing(targets)
-    now = run_once(args.command, root, targets, args.timeout)
+    now = run_once(args.command, root, args.timeout)
     blocks = differences(pinned, now, meta["ignores"])
     if blocks:
         print(f"differs from pin {args.name!r}:")
@@ -321,8 +252,7 @@ def surviving_positions(data: bytes, ignores: list[str]) -> list[int]:
 def cmd_selftest(args: argparse.Namespace) -> int:
     _, store = locate()
     meta, pinned = load_pin(pin_dir(store, args.name))
-    streams = [("stdout", pinned["stdout"]), ("stderr", pinned["stderr"])] + [
-        (f"file {path}", pinned["files"][path]) for path in meta["files"] if pinned["files"][path] is not None]
+    streams = [("stdout", pinned["stdout"]), ("stderr", pinned["stderr"])]
     for name, data in streams:  # in memory, the stored pin is never touched; only bytes no pattern removes can show a change
         kept = surviving_positions(data, meta["ignores"])
         for position in sorted({kept[i * (len(kept) - 1) // 15] for i in range(16)} if kept else ()):
@@ -350,7 +280,6 @@ def parse(argv: list[str]) -> argparse.Namespace:
     sub = parser.add_subparsers(dest="action", required=True)
     record = sub.add_parser("record")
     record.add_argument("name")
-    record.add_argument("--file", action="append", default=[], metavar="PATH")
     record.add_argument("--ignore", action="append", default=[], metavar="REGEX")
     record.add_argument("--replace", action="store_true", help="overwrite an existing pin (the owner's approval)")
     record.add_argument("--timeout", type=float, default=600, metavar="SECONDS")
