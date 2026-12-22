@@ -29,13 +29,15 @@ personal and can be sent as it is. One call writes one line, one JSON object, AS
   utc, platform      the time and `sys.platform`
   cwd                the shape of the hook's working directory (a string shape, below)
   stdin_bytes        the true byte count of stdin, also beyond the 1 MB the probe keeps; stdin_capped says it was cut
-  stdin_complete     false when stdin was not at its end after 3 s (the TUI kills a PreToolUse hook after 5 s,
-                     https://docs.grok.com/build/features/hooks, "Configuration"); the call then ends without waiting
+  stdin_complete     false when stdin was not at its end after 1 s (the TUI kills a SessionEnd hook after 1.5 s and a
+                     PreToolUse hook after 5 s, https://docs.grok.com/build/features/hooks, "Configuration", the timeout
+                     table); the line is written and the call ends without waiting for stdin
   encoding           utf-8, utf-8-sig, utf-16-le/be or utf-32-le/be (by byte order mark only), or `undecodable`: bytes that
                      are not valid UTF-8 and have no mark; only the byte count is logged then
-  payload_event, payload_tool
-                     the payload's `hook_event_name` / `hookEventName` and `tool_name` / `toolName`, only when they are
-                     names, else `<name len=N>`
+  payload_event, payload_event_camel, payload_tool
+                     the payload's `hook_event_name` (else `hookEventName`) as payload_event, and `hookEventName` as
+                     payload_event_camel only when both keys exist (the TUI sends both, with different values for some
+                     events); `tool_name` / `toolName` as payload_tool; each only when it is a name, else `<name len=N>`
   key_style, top_keys
                      which spelling of the event key is used (`hookEventName`, `hook_event_name`, both, none) and the
                      top-level keys
@@ -52,8 +54,11 @@ A string value is never written, with the two exceptions above (event and tool n
 they have the form of a name.
 
 `log` never blocks the session: it exits 0 whatever happens, unknown arguments, closed output streams and an unwritable
-log included (a hook that exits 2 blocks in Claude Code; whether Grok treats a non-zero exit the same is unknown, so the
-probe never tries). Every step is linear in the input, and the shaper visits at most 2000 nodes.
+log included. The reference documents what a non-zero exit does (`plugins/kit/skills/platforms/references/grok-build.md`,
+rows "Exit codes, desktop" and "Exit codes, TUI"): exit 2 blocks on both surfaces, any other non-zero exit fails open on the desktop, and a timeout, crash or
+malformed output fails open on the TUI; the probe never exits non-zero, so it cannot show that and probe P3 does it with a
+separate command. Each line is written with one `write` that concurrent hooks cannot interleave or lose (append mode on POSIX,
+a lock on Windows). Every step is linear in the input, and the shaper visits at most 2000 nodes.
 """
 from __future__ import annotations
 
@@ -63,6 +68,7 @@ import re
 import stat
 import sys
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -84,7 +90,7 @@ ENV_NAME = re.compile(r"(GROK|CURSOR|CLAUDE)_[A-Za-z0-9_]{0,60}")
 NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]{0,63}")  # the only strings the probe ever writes: event and tool names
 KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")  # an object key is kept only when it is an identifier
 MAX_STDIN = 1_000_000
-STDIN_SECONDS = 3.0
+STDIN_SECONDS = 1.0  # the TUI kills a SessionEnd hook after 1.5 s; the line must be written before that
 MAX_DEPTH, MAX_NODES, MAX_KEYS, MAX_ENV = 8, 2000, 100, 200
 EVENT_KEYS = ("hook_event_name", "hookEventName")
 TOOL_KEYS = ("tool_name", "toolName")
@@ -165,6 +171,15 @@ def key_style(payload: object) -> str:
     return "hookEventName" if camel and not snake else "hook_event_name" if snake and not camel else "both" if camel else "none"
 
 
+def event_names(payload: object) -> dict[str, object]:
+    """payload_event: `hook_event_name`, else `hookEventName`; payload_event_camel: `hookEventName` when both keys exist."""
+    keys = payload if isinstance(payload, dict) else {}
+    out: dict[str, object] = {"payload_event": first_value(payload, EVENT_KEYS)}
+    if "hookEventName" in keys and "hook_event_name" in keys:
+        out["payload_event_camel"] = name_or_length(keys["hookEventName"])
+    return out
+
+
 def first_value(payload: object, keys: tuple[str, ...]) -> object:
     if isinstance(payload, dict):
         for key in keys:
@@ -193,6 +208,14 @@ def environment(env: dict[str, str]) -> dict[str, object]:
     return {"names": shown, "truncated": len(names) > MAX_ENV}
 
 
+def _int_type(_text: str) -> int:
+    return 0  # the shaper logs the type only; a 5000-digit integer is valid JSON and must not be read as a number
+
+
+def _float_type(_text: str) -> float:
+    return 0.0
+
+
 def record(source: str, event: str, raw: bytes, env: dict[str, str], cwd: str, complete: bool = True, total: int | None = None) -> str:
     """The finished log line: ASCII, one line, no value. `raw` is what was kept, `total` the true byte count."""
     total = len(raw) if total is None else total
@@ -205,12 +228,12 @@ def record(source: str, event: str, raw: bytes, env: dict[str, str], cwd: str, c
     entry["encoding"] = encoding
     if text is not None:
         try:
-            payload = json.loads(text)
+            payload = json.loads(text, parse_int=_int_type, parse_float=_float_type)
         except (ValueError, RecursionError):
             entry["shape"] = {"not_json": len(text)}
         else:
             shaper = Shaper()
-            entry.update({"payload_event": first_value(payload, EVENT_KEYS), "payload_tool": first_value(payload, TOOL_KEYS),
+            entry.update({**event_names(payload), "payload_tool": first_value(payload, TOOL_KEYS),
                           "key_style": key_style(payload), "top_keys": top_keys(payload), "shape": shaper.shape(payload),
                           "truncated": shaper.truncated})
         entry["cwd"] = string_shape(cwd)
@@ -264,6 +287,42 @@ def parse_log_args(args: list[str]) -> dict[str, str]:
     return options
 
 
+LOCK_OFFSET = 1 << 40  # a byte far beyond the end of the log: locking it never blocks a reader of the log
+
+
+def append_line(path: str, line: str) -> None:
+    """Append `line` and a newline with one write, so concurrent hooks neither interleave nor lose lines.
+
+    POSIX: O_APPEND makes each write land at the end of the file. Windows: the C runtime's append mode seeks to the end and then
+    writes, which two processes can do at once, so the write is made while holding a lock on a byte nobody reads."""
+    data = (line + "\n").encode("ascii")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0)
+    fd = os.open(path, flags, 0o666)
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            locked = False
+            for _ in range(400):  # about 2 s at most; a hook that cannot lock still writes its line
+                try:
+                    os.lseek(fd, LOCK_OFFSET, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    locked = True
+                    break
+                except OSError:
+                    time.sleep(0.005)
+            try:
+                os.write(fd, data)
+            finally:
+                if locked:
+                    os.lseek(fd, LOCK_OFFSET, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            os.write(fd, data)
+    finally:
+        os.close(fd)
+
+
 def log_main(args: list[str]) -> int:
     """Always 0. A failure is noted in the log when that is possible, never raised into the session."""
     options = parse_log_args(args)
@@ -275,8 +334,7 @@ def log_main(args: list[str]) -> int:
         line = json.dumps({"source": name_or_length(options["--source"]), "event": name_or_length(options["--event"]),
                            "error": name_or_length(type(error).__name__)})
     try:
-        with open(options["--log"], "a", encoding="ascii", newline="\n") as handle:
-            handle.write(line + "\n")
+        append_line(options["--log"], line)
     except Exception:
         pass
     if not complete:  # the reader thread is still blocked on stdin: leave without waiting for it

@@ -169,6 +169,7 @@ class GrokProbeLogTest(unittest.TestCase):
         cases += [("emoji key and value", json.dumps({"\U0001f600": "\U0001f600"}, ensure_ascii=False).encode("utf-8")),
                   ("lone surrogate escapes", b'{"a": "\\ud800", "\\udc00": 1, "\\ud800\\udc00": "\\udfff"}'),
                   ("U+2028 raw in a string", "{\"a\": \"x\u2028y\"}".encode("utf-8")),
+                  ("a non-ASCII event and tool name", json.dumps({"hook_event_name": "caf\u00e9", "tool_name": "\U0001f600x"}, ensure_ascii=False).encode("utf-8")),
                   ("invalid UTF-8", b'{"a": "\xff\xfe\x80"}'), ("bytes 0..255", bytes(range(256)) * 20), ("empty", b""),
                   ("only a BOM", b"\xef\xbb\xbf"), ("utf-16 odd length", b"\xff\xfea\x00b"), ("nul bytes", b"\x00" * 100),
                   ("a scalar", b'"just a string"'), ("deep array", b"[" * 100_000), ("deep object", b'{"a":' * 5000)]
@@ -186,6 +187,27 @@ class GrokProbeLogTest(unittest.TestCase):
         self.call(b"{}")
         self.assertEqual(len(self.lines()), 2)
 
+    def test_forty_concurrent_calls_keep_forty_readable_lines(self) -> None:
+        """probe-concurrent-append: hooks of one session overlap; each line is one write that no other call can cut or drop."""
+        small = json.dumps({"hook_event_name": "preToolUse", "tool_name": "Bash", "tool_input": {"command": "x"}}).encode()
+        big = json.dumps({"hook_event_name": "preToolUse", "tool_name": "Bash",
+                          "tool_input": {f"k{i}": {"a": "x/y", "b": [1, 2, 3, {"c": "d"}]} for i in range(90)}}).encode()
+        for label, payload in (("small payload", small), ("big payload", big), ("small payload again", small)):
+            with self.subTest(label=label):
+                self.log.unlink(missing_ok=True)
+                children = [subprocess.Popen([sys.executable, str(SCRIPT), "log", "--source", f"s{i}", "--event", "e", "--log", str(self.log)],
+                                             stdin=subprocess.PIPE, cwd=self.dir) for i in range(40)]
+                for child in children:
+                    child.stdin.write(payload)
+                    child.stdin.close()
+                self.assertEqual([child.wait(timeout=60) for child in children], [0] * 40)
+                data = self.log.read_bytes()
+                self.assertTrue(data.endswith(b"\n"))
+                sources = set()
+                for line in data.decode("ascii").split("\n")[:-1]:
+                    sources.add(json.loads(line)["source"])  # a cut or merged line is not JSON
+                self.assertEqual(sources, {f"s{i}" for i in range(40)})
+
 
 class GrokProbeShapeTest(unittest.TestCase):
     def shape(self, payload: object) -> object:
@@ -196,6 +218,7 @@ class GrokProbeShapeTest(unittest.TestCase):
             "C:\\Users\\x\\a.py": ("abs-win", "\\"), "c:/Users/x/a.py": ("abs-win", "/"), "/usr/bin/x": ("abs-posix", "/"),
             "\\\\srv\\share\\f": ("unc", "\\"), "//srv/share/f": ("unc", "/"), "src/a.py": ("rel", "/"), "src\\a.py": ("rel", "\\"),
             "./x": ("rel", "/"), "hello": (None, None), "": (None, None), "C:": (None, None), "line one\nsrc/a.py": (None, None),
+            "\u00e9:/x": ("rel", "/"),  # a non-ASCII letter is not a drive letter
         }
         for text, (path, sep) in cases.items():
             with self.subTest(text=text):
@@ -240,7 +263,7 @@ class GrokProbeShapeTest(unittest.TestCase):
         entry = record_line({"hookEventName": "preToolUse", "toolName": "Write", "toolInput": {}})
         self.assertEqual((entry["payload_event"], entry["payload_tool"], entry["key_style"]), ("preToolUse", "Write", "hookEventName"))
         self.assertEqual(entry["top_keys"], ["hookEventName", "toolName", "toolInput"])
-        for value in ("has space", EMAIL, "C:\\Users\\x", "1abc", "x" * 65, ""):
+        for value in ("has space", EMAIL, "C:\\Users\\x", "1abc", "x" * 65, "", "caf\u00e9", "\u0130stop"):
             with self.subTest(value=value):
                 entry = record_line({"hook_event_name": value, "tool_name": value})
                 self.assertEqual(entry["payload_event"], f"<name len={len(value)}>")
@@ -248,6 +271,27 @@ class GrokProbeShapeTest(unittest.TestCase):
                 self.assertNotIn(value or "\0", json.dumps(entry["shape"]) + entry["payload_event"] if value else "")
         self.assertIsNone(record_line({"tool_name": 5})["payload_tool"])
         self.assertIsNone(record_line({"a": 1})["payload_event"])
+
+    def test_when_both_event_keys_exist_both_values_are_logged(self) -> None:
+        """probe-tui-event-folding: the TUI sends `hookEventName` and `hook_event_name` with different values for some events."""
+        entry = record_line({"hookEventName": "session_end", "hook_event_name": "SessionEnd"})
+        self.assertEqual((entry["key_style"], entry["payload_event"], entry["payload_event_camel"]), ("both", "SessionEnd", "session_end"))
+        entry = record_line({"hookEventName": EMAIL, "hook_event_name": "Stop"})  # each value only when it is a name
+        self.assertEqual((entry["payload_event"], entry["payload_event_camel"]), ("Stop", f"<name len={len(EMAIL)}>"))
+        self.assertNotIn(EMAIL, json.dumps(entry))
+        for payload, style in (({"hookEventName": "stop"}, "hookEventName"), ({"hook_event_name": "Stop"}, "hook_event_name"), ({"a": 1}, "none")):
+            with self.subTest(style=style):
+                entry = record_line(payload)
+                self.assertEqual(entry["key_style"], style)
+                self.assertNotIn("payload_event_camel", entry)
+
+    def test_a_valid_json_number_of_any_size_is_json(self) -> None:
+        """probe-valid-json-not-json: Python refuses to read an integer of more than 4300 digits unless told only its type is wanted."""
+        body = b'{"hook_event_name": "Stop", "n": ' + b"9" * 5000 + b', "f": 1e999, "g": -0.5, "i": 7}'
+        entry = record_line(body)
+        self.assertEqual(entry["shape"]["n"], "int")
+        self.assertEqual((entry["shape"]["f"], entry["shape"]["g"], entry["shape"]["i"]), ("float", "float", "int"))
+        self.assertNotIn("not_json", json.dumps(entry))
 
     def test_the_stop_flag_and_the_message_key_are_visible_without_their_text(self) -> None:
         entry = record_line({"hookEventName": "Stop", "stopHookActive": False, "lastAssistantMessage": "done " + EMAIL})
@@ -347,7 +391,8 @@ class GrokProbeStdinTest(unittest.TestCase):
             child.stdout.close()
             child.stderr.close()
         self.assertEqual(code, 0)
-        self.assertLess(took, 10)
+        self.assertLess(took, 2.5, "the TUI kills a SessionEnd hook after 1.5 s: the line must be written before that")
+        self.assertLessEqual(probe.STDIN_SECONDS, 1.2)
         (entry,) = [json.loads(line) for line in self.log.read_text(encoding="ascii").splitlines()]
         self.assertIs(entry["stdin_complete"], False)
         self.assertEqual(entry["stdin_bytes"], len(b'{"hookEventName": "Stop"'))
