@@ -49,7 +49,12 @@ AGENT_FIELDS = frozenset({
     "name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns",
     "autoCompactWindow", "skills", "mcpServers", "hooks", "memory", "background", "omitClaudeMd",
     "effort", "isolation", "color", "initialPrompt", "experimental",
+    # Grok Build desktop subagent fields (https://docs.grok.com/build/agents-window/subagents, "Subagent files",
+    # read 2026-12-22): `readonly` limits writes, `is_background` runs the subagent in the background. Claude Code
+    # ignores both, so a kit agent can carry them for Grok without changing anything here.
+    "readonly", "is_background",
 })
+GROK_BOOL_AGENT_FIELDS = ("readonly", "is_background")
 # Skill (SKILL.md) frontmatter fields. Source: https://code.claude.com/docs/en/skills (frontmatter table),
 # read 2026-12-19, Claude Code 2.1.353. Claude Code ignores any other key without an error.
 SKILL_FIELDS = frozenset({
@@ -259,7 +264,7 @@ def _block_scalar(header: str, body: list[str]) -> tuple[str, bool]:
 NULLS = {"null", "Null", "NULL", "~"}  # YAML 1.1 core, as PyYAML reads null
 # Keys a rule reads: a mapping under one hides names a rule looks for, so it is reported, not skipped.
 # Fields whose VALUE check_frontmatter_fields compares (the unknown-key WARN reads names only, which is not consuming).
-TYPED_AGENT_FIELDS = frozenset({"effort", "color", "maxTurns", "background"})
+TYPED_AGENT_FIELDS = frozenset({"effort", "color", "maxTurns", "background"}) | frozenset(GROK_BOOL_AGENT_FIELDS)
 SKILL_TOOL_FIELDS = ("allowed-tools", "disallowed-tools")
 TYPED_SKILL_FIELDS = frozenset({"effort", "context", "agent", "user-invocable", "background"}) | frozenset(SKILL_TOOL_FIELDS)
 RULE_KEYS = frozenset({
@@ -844,6 +849,9 @@ def check_frontmatter_fields(kit: Kit) -> list[Finding]:
         if _is_set(front.get("background")) and _bool_value(front["background"]) is None:
             bad("background", front["background"], "a boolean")
         if kind == "agent":
+            for field in GROK_BOOL_AGENT_FIELDS:
+                if _is_set(front.get(field)) and _bool_value(front[field]) is None:
+                    out.append(Finding("ERROR", rel, f"{field}: '{front[field]}' is not a boolean, so Grok Build ignores it"))
             if _is_set(front.get("color")) and front["color"] not in AGENT_COLORS:
                 bad("color", front["color"], "one of " + ", ".join(AGENT_COLORS))
             turns = front.get("maxTurns")

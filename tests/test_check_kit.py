@@ -1055,6 +1055,15 @@ class FieldsTest(unittest.TestCase):
                 self.agent(f"background: {ok}")
                 self.assertNone("background:")
 
+    def test_agent_grok_flags_must_be_booleans_and_are_known_fields(self) -> None:
+        for field in ("readonly", "is_background"):
+            with self.subTest(field=field):
+                self.agent(f"{field}: yes please")
+                self.assertOne("ERROR", f"{field}: 'yes please' is not a boolean")
+                for ok in ("true", "false", "yes", "no"):
+                    self.agent(f"{field}: {ok}")
+                    self.assertNone(f"{field}:")
+
     def test_skill_context_only_accepts_fork(self) -> None:
         self.skill("context: inline")
         self.assertOne("ERROR", "context: 'inline' is not one of fork")
