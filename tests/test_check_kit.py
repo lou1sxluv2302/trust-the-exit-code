@@ -4,9 +4,13 @@ Run: python -m unittest discover -s tests
 """
 from __future__ import annotations
 
+import ast
+import itertools
 import json
+import re
 import shutil
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,7 +18,9 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_kit  # noqa: E402
+import input_variants  # noqa: E402
 from git_env import run_git  # noqa: E402
 
 GOOD_SKILL = "---\nname: {name}\ndescription: Does a thing.\n---\n\nBody.\n"
@@ -1064,17 +1070,48 @@ class FieldsTest(unittest.TestCase):
             with self.subTest(field=field):
                 self.agent(f"{field}: yes please")
                 self.assertOne("ERROR", f"{field}: 'yes please' is not a YAML boolean")
-                for ok in ("true", "false", "yes", "no", "True"):
+                for ok in ("true", "false", "true # a note", "false\t# a note", "  true  "):
                     self.agent(f"{field}: {ok}")
                     self.assertNone(f"{field}:")
+                for empty in ("", " # nothing here"):  # a null: the flag is not set
+                    self.agent(f"{field}:{empty}")
+                    self.assertEqual(self.findings("ERROR"), [])
 
-    def test_agent_grok_flags_reject_quoted_values_and_numbers(self) -> None:
-        """grok-bool-reading: Grok Build reads only YAML booleans; a quoted "true", 1 and 0 are not (the reader drops the quotes)."""
+    def test_agent_grok_flags_reject_every_other_spelling(self) -> None:
+        """grok-bool-reading: quoted values, 1 and 0, yes and no, on and off, any case, a value glued to a comment, a block."""
         for field in ("readonly", "is_background"):
-            for bad in ('"true"', "'false'", "1", "0"):
+            for bad in ('"true"', "'false'", "1", "0", "yes", "No", "on", "OFF", "True", "FALSE", "true#note", "~", "[true]", "|"):
                 with self.subTest(field=field, value=bad):
                     self.agent(f"{field}: {bad}")
-                    self.assertOne("ERROR", f"{field}:")
+                    self.assertTrue(self.findings("ERROR"), f"{field}: {bad} passed")
+
+    def flag_errors(self, field: str, value: str) -> list[str]:
+        """The ERRORs of the two rules that read an agent's frontmatter (the whole check costs 30 ms a run, too slow for 450 runs)."""
+        self.agent(f"{field}: {value}")
+        kit = check_kit.load_kit(self.repo.root)
+        return [str(f) for rule in (check_kit.check_agents, check_kit.check_frontmatter_fields) for f in rule(kit) if f.level == "ERROR"]
+
+    def test_grok_flags_agree_with_the_plain_tokens_for_every_case_variant_and_every_unicode_space(self) -> None:
+        """grok-bool-reading, fix-failed in round 3: tRue, fALSE and a no-break space passed. The check reports an error exactly when
+        the value is not the plain `true` or `false` (a space or a tab around it, or a ` # comment`, is fine). Variants: every case
+        spelling of true, false, yes, no, on and off, and each Unicode space (as `str.isspace` has them) before, after and between
+        the words of a value; the carriage return is a line break in YAML, so the file forms of tests/input_variants.py cover it."""
+        plain = re.compile(r"[ \t]*(true|false)([ \t]+#.*)?[ \t]*")
+        values = {"".join(combo) for word in ("true", "false", "yes", "no", "on", "off")
+                  for combo in itertools.product(*[(c, c.upper()) for c in word])}
+        spaces = [space for space in input_variants.SPACES if space != "\r"]
+        values |= {pad + word + after for word in ("true", "false") for space in spaces for pad, after in ((space, ""), ("", space), (space, space))}
+        values |= {"tr" + space + "ue" for space in spaces}
+        count = 0
+        for field in ("readonly", "is_background"):
+            for value in sorted(values):
+                errors = self.flag_errors(field, value)
+                expected_plain = plain.fullmatch(value) is not None
+                count += 1
+                self.assertEqual(errors == [], expected_plain, f"{field}: {value!r} -> {errors}")
+                if value.isalpha() and not expected_plain:  # a case variant is an error of this rule, naming the field
+                    self.assertTrue(any(f"{field}:" in e for e in errors), f"{field}: {value!r} -> {errors}")
+        self.assertGreater(count, 400)
 
     def test_skill_context_only_accepts_fork(self) -> None:
         self.skill("context: inline")
@@ -1187,6 +1224,7 @@ class GrokManifestTest(unittest.TestCase):
         self.put("plugins/kit/.cursor-plugin/plugin.json", self.GROK)
         self.put(self.TABLE_PATH, self.TABLE)
         self.put(".cursor-plugin/marketplace.json", self.MARKET)
+        self.put(".claude-plugin/marketplace.json", self.MARKET)  # the comparand of the Grok marketplace entry
 
     def tearDown(self) -> None:
         self.repo.close()
@@ -1242,6 +1280,27 @@ class GrokManifestTest(unittest.TestCase):
     def test_a_description_that_differs_fails(self) -> None:
         self.manifest(description="Other.")
         self.assertFailsWith("'description' is")
+
+    def test_a_missing_or_unreadable_claude_manifest_is_an_error_not_an_empty_comparand(self) -> None:
+        """r4-unenforced-branches: `or {}` made a deleted Claude plugin.json compare the Grok manifest with nothing."""
+        claude = self.repo.root / "plugins/kit/.claude-plugin/plugin.json"
+        claude.unlink()
+        self.assertFailsWith("plugins/kit/.claude-plugin/plugin.json: is missing or not a JSON object")
+        claude.write_text("[1]", encoding="utf-8")
+        self.assertFailsWith("plugins/kit/.claude-plugin/plugin.json: is missing or not a JSON object")
+        claude.write_text("{not json", encoding="utf-8")
+        self.assertFailsWith("plugins/kit/.claude-plugin/plugin.json: is missing or not a JSON object")
+
+    def test_a_missing_or_unreadable_claude_marketplace_is_an_error_not_an_empty_comparand(self) -> None:
+        claude = self.repo.root / ".claude-plugin/marketplace.json"
+        claude.unlink()
+        self.assertFailsWith(".claude-plugin/marketplace.json: is missing or not a JSON object")
+        claude.write_text("{not json", encoding="utf-8")
+        self.assertFailsWith(".claude-plugin/marketplace.json: is missing or not a JSON object")
+        self.put(".claude-plugin/marketplace.json", {**self.MARKET, "plugins": [{"name": "other", "source": "./plugins/kit"}]})
+        self.assertFailsWith(".claude-plugin/marketplace.json: has no 'plugins' entry named 'kit'")
+        self.put(".claude-plugin/marketplace.json", {**self.MARKET, "plugins": "kit"})
+        self.assertFailsWith(".claude-plugin/marketplace.json: has no 'plugins' entry named 'kit'")
 
     def test_a_name_that_differs_fails(self) -> None:
         self.manifest(name="other")
@@ -1416,9 +1475,35 @@ class GrokManifestTest(unittest.TestCase):
         self.unship()
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Hand off to kit:risky.\n")
         self.repo.write(self.REFERENCE, f"| `risky` | other |\n| `x` | {self.OFF['fallback']} |\n")
-        self.assertFailsWith("in one table row")
+        self.assertFailsWith("in one Markdown table row")
         self.repo.write(self.REFERENCE, f"| `risky` | {self.OFF['fallback']} |\n")
         self.assertEqual(self.repo.errors(), [])
+
+    def test_a_fallback_outside_a_table_row_does_not_count(self) -> None:
+        """r4-unenforced-branches, fix-failed twice: a line holding both words passed in an HTML comment or a sentence (round 3)."""
+        self.unship()
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Hand off to kit:risky.\n")
+        fallback = self.OFF["fallback"]
+        row = f"| `risky` | {fallback} |"
+        for label, text in {
+            "an HTML comment on one line": f"<!-- {row} -->\n",
+            "a row inside a multi-line HTML comment": f"<!--\n{row}\n-->\n",
+            "a prose line": f"Do not hand off to risky ever; {fallback}\n",
+            "a bullet": f"- risky: {fallback}\n",
+            "a fenced code block": f"```\n{row}\n```\n",
+            "a row indented as code": f"    {row}\n",
+            "a row with the name only": "| `risky` | other |\n",
+            "the name and the text in two rows": f"| `risky` | other |\n| `x` | {fallback} |\n",
+        }.items():
+            with self.subTest(label=label):
+                self.repo.write(self.REFERENCE, text)
+                self.assertFailsWith("in one Markdown table row")
+        for label, text in {"a plain row": f"{row}\n", "a table with a header": f"| Agent | Instead |\n|---|---|\n{row}\n",
+                            "a row after a comment": f"<!-- note -->\n{row}\n", "an indented row": f"  {row}\n",
+                            "the name and text in separate cells of one row": f"| x | `risky` | y | {fallback} | z |\n"}.items():
+            with self.subTest(label=label):
+                self.repo.write(self.REFERENCE, text)
+                self.assertEqual(self.repo.errors(), [], label)
 
     def test_an_unshipped_agent_naming_itself_or_another_unshipped_one_passes(self) -> None:
         self.repo.write("plugins/kit/agents/risky.md", GOOD_AGENT.format(name="risky") + "Same as kit:risky.\n")
@@ -1439,7 +1524,7 @@ class GrokManifestTest(unittest.TestCase):
 class GrokUnshipRealRepoTest(unittest.TestCase):
     """Unshipping an agent of this repo: the coordinator's allowlist and R4(e) must not contradict each other (r4-roster-conflict)."""
 
-    COPIED = ("plugins", "docs", ".cursor-plugin", "README.md", "README.vi.md", "CLAUDE.md", "NOTICE", "upstream.json", "UPSTREAM.md", "LICENSES")
+    COPIED = ("plugins", "docs", ".cursor-plugin", ".claude-plugin", "README.md", "README.vi.md", "CLAUDE.md", "NOTICE", "upstream.json", "UPSTREAM.md", "LICENSES")
 
     def unshipped_copy(self, fallback: str | None) -> list[str]:
         root = Path(__file__).resolve().parents[1]
@@ -1465,6 +1550,8 @@ class GrokUnshipRealRepoTest(unittest.TestCase):
             if fallback is not None:
                 reference = copy / "plugins/kit/skills/platforms/references/grok-build.md"
                 reference.write_text(reference.read_text(encoding="utf-8") + f"\n| `critic` | {fallback} |\n", encoding="utf-8")
+            # The leak check reads `.leaked-terms` or $KIT_LEAKED_TERMS, which differ between this machine, CI and a fork pull
+            # request, and the copy is not a git repository; a leak error here would be about the environment, not about unshipping.
             return [str(f) for f in check_kit.check(copy) if f.level == "ERROR" and "leak" not in f.message.lower()]
 
     def test_unshipping_critic_with_a_fallback_passes_every_check(self) -> None:
@@ -1473,6 +1560,41 @@ class GrokUnshipRealRepoTest(unittest.TestCase):
     def test_unshipping_critic_without_a_fallback_fails_naming_fallback(self) -> None:
         errors = self.unshipped_copy(None)
         self.assertTrue(any('non-empty "fallback"' in e for e in errors), errors)
+
+
+class BodyReaderTest(unittest.TestCase):
+    def test_body_goes_through_the_one_reader_of_the_frontmatter_bounds(self) -> None:
+        """frontmatter-second-reader: `_body` searched for the closing `---` itself, a second reader of the bounds that the
+        comment at `frontmatter_lines` says does not exist. An AST check: `_body` calls `frontmatter_lines` and does not look for
+        a `---` of its own."""
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "scripts" / "check_kit.py").read_text(encoding="utf-8"))
+        (body,) = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "_body"]
+        called = {call.func.id for call in ast.walk(body) if isinstance(call, ast.Call) and isinstance(call.func, ast.Name)}
+        self.assertIn("frontmatter_lines", called)
+        self.assertNotIn('"---"', ast.unparse(body).replace("'", '"'))
+
+    def test_body_is_what_follows_the_closing_line(self) -> None:
+        cases = {"---\na: 1\n---\nBody.\nMore.\n": "Body.\nMore.\n", "---\na: 1\n---": "", "---\r\na: 1\r\n---\r\nBody.": "Body.",
+                 "no frontmatter\n": "no frontmatter\n", "---\nunclosed\n": "---\nunclosed\n", "----\na: 1\n---\nB": "----\na: 1\n---\nB"}
+        for text, body in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(check_kit._body(text), body)
+
+
+class KitCheckPathCopyTest(unittest.TestCase):
+    def test_the_documented_command_works_with_a_copy_outside_scripts(self) -> None:
+        """kit-check-path-import: `KIT_CHECK_PATH=<copy of check_kit.py> python -m unittest tests.test_frontmatter_yaml` (CLAUDE.md,
+        Commands) failed with ModuleNotFoundError for git_env when the copy sat in another folder. One test of that module is
+        run, in a process started at the repository root as the command is; the copy comes from a throwaway folder."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "check_kit.py"
+            shutil.copy(root / "scripts" / "check_kit.py", copy)
+            env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+            env["KIT_CHECK_PATH"] = str(copy)
+            done = subprocess.run([sys.executable, "-m", "unittest", "tests.test_frontmatter_yaml.FrontmatterAgreesWithYaml.test_bounds_have_one_reader"],
+                                  cwd=root, env=env, capture_output=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-1500:])
 
 
 class RealRepoTest(unittest.TestCase):

@@ -3,7 +3,6 @@ name: security-auditor
 description: Audits a repository for secrets, files that must never be committed, personal data, licence obligations and dependency risks, and checks publish-readiness. No Write or Edit tools; uses Bash for git history and dependency audits; never prints secret values. Use proactively before anything is committed, shared or published, and after adding new files, dependencies or data paths.
 tools: Read, Glob, Grep, Bash
 disallowedTools: Write, Edit, NotebookEdit
-readonly: true
 model: sonnet
 color: purple
 ---
