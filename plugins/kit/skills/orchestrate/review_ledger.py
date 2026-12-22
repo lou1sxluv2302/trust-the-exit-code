@@ -18,7 +18,9 @@ reads the plain forms and stops on anything it cannot be sure of:
   UTF-8 (a UTF-8 BOM is accepted and stripped). A file that starts with a UTF-16 or UTF-32 byte order mark, holds a NUL
   byte (UTF-16 or UTF-32 without a mark, a binary file) or is not valid UTF-8 (Latin-1 with an accent) is exit 2 naming
   the file. Nothing is skipped for its encoding. PowerShell 5.1 `>` writes UTF-16: write records as UTF-8.
-- Lines are split at `\n` only (a trailing `\r` is stripped), so no other line separator can cut a keyword from its colon.
+- Lines are split at `\n` only (a trailing `\r` is stripped), so no other line separator can cut a keyword from its colon;
+  any other character `str.splitlines` breaks at (a bare CR, VT, FF, FS, GS, RS, NEL, U+2028, U+2029), which an editor
+  may show as a line end, is exit 2 naming the file, never one long line of another loop.
 - Plain ledger lines. A line is normalised the same way for every kind: leading Unicode whitespace (`str.isspace`, NBSP
   and the em space included), blockquote `>` marks, list markers (`-`, `*`, `+`, `1.`, `1)`, each followed by a space of
   any kind) and task boxes (`[ ]`, `[x]`, `[X]`) are stripped, in any order and repeated, and the keyword is compared in
@@ -166,9 +168,16 @@ def check_encoding(path: Path, data: bytes) -> str:
         reason = "holds a NUL byte (UTF-16 or UTF-32 without a mark, or a binary file)"
     else:
         try:
-            return data.decode("utf-8-sig")
+            text = data.decode("utf-8-sig")
         except UnicodeDecodeError as error:
             reason = f"is not valid UTF-8 ({error})"
+        else:
+            breaks = sorted({f"U+{ord(c):04X}" for line in text.replace("\r\n", "\n").split("\n") for c in line
+                             if c.splitlines() == [""]})
+            if not breaks:
+                return text
+            raise LedgerError(f"{path}: holds a line break other than \\n or \\r\\n ({', '.join(breaks)}; lines are split at "
+                              "\\n only): end ledger lines with \\n or \\r\\n")
     raise LedgerError(f"{path}: {reason}: write ledger records as UTF-8")
 
 
@@ -341,7 +350,10 @@ def run(argv: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    for stream in (sys.stdout, sys.stderr):  # a record line of other text must not crash the report on a cp1252 pipe
+    if sys.stderr is None:  # a closed descriptor, pythonw: print(file=sys.stderr) would fall back to stdout
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
+        # a record line of other text must not crash the report on a cp1252 pipe
         stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         return run(argv)

@@ -3,7 +3,9 @@
 
     python vuln_scan.py [--json] [--force] [--all-packages] [--renotify] [--issue-body PREVIOUS_FILE]
 
-Exit 0 clean, 1 Findings, 2 not scanned, 3 no Findings but a broken Accepted finding. Python 3.11+, standard library only.
+Exit 0 clean, 1 Findings, 2 not scanned (an unexpected error too; with --json it still prints the not_scanned object; an
+error after the result was printed, in the session notices, keeps that result and its code and is said on stderr), 3 no
+Findings but a broken Accepted finding. Python 3.11+, standard library only.
 
 Without --force the script scans at most once a day: inside the git common directory it keeps the last result with a
 fingerprint (HEAD, hash of every file the scanner listed as a source, hash of the root osv-scanner.toml, UTC date) and
@@ -43,7 +45,6 @@ except ImportError:  # Python < 3.11
     tomllib = None  # type: ignore[assignment]
 
 MAX_ACCEPT_DAYS = 90
-PRUNE = {".git", "node_modules"}
 REPLAY_SECONDS = 24 * 3600
 STATE_NAME, LOCK_NAME, NOTIFIED_NAME = "vuln-scan.json", "vuln-scan.lock", "vuln-scan-notified.json"
 LOCK_WAIT_S = 2.0
@@ -52,6 +53,7 @@ REPOSITORY_LOCATING = (  # git is started without these: they would point it at 
     "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES",
 )
 CONFIG_NAME = "osv-scanner.toml"
+ODD_TEXT = re.compile(r"\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x85\u2028\u2029]")  # all but tab, LF and CR before LF
 INSTALL = (
     "winget install Google.OSVScanner (or scoop install osv-scanner)"
     if sys.platform == "win32"
@@ -80,10 +82,18 @@ def nested_configs(root: Path) -> list[str]:
     """Every osv-scanner.toml below the root, relative, forward slashes (the root's own file is not one)."""
     found = []
     for folder, dirs, files in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in PRUNE)
-        if CONFIG_NAME in files and Path(folder) != root:
-            found.append(Path(folder, CONFIG_NAME).relative_to(root).as_posix())
+        # only .git is skipped: osv-scanner 2.8.0 reads a config in a node_modules that .git/info/exclude or
+        # core.excludesFile ignores (git says ignored, the scanner does not), so every folder is walked (fail closed)
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        if Path(folder) != root:
+            found += [Path(folder, f).relative_to(root).as_posix() for f in sorted(files) if is_config_name(f)]
     return found
+
+
+def is_config_name(name: str) -> bool:
+    """`name` could be opened as osv-scanner.toml by a case-insensitive file system (Windows, macOS by default): any case,
+    and the Unicode case folds (a long s), so a config below the root in another spelling is refused, never missed."""
+    return CONFIG_NAME in {name.lower(), name.upper().lower(), name.casefold()}
 
 
 def run_scanner(scanner: str, root: Path, all_packages: bool = False, config: Path | None = None) -> dict:
@@ -111,9 +121,36 @@ def read_config(root: Path) -> dict:
     if not path.is_file():
         return {}
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        text = path.read_bytes().decode("utf-8-sig")  # bytes as stored: read_text would turn a bare CR into a line feed
+        odd = ODD_TEXT.search(text)
+        if odd:  # a bare CR, VT, FF, NEL, LS, PS or a control character ends a line for an editor but not for TOML: a
+            # comment would swallow the entries after it, so the file is not read (fail closed, never another set of entries)
+            raise ValueError(f"character U+{ord(odd.group()):04X} at offset {odd.start()} is not a line feed or CRLF")
+        config = tomllib.loads(text)
+        odd_name = non_ascii_name(config)
+        if odd_name is not None:  # osv-scanner folds names like Go's EqualFold (U+017F reads as s, U+212A as k), which
+            # str.lower() does not: a non-ASCII name could be a table or key the scanner honours and this script misses
+            raise ValueError(f"table or key name {odd_name!r} is not ASCII")
+        return config
     except (OSError, ValueError) as error:  # tomllib.TOMLDecodeError and UnicodeDecodeError are ValueErrors
         raise NotScanned(f"{CONFIG_NAME} at the root cannot be read: {error}") from error
+
+
+def non_ascii_name(value: object) -> str | None:
+    """The first table or key name, at any depth, with a character outside ASCII, or None."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not key.isascii():
+                return key
+            found = non_ascii_name(item)
+            if found is not None:
+                return found
+    elif isinstance(value, list):
+        for item in value:
+            found = non_ascii_name(item)
+            if found is not None:
+                return found
+    return None
 
 
 def toml_value(value: object) -> str:
@@ -142,27 +179,42 @@ def dump_toml(data: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def keys_named(table: dict, name: str) -> list[str]:
+    """Every key of the table that is `name` in any case: osv-scanner matches table and key names case-insensitively
+    (seen with osv-scanner 2.8.0: `[[packageoverrides]]` and `IGNORE = true` hide vulnerabilities like the canonical names)."""
+    return [k for k in table if isinstance(k, str) and k.lower() == name.lower()]
+
+
 def without_ignore(override: dict) -> dict:
-    """The override without `ignore` at package level or in its `vulnerability` table (an emptied table goes too)."""
-    out = {k: v for k, v in override.items() if k != "ignore"}
-    vuln = out.get("vulnerability")
-    if isinstance(vuln, dict):
-        rest = {k: v for k, v in vuln.items() if k != "ignore"}
-        if rest:
-            out["vulnerability"] = rest
-        else:
-            del out["vulnerability"]
+    """The override without `ignore` at package level or in its `vulnerability` table (an emptied table goes too), in any case."""
+    out = {k: v for k, v in override.items() if k.lower() != "ignore"}
+    for key in keys_named(out, "vulnerability"):
+        vuln = out[key]
+        if isinstance(vuln, dict):
+            rest = {k: v for k, v in vuln.items() if k.lower() != "ignore"}
+            if rest:
+                out[key] = rest
+            else:
+                del out[key]
     return out
 
 
 def stripped_config(config: dict) -> dict:
     """The config without any way to hide a vulnerability: no [[IgnoredVulns]], no `ignore` key in a package override
-    (package or vulnerability level)."""
-    out = {k: v for k, v in config.items() if k not in ("IgnoredVulns", "PackageOverrides")}
-    overrides = [without_ignore(o) for o in config.get("PackageOverrides") or [] if isinstance(o, dict)]
+    (package or vulnerability level), whatever the case of the names."""
+    hidden = {k.lower() for k in ("IgnoredVulns", "PackageOverrides")}
+    out = {k: v for k, v in config.items() if not (isinstance(k, str) and k.lower() in hidden)}
+    overrides = [without_ignore(o) for key in keys_named(config, "PackageOverrides")
+                 for o in config[key] or [] if isinstance(o, dict)]
     if overrides:
         out["PackageOverrides"] = overrides
     return out
+
+
+def field(entry: dict, name: str) -> object:
+    """The value of `name` in any case; two keys that differ only in case are ambiguous and read as missing."""
+    keys = keys_named(entry, name)
+    return entry[keys[0]] if len(keys) == 1 else None
 
 
 def accepted_entries(config: dict, today: datetime.date) -> tuple[list[dict], list[dict]]:
@@ -170,11 +222,13 @@ def accepted_entries(config: dict, today: datetime.date) -> tuple[list[dict], li
     present, not before today and at most 90 days after (UTC dates). A package override that sets `ignore` (package or vulnerability level) is broken."""
     valid: list[dict] = []
     broken: list[dict] = []
-    for entry in config.get("IgnoredVulns") or []:
-        id_ = normalize(str(entry.get("id", "")))
-        reason, until = entry.get("reason"), entry.get("effectiveUntil")
+    for entry in (e for key in keys_named(config, "IgnoredVulns") for e in config[key] or []):
+        id_ = normalize(str(field(entry, "id") or ""))
+        reason, until = field(entry, "reason"), field(entry, "effectiveUntil")
         problem = None
-        if not id_:
+        if any(len(keys_named(entry, n)) > 1 for n in ("id", "reason", "effectiveUntil")):
+            problem = "a key is written twice in different cases"
+        elif not id_:
             problem = "no id"
         elif not (isinstance(reason, str) and re.match(r"accepted by [^:\s][^:]*:", reason)):
             problem = "reason must start with `accepted by <name>:`"
@@ -192,9 +246,12 @@ def accepted_entries(config: dict, today: datetime.date) -> tuple[list[dict], li
             broken.append({"kind": "IgnoredVulns", "id": id_, "problem": problem})
         else:
             valid.append({"id": id_})
-    for override in config.get("PackageOverrides") or []:
-        vuln = override.get("vulnerability") if isinstance(override, dict) else None
-        if isinstance(override, dict) and (override.get("ignore") or (isinstance(vuln, dict) and vuln.get("ignore"))):
+    for override in (o for key in keys_named(config, "PackageOverrides") for o in config[key] or []):
+        if not isinstance(override, dict):
+            continue
+        vulns = [override[k] for k in keys_named(override, "vulnerability")]
+        if any(override[k] for k in keys_named(override, "ignore")) or any(
+                isinstance(v, dict) and any(v[k] for k in keys_named(v, "ignore")) for v in vulns):
             name = f"{override.get('ecosystem', '?')}:{override.get('name', '?')}"
             broken.append({"kind": "PackageOverrides", "id": name,
                            "problem": "ignore is not allowed, it would hide vulnerabilities without an expiry; "
@@ -401,8 +458,8 @@ def kev_ids(text: str) -> set[str]:
 def kev_fetch(source: str) -> str:
     if "://" in source:
         with urllib.request.urlopen(source, timeout=15) as response:  # noqa: S310 (fixed https mirror or a test file)
-            return response.read().decode("utf-8")
-    return Path(source).read_text(encoding="utf-8")
+            return response.read().decode("utf-8-sig")
+    return Path(source).read_text(encoding="utf-8-sig")
 
 
 def load_kev(root: Path, now: float | None = None) -> tuple[set[str] | None, dict]:
@@ -413,7 +470,7 @@ def load_kev(root: Path, now: float | None = None) -> tuple[set[str] | None, dic
     cached: tuple[set[str], float] | None = None
     if cache and cache.is_file():
         try:
-            cached = (kev_ids(cache.read_text(encoding="utf-8")), max(0.0, now - cache.stat().st_mtime))
+            cached = (kev_ids(cache.read_text(encoding="utf-8-sig")), max(0.0, now - cache.stat().st_mtime))
         except (OSError, ValueError, KeyError, TypeError):
             cached = None
     if cached and cached[1] < KEV_MAX_AGE:
@@ -526,8 +583,8 @@ def scan(root: Path, all_packages: bool = False, info: dict | None = None,
     scanner = find_scanner()
     nested = nested_configs(root)
     if nested:
-        raise NotScanned(f"{', '.join(nested)}: an {CONFIG_NAME} below the root would not apply there; "
-                         "keep the one at the root")
+        raise NotScanned(f"{', '.join(nested)}: osv-scanner reads an {CONFIG_NAME} below the root for that folder, "
+                         "unchecked by this script (it could hide Findings); remove it and keep the one at the root")
     config = read_config(root)
     valid, bad = accepted_entries(config, utc_today())
     if broken is not None:
@@ -756,12 +813,36 @@ def captured(argv: list[str], all_packages: bool, sources: list[str]) -> tuple[i
     return code, out.getvalue(), err.getvalue()
 
 
-def emit(stdout: str, stderr: str) -> None:
+PRINTED: list[int] = []  # the exit code of the result emit() printed; once printed, it is the run's verdict
+
+
+def emit(stdout: str, stderr: str, code: int) -> int:
     sys.stdout.write(stdout)
+    PRINTED.append(code)  # the result is out: a failure writing the notes after it does not change the verdict
     sys.stderr.write(stderr)
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
+    if sys.stderr is None:  # a closed descriptor, pythonw: print(file=sys.stderr) would fall back to stdout
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
+        # a cp1252 pipe cannot write every name or date of a report (Vietnamese)
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    try:
+        return run_scan(argv)
+    except Exception as error:  # 1 means "Findings": an unexpected failure must never look like that (tests/test_exit_contract.py)
+        reason = f"{type(error).__name__}: {error}".encode("ascii", "backslashreplace").decode("ascii")
+        if PRINTED:  # the result is out (the notices run after it): it stands, and --json stays one object
+            print(f"vuln-scan: internal error after the result was printed: {reason}", file=sys.stderr)
+            return PRINTED[-1]
+        print(f"vuln-scan: not scanned: internal error: {reason}", file=sys.stderr)
+        if "--json" in (sys.argv[1:] if argv is None else argv):  # --json always prints one object (SKILL.md)
+            print(json.dumps({"status": "not_scanned", "reason": f"internal error: {reason}", "advisories": []}, indent=2))
+        return 2
+
+
+def run_scan(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--all-packages", action="store_true")
@@ -771,8 +852,7 @@ def main(argv: list[str] | None = None) -> int:
     common = git_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if opts.force or opts.all_packages or any(a.split("=")[0] == "--issue-body" for a in rest) or not common:
         code, out, err = captured(rest, opts.all_packages, [])
-        emit(out, err)
-        return code
+        return emit(out, err, code)
     state_dir = Path(common)
     mode = "json" if "--json" in rest else "text"
     try:
@@ -799,8 +879,7 @@ def locked_run(root: Path, state_dir: Path, rest: list[str], mode: str, renotify
     entry = (state.get("modes") or {}).get(mode) if isinstance(state.get("modes"), dict) else None
     if (isinstance(entry, dict) and fingerprint(root, old_sources) == old
             and 0 <= time.time() - float(entry.get("at", 0)) < REPLAY_SECONDS):
-        emit(entry.get("stdout", ""), entry.get("stderr", ""))
-        return int(entry.get("code", 2))
+        return emit(entry.get("stdout", ""), entry.get("stderr", ""), int(entry.get("code", 2)))
     sources: list[str] = []
     code, out, err = captured(rest, False, sources)
     if code == 2:
@@ -811,14 +890,12 @@ def locked_run(root: Path, state_dir: Path, rest: list[str], mode: str, renotify
             return 2
         if mode == "json":
             notify_once(state_dir, key, renotify)
-        emit(out, err)
-        return 2
+        return emit(out, err, 2)
     new = fingerprint(root, sources)
     modes = state.get("modes") if isinstance(state.get("modes"), dict) and old == new else {}
     modes[mode] = {"at": time.time(), "code": code, "stdout": out, "stderr": err}
     write_json(state_dir / STATE_NAME, {"fingerprint": new, "modes": modes})
-    emit(out, err)
-    return code
+    return emit(out, err, code)
 
 
 if __name__ == "__main__":

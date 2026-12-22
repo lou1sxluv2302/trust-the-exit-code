@@ -134,8 +134,11 @@ def clean_env() -> dict:
     return env
 
 
-def run(argv: list[str], cwd: Path | None = None, env: dict | None = None) -> subprocess.CompletedProcess:
+def run(argv: list[str], cwd: Path | None = None, env: dict | None = None, binary: bool = False) -> subprocess.CompletedProcess:
+    """The process's output as text (UTF-8, bad bytes replaced, line ends translated), or as bytes when `binary`."""
     try:
+        if binary:
+            return subprocess.run(argv, cwd=cwd, env={**clean_env(), **(env or {})}, capture_output=True)
         return subprocess.run(argv, cwd=cwd, env={**clean_env(), **(env or {})}, capture_output=True, text=True,
                               encoding="utf-8", errors="replace")
     except OSError as error:
@@ -366,6 +369,19 @@ REQUIREMENT = re.compile(rf"(?P<name>{NAME})\s*(?P<extras>\[[A-Za-z0-9._, -]*\])
                          rf"(?:\(\s*(?P<paren>{_PSPEC})\s*\)|(?P<spec>{_PSPEC}))?\s*(?:;(?P<marker>[^@]*))?", re.ASCII)
 
 
+ASCII_SPACE = " \t\n\r\f\v"  # what pip's requirement parser, npm's range parser and uv's read as white space inside a specifier
+
+
+def words(text: str) -> list[str]:
+    """`text.split()` for ASCII white space only: a no-break space, U+0085, U+001F and the other Unicode spaces are not
+    white space to the tools (they are an error there), so they stay in the word and the line is refused."""
+    return re.findall(r"[^ \t\n\r\f\v]+", text)
+
+
+def collapse(text: str) -> str:
+    return " ".join(words(text))
+
+
 def has_archive_name(text: str) -> bool:
     return any(ARCHIVE.search(token) for token in re.split(r"[\s,|]+", text))
 
@@ -386,12 +402,12 @@ NPM_OPERATOR = re.compile(r"(\^|~>?|[<>]=?|=)\s+", re.ASCII)
 
 def is_npm_spec(value: object) -> bool:
     """A string that npm-package-arg reads as a registry version or range (see NPM_COMPARATOR), and not as a file name."""
-    if not isinstance(value, str) or not value.strip() or len(value) > 200 or has_archive_name(value):
+    if not isinstance(value, str) or not value.strip(ASCII_SPACE) or len(value) > 200 or has_archive_name(value):
         return False
     for part in value.split("||"):
-        part = part.strip()
+        part = part.strip(ASCII_SPACE)
         if not part or not (NPM_HYPHEN.fullmatch(part)
-                            or all(NPM_COMPARATOR.fullmatch(token) for token in NPM_OPERATOR.sub(r"\1", part).split())):
+                            or all(NPM_COMPARATOR.fullmatch(token) for token in words(NPM_OPERATOR.sub(r"\1", part)))):
             return False
     return True
 
@@ -399,7 +415,7 @@ def is_npm_spec(value: object) -> bool:
 def registry_requirement(text: str) -> re.Match | None:
     """The parts of a PEP 508 requirement that names a package of the registry (name, extras, version specifiers,
     marker); None for a URL, a path, an option, a file name or anything else."""
-    found = REQUIREMENT.fullmatch(text.strip())
+    found = REQUIREMENT.fullmatch(text.strip(ASCII_SPACE))
     if not found or ARCHIVE.search(found["name"]) or has_archive_name(found["paren"] or found["spec"] or ""):
         return None
     return found
@@ -407,11 +423,11 @@ def registry_requirement(text: str) -> re.Match | None:
 
 def mask_requirement(text: object) -> object:
     """A requirement string with its version specifiers masked; a string that is not a registry requirement as it is."""
-    found = registry_requirement(" ".join(text.split())) if isinstance(text, str) else None
+    found = registry_requirement(collapse(text)) if isinstance(text, str) else None
     if not found:
         return text
     return ("requirement", found["name"], re.sub(r"\s+", "", found["extras"] or ""),
-            MASK if (found["paren"] or found["spec"]) else "", " ".join((found["marker"] or "").split()))
+            MASK if (found["paren"] or found["spec"]) else "", collapse(found["marker"] or ""))
 
 
 def map_masker(mask_value):
@@ -525,7 +541,7 @@ def requirement_items(text: str) -> list[tuple[str, str]]:
     for line in logical_lines(text):
         found = COMMENT.search(line)
         content, comment = (line[:found.start()], line[found.start():]) if found else (line, "")
-        content, comment = " ".join(content.split()), " ".join(comment.split())
+        content, comment = collapse(content), collapse(comment)
         if content or comment:
             items.append((content, comment))
     return items
@@ -538,7 +554,7 @@ def requirement_lines(text: str) -> list[str]:
 def requirement_problem(line: str) -> str | None:
     if line.startswith("-"):
         return "an option or an editable install can fetch from another source"
-    rest = HASH_OPTION.sub("", " " + line).strip()
+    rest = HASH_OPTION.sub("", " " + line).strip(ASCII_SPACE)
     if re.search(r"(^|\s)-{1,2}[A-Za-z]", rest):
         return "an option on a requirement line can fetch from another source"
     return None if registry_requirement(rest) else "not a registry requirement (name, version specifiers, hashes, markers)"
@@ -553,7 +569,7 @@ def requirement_shape(line: str) -> tuple[object, str | None, tuple[str, ...]]:
     hashes = tuple(sorted(HASH_OPTION.findall(" " + line)))
     version = "".join((found["paren"] or found["spec"] or "").split())
     return ("requirement", found["name"], re.sub(r"\s+", "", found["extras"] or ""), bool(version),
-            " ".join((found["marker"] or "").split()), bool(hashes)), version, hashes
+            collapse(found["marker"] or ""), bool(hashes)), version, hashes
 
 
 def requirements_problems(before: str, after: str) -> list[str]:
@@ -899,12 +915,16 @@ def content_problems(name: str, before: str | None, after: str | None) -> list[s
 
 
 def show_blob(root: Path, sha: str, path: str | None) -> str | None:
+    """The file as the tools read it: the bytes of the blob decoded as UTF-8 with no line end translated (a bare CR is no
+    newline in TOML, and pip, uv and npm refuse bytes that are not UTF-8). Raises UnicodeDecodeError (a ValueError)
+    for bytes that are not UTF-8, and CouldNotRun when git cannot show it."""
     if path is None:
         return None
-    shown = git(root, "show", f"{sha}:{path}")
+    shown = run([tool("git"), "-C", str(root), "show", f"{sha}:{path}"], binary=True)
     if shown.returncode != 0:
-        raise CouldNotRun(f"cannot read {path} at {sha[:12]}: {tail(shown.stderr)} (fetch it: `git fetch origin`)")
-    return shown.stdout
+        raise CouldNotRun(f"cannot read {path} at {sha[:12]}: {tail(shown.stderr.decode('utf-8', 'replace'))} "
+                          "(fetch it: `git fetch origin`)")
+    return shown.stdout.decode("utf-8")
 
 
 def check_contents(root: Path, base: str, head: str, pairs: list[tuple[str | None, str | None]]) -> None:
@@ -915,7 +935,10 @@ def check_contents(root: Path, base: str, head: str, pairs: list[tuple[str | Non
             problems.append(f"{new}: renamed, so it counts as an added file (it was {old}; the owner reviews it)")
             continue
         (path,) = {old or new}
-        problems += [f"{path}: {why}" for why in content_problems(path.rsplit("/", 1)[-1], show_blob(root, base, old), show_blob(root, head, new))]
+        try:
+            problems += [f"{path}: {why}" for why in content_problems(path.rsplit("/", 1)[-1], show_blob(root, base, old), show_blob(root, head, new))]
+        except UnicodeDecodeError:
+            problems.append(f"{path}: not valid UTF-8, so what the tools read cannot be ruled out (the owner reviews it)")
     if problems:
         raise Refused("the pull request changes more than version numbers:\n  " + "\n  ".join(problems))
 
@@ -939,7 +962,7 @@ def requirement_step_problem(old: object, new: object) -> str | None:
     if mask_requirement(old) != mask_requirement(new):
         return "changes more than its version numbers"
     olds, news = ([part for key in ("paren", "spec") for part in SPECIFIER_PART.findall(found[key] or "")]
-                  for found in (registry_requirement(" ".join(old.split())), registry_requirement(" ".join(new.split()))))
+                  for found in (registry_requirement(collapse(old)), registry_requirement(collapse(new))))
     if [o for o, _ in olds] != [o for o, _ in news]:
         return "changes the shape of its version specifier"
     for (_, before), (_, after) in zip(olds, news):
@@ -1337,7 +1360,9 @@ def gate(number: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    for stream in (sys.stdout, sys.stderr):
+    if sys.stderr is None:  # a closed descriptor, pythonw: print(file=sys.stderr) would fall back to stdout
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
         stream.reconfigure(encoding="utf-8", errors="replace")
     if len(argv) != 2 or not argv[1].isdigit():
         print("usage: merge_gate.py <pull request number>", file=sys.stderr)
