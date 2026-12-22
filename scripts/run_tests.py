@@ -90,7 +90,7 @@ MEASURED_SECONDS = {
     "test_merge_gate": 357.8,  # re-measured 2026-12-21 (Q11 tests): median of 3 runs, 346.6, 359.6, 357.8 s; the first two overlapped light work
     "test_check_svg": 5.8,
     "test_kickoff_stage": 3.8,
-    "test_check_kit": 2.8,
+    "test_check_kit": 21.6,  # re-measured 2026-12-22, one run, 228 tests (a git repository per one-source test)
     "test_gate_vs_tools": 0.3,
     "test_review_ledger": 19.5,  # measured 2026-12-21, one run, 45 tests (the variant matrix of tests/input_variants.py in two of them)
     "test_merge_gate_variants": 9.4,  # measured 2026-12-22, median of 3 runs (9.1, 9.4, 9.8 s), 11 tests
@@ -104,6 +104,8 @@ MEASURED_SECONDS = {
     "test_code_regex": 0.5,  # measured 2026-12-22, one run, 6 tests
     "test_guard_config_variants": 35.0,  # measured 2026-12-22, one run, 8 tests (every file form and every Unicode space around a glob, a process each)
     "test_grok_probe": 0.7,  # measured 2026-12-22, one run, 6 tests (a process per case)
+    "test_grok_round_a": 0.2,  # measured 2026-12-22, one run, 3 tests
+    "test_claude_md_shas": 1.4,  # measured 2026-12-22, one run, 3 tests (git runs)
 }
 TIMEOUT_FACTOR = 3
 
