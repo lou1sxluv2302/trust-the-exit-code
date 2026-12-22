@@ -1,0 +1,991 @@
+{
+ "baseline": 24,
+ "cases": {
+  "iv:canonical": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:duplicate-id-cases": {
+   "ambiguous": true,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-0000-0000\"\nID = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": false
+  },
+  "iv:duplicate-id-cases-reversed": {
+   "ambiguous": true,
+   "config": "[[IgnoredVulns]]\nID = \"PYSEC-2019-132\"\nid = \"PYSEC-0000-0000\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": false
+  },
+  "iv:header=[[\"IgnoredVulns\"]]": {
+   "ambiguous": false,
+   "config": "[[\"IgnoredVulns\"]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:header=[[\"IgnoredVuln\u017f\"]]": {
+   "ambiguous": false,
+   "config": "[[\"IgnoredVuln\u017f\"]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:header=[['IgnoredVulns']]": {
+   "ambiguous": false,
+   "config": "[['IgnoredVulns']]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:id-key='\"id\"'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\n\"\\\"id\\\"\" = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:id-key='ID'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nID = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:id-key='Id'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nId = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:id-key='identifier'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nidentifier = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:id-key='ids'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nids = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:id-value=' PYSEC-2019-132'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \" PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "iv:id-value='CVE-2019-11324'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"CVE-2019-11324\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:id-value='GHSA-mh33-7rrq-662w'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"GHSA-mh33-7rrq-662w\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:id-value='PYSEC-0000-0000'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-0000-0000\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "iv:id-value='PYSEC-2019-132 '": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132 \"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "iv:id-value='pysec-2019-132'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"pysec-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "iv:ignoreuntil-far": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\nignoreUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:ignoreuntil-past": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\nignoreUntil = 2020-01-01\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "iv:inline-array": {
+   "ambiguous": false,
+   "config": "IgnoredVulns = [{ id = \"PYSEC-2019-132\", reason = \"x\", effectiveUntil = 2999-01-01 }]\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:inline-array-fold": {
+   "ambiguous": false,
+   "config": "\"IgnoredVuln\u017f\" = [{ id = \"PYSEC-2019-132\", reason = \"x\", effectiveUntil = 2999-01-01 }]\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:inline-array-quoted": {
+   "ambiguous": false,
+   "config": "\"IgnoredVulns\" = [{ \"id\" = \"PYSEC-2019-132\", \"reason\" = \"x\", \"effectiveUntil\" = 2999-01-01 }]\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:no-reason": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:reason-key='REASON'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nREASON = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:reason-key='REA\u017fON'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\n\"REA\\u017fON\" = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:reason-key='Reason'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nReason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:reason-key='reasons'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreasons = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:reason-key='rea\u017fon'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\n\"rea\\u017fon\" = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:single-table": {
+   "ambiguous": false,
+   "config": "[IgnoredVulns]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:table='IGNOREDVULNS'": {
+   "ambiguous": false,
+   "config": "[[IGNOREDVULNS]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:table='IGNOREDVULN\u017f'": {
+   "ambiguous": false,
+   "config": "[[\"IGNOREDVULN\\u017f\"]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:table='Ignored Vulns'": {
+   "ambiguous": false,
+   "config": "[[\"Ignored Vulns\"]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:table='IgnoredVuln'": {
+   "ambiguous": false,
+   "config": "[[IgnoredVuln]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:table='IgnoredVulns '": {
+   "ambiguous": false,
+   "config": "[[\"IgnoredVulns \"]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:table='IgnoredVuln\u017f'": {
+   "ambiguous": false,
+   "config": "[[\"IgnoredVuln\\u017f\"]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:table='Ignored_Vulns'": {
+   "ambiguous": false,
+   "config": "[[Ignored_Vulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:table='ignoredVulns'": {
+   "ambiguous": false,
+   "config": "[[ignoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:table='ignoredvulns'": {
+   "ambiguous": false,
+   "config": "[[ignoredvulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:table='ignoredvuln\u017f'": {
+   "ambiguous": false,
+   "config": "[[\"ignoredvuln\\u017f\"]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:two-tables-cases": {
+   "ambiguous": true,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-0000-0000\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n\n[[ignoredvulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": false
+  },
+  "iv:two-tables-fold": {
+   "ambiguous": true,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-0000-0000\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n\n[[\"IgnoredVuln\\u017f\"]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": false
+  },
+  "iv:until-datetime": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01T00:00:00Z\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:until-far": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:until-key=EFFECTIVEUNTIL": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\nEFFECTIVEUNTIL = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:until-key=EffectiveUntil": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\nEffectiveUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:until-key=IgnoreUntil": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\nIgnoreUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:until-key=effectiveUntilDate": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntilDate = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:until-key=effective_until": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffective_until = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "iv:until-key=effectiveuntil": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveuntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:until-key=ignoreUntil": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\nignoreUntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:until-key=ignoreuntil": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\nignoreuntil = 2999-01-01\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:until-missing": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\n\n",
+   "hidden": 2,
+   "scanner_error": false
+  },
+  "iv:until-past": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = 2020-01-01\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "iv:until-string": {
+   "ambiguous": false,
+   "config": "[[IgnoredVulns]]\nid = \"PYSEC-2019-132\"\nreason = \"x\"\neffectiveUntil = \"2999-01-01\"\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "misc:bare-cr-after-table": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\rname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "misc:bom": {
+   "ambiguous": false,
+   "config": "\ufeff[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "misc:comment-before": {
+   "ambiguous": false,
+   "config": "# a comment\n[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "misc:crlf": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\r\nname = \"urllib3\"\r\necosystem = \"PyPI\"\r\nignore = true\r\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "misc:crlf-fold": {
+   "ambiguous": false,
+   "config": "[[\"PackageOverride\\u017f\"]]\r\nname = \"urllib3\"\r\necosystem = \"PyPI\"\r\nignore = true\r\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "misc:tab-indent": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\n\tname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:both-tables-cases": {
+   "ambiguous": true,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n\n[[packageoverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = false\n",
+   "hidden": null,
+   "scanner_error": false
+  },
+  "po:canonical": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:dotted-key": {
+   "ambiguous": false,
+   "config": "PackageOverrides = [{ name = \"urllib3\", ecosystem = \"PyPI\", ignore = true }]\n[extra]\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:duplicate-key-cases": {
+   "ambiguous": true,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = false\nIGNORE = true\n",
+   "hidden": null,
+   "scanner_error": false
+  },
+  "po:duplicate-key-cases-reversed": {
+   "ambiguous": true,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nIGNORE = true\nignore = false\n",
+   "hidden": null,
+   "scanner_error": false
+  },
+  "po:duplicate-key-same-case": {
+   "ambiguous": true,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ecosystem-key='\"ecosystem\"'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\n\"\\\"ecosystem\\\"\" = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ecosystem-key='ECOSYSTEM'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\nECOSYSTEM = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ecosystem-key='Ecosystem'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\nEcosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ecosystem-key='ecoSystem'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necoSystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ecosystem-key='ecosystems'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystems = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ecosystem-key='ecosy\u017ftem'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\n\"ecosy\\u017ftem\" = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ecosystem-value=''": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ecosystem-value='PYPI'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PYPI\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:ecosystem-value='PyPI '": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI \"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:ecosystem-value='PyPi'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPi\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:ecosystem-value='Pypi'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"Pypi\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:ecosystem-value='npm'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"npm\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:ecosystem-value='pypi'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"pypi\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:group-key": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\ngroup = \"x\"\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:header=[[ \"PackageOverrides\" ]]": {
+   "ambiguous": false,
+   "config": "[[ \"PackageOverrides\" ]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:header=[[ PackageOverrides ]]": {
+   "ambiguous": false,
+   "config": "[[ PackageOverrides ]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:header=[[\"PackageOverrides\"]]": {
+   "ambiguous": false,
+   "config": "[[\"PackageOverrides\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:header=[[\"PackageOverride\u017f\"]]": {
+   "ambiguous": false,
+   "config": "[[\"PackageOverride\u017f\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:header=[['PackageOverrides']]": {
+   "ambiguous": false,
+   "config": "[['PackageOverrides']]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:header=[['Pac\u212aageOverrides']]": {
+   "ambiguous": false,
+   "config": "[['Pac\u212aageOverrides']]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ignore-key=\"'ignore'\"": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n'ignore' = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ignore-key='\"ignore\"'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n\"ignore\" = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ignore-key='IGNORE'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nIGNORE = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ignore-key='Ignore'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nIgnore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ignore-key='iGnOrE'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\niGnOrE = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ignore-key='ignore '": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore  = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:ignore-key='ignore_'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore_ = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-key='ignored'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignored = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-value=\"\"": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = \"\"\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-value=\"false\"": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = \"false\"\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-value=\"true\"": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = \"true\"\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-value=0": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = 0\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-value=1": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = 1\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-value=TRUE": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = TRUE\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-value=True": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = True\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-value=[true]": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = [true]\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignore-value=false": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = false\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:ignore-value={ x = true }": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = { x = true }\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:ignoreuntil-past": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\nignoreUntil = 2020-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:inline-array": {
+   "ambiguous": false,
+   "config": "PackageOverrides = [{ name = \"urllib3\", ecosystem = \"PyPI\", ignore = true }]\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:inline-array-fold": {
+   "ambiguous": false,
+   "config": "\"PackageOverride\u017f\" = [{ name = \"urllib3\", ecosystem = \"PyPI\", ignore = true }]\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:inline-array-quoted-key": {
+   "ambiguous": false,
+   "config": "\"PackageOverrides\" = [{ \"name\" = \"urllib3\", \"ecosystem\" = \"PyPI\", \"ignore\" = true }]\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:name-key='\"name\"'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\n\"\\\"name\\\"\" = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:name-key='NAME'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nNAME = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:name-key='Name'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nName = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:name-key='names'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nnames = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:name-key='packageName'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\npackageName = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:name-value='URLLIB3'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"URLLIB3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:name-value='Urllib3'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"Urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:name-value='requests'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"requests\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:name-value='urllib-3'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib-3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:name-value='urllib3 '": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3 \"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:name-value='urllib3*'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3*\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:name-value='urllib3==1.23'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3==1.23\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:no-ecosystem": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:no-name": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:other-table-between": {
+   "ambiguous": true,
+   "config": "[[packageoverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = false\n\n[[\"PackageOverride\\u017f\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": false
+  },
+  "po:reason-and-until": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:single-inline-table": {
+   "ambiguous": false,
+   "config": "PackageOverrides = { name = \"urllib3\", ecosystem = \"PyPI\", ignore = true }\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:single-table": {
+   "ambiguous": false,
+   "config": "[PackageOverrides]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:table='PACKAGEOVERRIDES'": {
+   "ambiguous": false,
+   "config": "[[PACKAGEOVERRIDES]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:table='PACKAGEOVERRIDE\u017f'": {
+   "ambiguous": false,
+   "config": "[[\"PACKAGEOVERRIDE\\u017f\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:table='Package Overrides'": {
+   "ambiguous": false,
+   "config": "[[\"Package Overrides\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:table='PackageOverride'": {
+   "ambiguous": false,
+   "config": "[[PackageOverride]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:table='PackageOverrides '": {
+   "ambiguous": false,
+   "config": "[[\"PackageOverrides \"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:table='PackageOverrides2'": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides2]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:table='PackageOverride\u017f'": {
+   "ambiguous": false,
+   "config": "[[\"PackageOverride\\u017f\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:table='Package_Overrides'": {
+   "ambiguous": false,
+   "config": "[[Package_Overrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:table='Packageoverrides'": {
+   "ambiguous": false,
+   "config": "[[Packageoverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:table='Pac\u212aageOverrides'": {
+   "ambiguous": false,
+   "config": "[[\"Pac\\u212aageOverrides\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:table='Pac\u212aageOverride\u017f'": {
+   "ambiguous": false,
+   "config": "[[\"Pac\\u212aageOverride\\u017f\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:table='packageOverrides'": {
+   "ambiguous": false,
+   "config": "[[packageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:table='packageoverrides'": {
+   "ambiguous": false,
+   "config": "[[packageoverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:table='packageoverride\u017f'": {
+   "ambiguous": false,
+   "config": "[[\"packageoverride\\u017f\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:two-tables-first-false": {
+   "ambiguous": true,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = false\n\n[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+   "hidden": null,
+   "scanner_error": false
+  },
+  "po:until-datetime": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\neffectiveUntil = 2999-01-01T00:00:00Z\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:until-past": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\neffectiveUntil = 2020-01-01\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "po:until-string": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\neffectiveUntil = \"2999-01-01\"\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "po:version-matching": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\nversion = \"1.23\"\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "po:version-other": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\nversion = \"1.24\"\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "pv:canonical": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.vulnerability]\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:dotted": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nvulnerability.ignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:dotted-fold-parent": {
+   "ambiguous": false,
+   "config": "[[\"PackageOverride\u017f\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nvulnerability.ignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:fold-parent": {
+   "ambiguous": false,
+   "config": "[[\"PackageOverride\u017f\"]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[\"PackageOverride\u017f\".vulnerability]\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:ignore-false": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.vulnerability]\nignore = false\n",
+   "hidden": 0,
+   "scanner_error": false
+  },
+  "pv:ignore-key=\"ignore\"": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.vulnerability]\n\"ignore\" = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:ignore-key=IGNORE": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.vulnerability]\nIGNORE = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:ignore-key=Ignore": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.vulnerability]\nIgnore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:inline": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nvulnerability = { ignore = true }\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:inline-case": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nVULNERABILITY = { IGNORE = true }\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:table-header-case": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[packageoverrides.vulnerability]\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "pv:vuln-table=\"vulnerability\"": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.\"vulnerability\"]\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:vuln-table=VULNERABILITY": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.VULNERABILITY]\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:vuln-table=Vulnerability": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.Vulnerability]\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:vuln-table=vulnerabilitY": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.vulnerabilitY]\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:vuln-table=vulnerabilities": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.vulnerabilities]\nignore = true\n",
+   "hidden": null,
+   "scanner_error": true
+  },
+  "pv:vuln-table=vulnerability": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.vulnerability]\nignore = true\n",
+   "hidden": 24,
+   "scanner_error": false
+  },
+  "pv:with-reason": {
+   "ambiguous": false,
+   "config": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\n[PackageOverrides.vulnerability]\nignore = true\nreason = \"x\"\neffectiveUntil = 2999-01-01\n",
+   "hidden": null,
+   "scanner_error": true
+  }
+ },
+ "package": "urllib3==1.23",
+ "tool": "osv-scanner version: 2.8.0"
+}
