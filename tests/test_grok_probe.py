@@ -198,8 +198,11 @@ class GrokProbeLogTest(unittest.TestCase):
                 children = [subprocess.Popen([sys.executable, str(SCRIPT), "log", "--source", f"s{i}", "--event", "e", "--log", str(self.log)],
                                              stdin=subprocess.PIPE, cwd=self.dir) for i in range(40)]
                 for child in children:
-                    child.stdin.write(payload)
-                    child.stdin.close()
+                    try:
+                        child.stdin.write(payload)
+                        child.stdin.close()
+                    except OSError:  # the probe stopped reading and exited first (its input cap): the pipe is gone, the line is still checked below
+                        pass
                 self.assertEqual([child.wait(timeout=60) for child in children], [0] * 40)
                 data = self.log.read_bytes()
                 self.assertTrue(data.endswith(b"\n"))
