@@ -56,7 +56,7 @@ reason = "accepted by <name>: <why it is safe for now>"
 effectiveUntil = 2027-01-31
 ```
 
-The id (or any alias) hides that Advisory in every lockfile. An entry is valid when `reason` starts `accepted by <name>:`, `effectiveUntil` is a date not in the past (UTC) and at most 90 days away. Anything else is **broken** and hides nothing: an expired date, a missing name or date, more than 90 days, an unreadable date, or a `[[PackageOverrides]]` entry that sets `ignore` (package or vulnerability level), which would hide vulnerabilities without an expiry. Only the owner adds or renews an entry; an agent never does.
+The id (or any alias) hides that Advisory in every lockfile. An entry is valid when `reason` starts `accepted by <name>:`, `effectiveUntil` is a date not in the past (UTC) and at most 90 days away. Anything else is **broken** and hides nothing: an expired date, a missing name or date, more than 90 days, an unreadable date, or a `[[PackageOverrides]]` entry that sets `ignore` (package or vulnerability level), which would hide vulnerabilities without an expiry. Only the owner adds or renews an entry; an agent never does. Table and key names are read in any case (osv-scanner does, so `[[packageoverrides]]` with `IGNORE = true` is broken like the canonical form). A UTF-8 byte-order mark is ignored; a file with a bare CR, VT, FF, NEL, U+2028 or U+2029, a control character or bytes that are not UTF-8 (UTF-16, Latin-1) is not read: exit 2, "cannot be read". The KEV file follows the same text rule and falls back to the download or `stale`/`missing` when unusable.
 
 ## Daily limit, force and modes
 

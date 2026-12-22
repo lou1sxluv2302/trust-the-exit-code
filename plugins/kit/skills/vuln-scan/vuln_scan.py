@@ -54,6 +54,7 @@ REPOSITORY_LOCATING = (  # git is started without these: they would point it at 
     "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES",
 )
 CONFIG_NAME = "osv-scanner.toml"
+ODD_TEXT = re.compile(r"\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x85\u2028\u2029]")  # all but tab, LF and CR before LF
 INSTALL = (
     "winget install Google.OSVScanner (or scoop install osv-scanner)"
     if sys.platform == "win32"
@@ -113,7 +114,12 @@ def read_config(root: Path) -> dict:
     if not path.is_file():
         return {}
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8-sig")  # a byte-order mark is not part of the text
+        odd = ODD_TEXT.search(text)
+        if odd:  # a bare CR, VT, FF, NEL, LS, PS or a control character ends a line for an editor but not for TOML: a
+            # comment would swallow the entries after it, so the file is not read (fail closed, never another set of entries)
+            raise ValueError(f"character U+{ord(odd.group()):04X} at offset {odd.start()} is not a line feed or CRLF")
+        return tomllib.loads(text)
     except (OSError, ValueError) as error:  # tomllib.TOMLDecodeError and UnicodeDecodeError are ValueErrors
         raise NotScanned(f"{CONFIG_NAME} at the root cannot be read: {error}") from error
 
@@ -144,27 +150,42 @@ def dump_toml(data: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def keys_named(table: dict, name: str) -> list[str]:
+    """Every key of the table that is `name` in any case: osv-scanner matches table and key names case-insensitively
+    (seen with osv-scanner 2.8.0: `[[packageoverrides]]` and `IGNORE = true` hide vulnerabilities like the canonical names)."""
+    return [k for k in table if isinstance(k, str) and k.lower() == name.lower()]
+
+
 def without_ignore(override: dict) -> dict:
-    """The override without `ignore` at package level or in its `vulnerability` table (an emptied table goes too)."""
-    out = {k: v for k, v in override.items() if k != "ignore"}
-    vuln = out.get("vulnerability")
-    if isinstance(vuln, dict):
-        rest = {k: v for k, v in vuln.items() if k != "ignore"}
-        if rest:
-            out["vulnerability"] = rest
-        else:
-            del out["vulnerability"]
+    """The override without `ignore` at package level or in its `vulnerability` table (an emptied table goes too), in any case."""
+    out = {k: v for k, v in override.items() if k.lower() != "ignore"}
+    for key in keys_named(out, "vulnerability"):
+        vuln = out[key]
+        if isinstance(vuln, dict):
+            rest = {k: v for k, v in vuln.items() if k.lower() != "ignore"}
+            if rest:
+                out[key] = rest
+            else:
+                del out[key]
     return out
 
 
 def stripped_config(config: dict) -> dict:
     """The config without any way to hide a vulnerability: no [[IgnoredVulns]], no `ignore` key in a package override
-    (package or vulnerability level)."""
-    out = {k: v for k, v in config.items() if k not in ("IgnoredVulns", "PackageOverrides")}
-    overrides = [without_ignore(o) for o in config.get("PackageOverrides") or [] if isinstance(o, dict)]
+    (package or vulnerability level), whatever the case of the names."""
+    hidden = {k.lower() for k in ("IgnoredVulns", "PackageOverrides")}
+    out = {k: v for k, v in config.items() if not (isinstance(k, str) and k.lower() in hidden)}
+    overrides = [without_ignore(o) for key in keys_named(config, "PackageOverrides")
+                 for o in config[key] or [] if isinstance(o, dict)]
     if overrides:
         out["PackageOverrides"] = overrides
     return out
+
+
+def field(entry: dict, name: str) -> object:
+    """The value of `name` in any case; two keys that differ only in case are ambiguous and read as missing."""
+    keys = keys_named(entry, name)
+    return entry[keys[0]] if len(keys) == 1 else None
 
 
 def accepted_entries(config: dict, today: datetime.date) -> tuple[list[dict], list[dict]]:
@@ -172,11 +193,13 @@ def accepted_entries(config: dict, today: datetime.date) -> tuple[list[dict], li
     present, not before today and at most 90 days after (UTC dates). A package override that sets `ignore` (package or vulnerability level) is broken."""
     valid: list[dict] = []
     broken: list[dict] = []
-    for entry in config.get("IgnoredVulns") or []:
-        id_ = normalize(str(entry.get("id", "")))
-        reason, until = entry.get("reason"), entry.get("effectiveUntil")
+    for entry in (e for key in keys_named(config, "IgnoredVulns") for e in config[key] or []):
+        id_ = normalize(str(field(entry, "id") or ""))
+        reason, until = field(entry, "reason"), field(entry, "effectiveUntil")
         problem = None
-        if not id_:
+        if any(len(keys_named(entry, n)) > 1 for n in ("id", "reason", "effectiveUntil")):
+            problem = "a key is written twice in different cases"
+        elif not id_:
             problem = "no id"
         elif not (isinstance(reason, str) and re.match(r"accepted by [^:\s][^:]*:", reason)):
             problem = "reason must start with `accepted by <name>:`"
@@ -194,9 +217,12 @@ def accepted_entries(config: dict, today: datetime.date) -> tuple[list[dict], li
             broken.append({"kind": "IgnoredVulns", "id": id_, "problem": problem})
         else:
             valid.append({"id": id_})
-    for override in config.get("PackageOverrides") or []:
-        vuln = override.get("vulnerability") if isinstance(override, dict) else None
-        if isinstance(override, dict) and (override.get("ignore") or (isinstance(vuln, dict) and vuln.get("ignore"))):
+    for override in (o for key in keys_named(config, "PackageOverrides") for o in config[key] or []):
+        if not isinstance(override, dict):
+            continue
+        vulns = [override[k] for k in keys_named(override, "vulnerability")]
+        if any(override[k] for k in keys_named(override, "ignore")) or any(
+                isinstance(v, dict) and any(v[k] for k in keys_named(v, "ignore")) for v in vulns):
             name = f"{override.get('ecosystem', '?')}:{override.get('name', '?')}"
             broken.append({"kind": "PackageOverrides", "id": name,
                            "problem": "ignore is not allowed, it would hide vulnerabilities without an expiry; "
@@ -403,8 +429,8 @@ def kev_ids(text: str) -> set[str]:
 def kev_fetch(source: str) -> str:
     if "://" in source:
         with urllib.request.urlopen(source, timeout=15) as response:  # noqa: S310 (fixed https mirror or a test file)
-            return response.read().decode("utf-8")
-    return Path(source).read_text(encoding="utf-8")
+            return response.read().decode("utf-8-sig")
+    return Path(source).read_text(encoding="utf-8-sig")
 
 
 def load_kev(root: Path, now: float | None = None) -> tuple[set[str] | None, dict]:
@@ -415,7 +441,7 @@ def load_kev(root: Path, now: float | None = None) -> tuple[set[str] | None, dic
     cached: tuple[set[str], float] | None = None
     if cache and cache.is_file():
         try:
-            cached = (kev_ids(cache.read_text(encoding="utf-8")), max(0.0, now - cache.stat().st_mtime))
+            cached = (kev_ids(cache.read_text(encoding="utf-8-sig")), max(0.0, now - cache.stat().st_mtime))
         except (OSError, ValueError, KeyError, TypeError):
             cached = None
     if cached and cached[1] < KEV_MAX_AGE:
