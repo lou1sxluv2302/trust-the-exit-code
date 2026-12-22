@@ -13,7 +13,12 @@ Config: <project root>/.claude/guardrails.json
    "review_gate": {"base": "main"},                    # opt-in: no stopping with unreviewed commits
    "prose_lint": {"scan": "/abs/path/to/viet-nhu-nguoi/scripts/scan.py"},  # opt-in: lint long replies
    "usage_log": true}                                  # opt-in: log every Skill and Agent call
-Keys starting with "_" (for example "_comment") are ignored; any other unknown key is an error.
+Keys starting with "_" (for example "_comment") are ignored; any other unknown key is an error. So is a key that
+appears twice in one object (JSON would keep the last and drop the rest), and a glob in "protected" or "lint" that can
+never match a path: empty, a space at an end, a control character or a non-plain space, a backslash, a leading ./ or a
+trailing / (write "data/**" to cover a folder). Matching compares names in Unicode NFC, so a pattern typed with a
+composed letter protects the decomposed spelling of the same path too. A config read as anything but UTF-8 (UTF-16,
+UTF-32, Latin-1 with an accent, a NUL byte, a line separator JSON does not know) is reported; a UTF-8 BOM and CRLF are fine.
 
 Project context: the project root is `git rev-parse --show-toplevel` run from the event's cwd (so a
 session that cd'd into a subfolder, or works in a worktree, is judged by its own tree); outside git it
@@ -162,7 +167,7 @@ class Context:
         if self.path is None:
             return
         try:
-            self.config = validate(json.loads(self.path.read_text(encoding="utf-8-sig")))
+            self.config = validate(json.loads(self.path.read_text(encoding="utf-8-sig"), object_pairs_hook=no_repeated_keys))
         except (ValueError, OSError, RecursionError) as error:
             raise ConfigError(str(error)) from error
 
@@ -210,6 +215,36 @@ def find_config(root: Path) -> Path | None:
     return None
 
 
+def no_repeated_keys(pairs: list[tuple[str, object]]) -> dict:
+    """json.loads keeps the last of a repeated key and drops the others without a word, so a second "protected" would
+    silently unprotect what the first listed."""
+    seen: set[str] = set()
+    for key, _ in pairs:
+        if key in seen:
+            raise ConfigError(f"the key {key!r} appears twice in one object; JSON would keep only the last, so remove one")
+        seen.add(key)
+    return dict(pairs)
+
+
+def check_glob(where: str, pattern: str) -> None:
+    """A glob that can never match is a rule that silently does nothing. Refuse the spellings that look right but never
+    match a path (the hook compares text): empty, spaces or control characters at an end or inside, a backslash (read as a
+    separator on Windows only), a leading ./ and a trailing / (a path has neither)."""
+    problem = None
+    if not pattern.strip():
+        problem = "it is empty"
+    elif pattern != pattern.strip() or any(unicodedata.category(c) == "Cc" or c.isspace() and c != " " for c in pattern):
+        problem = "it has a space at an end, or a control character or a space that is not a plain one"
+    elif "\\" in pattern:
+        problem = "it has a backslash (only Windows reads it as a separator): write /"
+    elif pattern.startswith("./"):
+        problem = "it starts with ./ (paths are matched relative to the project root without it): drop it"
+    elif pattern.endswith("/"):
+        problem = "it ends with / (a path has no trailing slash): write dir/** to cover a folder"
+    if problem:
+        raise ConfigError(f"{where} {pattern!r} can never match a path: {problem}")
+
+
 def validate(config: object) -> dict:
     if not isinstance(config, dict):
         raise ConfigError(f"the top level must be an object, got {type(config).__name__}")
@@ -219,9 +254,13 @@ def validate(config: object) -> dict:
     protected = config.get("protected", [])
     if not isinstance(protected, list) or not all(isinstance(item, str) for item in protected):
         raise ConfigError(f"'protected' must be a list of glob strings, got {protected!r}")
+    for item in protected:
+        check_glob("protected pattern", item)
     lint = config.get("lint", {})
     if not isinstance(lint, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in lint.items()):
         raise ConfigError(f"'lint' must be an object of glob -> command strings, got {lint!r}")
+    for item in lint:
+        check_glob("lint pattern", item)
     if "review_gate" in config:
         gate = config["review_gate"]
         base = gate.get("base", "main") if isinstance(gate, dict) else None
@@ -336,6 +375,8 @@ def relatives(file_path: str, project: Path) -> list[str]:
 
 
 def matches(rel: str, pattern: str) -> bool:
+    # NFC on both sides: "é" typed as one character or as e + accent is one name to a person, two to fnmatch
+    rel, pattern = unicodedata.normalize("NFC", rel), unicodedata.normalize("NFC", pattern)
     return fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch(Path(rel).name, pattern)
 
 

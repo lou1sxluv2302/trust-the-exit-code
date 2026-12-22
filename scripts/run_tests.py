@@ -95,6 +95,7 @@ MEASURED_SECONDS = {
     "test_exit_contract": 0.6,  # measured 2026-12-21, one run, 2 tests
     "test_pin_growth": 1.4,  # measured 2026-12-21, one run, 2 tests (a quadratic pin.py takes minutes here: 580a26a 165 s)
     "test_behaviour_pin": 24.0,  # measured 2026-12-21, one run, 34 tests
+    "test_guard_config_variants": 35.0,  # measured 2026-12-22, one run, 8 tests (every file form and every Unicode space around a glob, a process each)
 }
 TIMEOUT_FACTOR = 3
 
