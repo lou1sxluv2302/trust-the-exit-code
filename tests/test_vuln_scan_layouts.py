@@ -195,16 +195,25 @@ class OtherPlatformTest(unittest.TestCase):
         """is-junction-off-windows (review of 2a607fc): CPython defines `stat.IO_REPARSE_TAG_*` in `_stat` on Windows only, so
         a walk that read `stat.IO_REPARSE_TAG_MOUNT_POINT` raised AttributeError for any folder on Linux and macOS and every
         scan there exited 2 "internal error" (the weekly CI template runs on ubuntu). Removing the names here makes Windows
-        behave like the other platforms."""
+        behave like the other platforms, and `os.lstat` there has no `st_reparse_tag` either, so the fake below drops it (a
+        walk reading `os.lstat(path).st_reparse_tag` passed the first half alone, review of c6afef7)."""
         import stat
+        import types
         from unittest import mock
+
+        real_lstat = os.lstat
+
+        def lstat_without_reparse_tag(path, *args, **kwargs):
+            result = real_lstat(path, *args, **kwargs)
+            return types.SimpleNamespace(**{name: getattr(result, name) for name in dir(result)
+                                            if name.startswith("st_") and name != "st_reparse_tag"})
 
         absent = {name: getattr(stat, name) for name in dir(stat) if name.startswith("IO_REPARSE_TAG_")}
         with tempfile.TemporaryDirectory(prefix="kit-layout-test-") as folder:
             root = Path(folder)
             (root / "sub" / ".git").mkdir(parents=True)
             (root / "sub" / ".git" / "osv-scanner.toml").write_text("", encoding="utf-8")
-            with mock.patch.dict(stat.__dict__):
+            with mock.patch.dict(stat.__dict__), mock.patch.object(os, "lstat", lstat_without_reparse_tag):
                 for name in absent:
                     del stat.__dict__[name]
                 found = VULN_SCAN.nested_configs(root)
