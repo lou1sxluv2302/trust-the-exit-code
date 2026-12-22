@@ -5,6 +5,7 @@ Run: python -m unittest discover -s tests
 from __future__ import annotations
 
 import json
+import shutil
 import os
 import sys
 import tempfile
@@ -16,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_kit  # noqa: E402
 
 GOOD_SKILL = "---\nname: {name}\ndescription: Does a thing.\n---\n\nBody.\n"
-GOOD_AGENT = "---\nname: {name}\ndescription: An agent.\ntools: Read, Grep\nskills:\n  - kit:alpha\n---\n\nBody.\n"
+POINTER = "In Grok Build (not Claude Code), load the `kit:platforms` skill first: it maps the names."
+GOOD_AGENT = "---\nname: {name}\ndescription: An agent.\ntools: Read, Grep\nskills:\n  - kit:alpha\n---\n\n" + POINTER + "\n\nBody.\n"
 
 CHECKOUT_LINE = "First run `git checkout --detach <commit>`."
 COORDINATOR = "---\nname: coordinator\ndescription: Routes.\ntools: {tools}\n---\n\nBody.\n"
@@ -30,6 +32,7 @@ class Repo:
         self.root = Path(self._tmp.name)
         self.write("plugins/kit/.claude-plugin/plugin.json", json.dumps({"name": "kit"}))
         self.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha"))
+        self.write("plugins/kit/skills/platforms/SKILL.md", GOOD_SKILL.format(name="platforms"))  # the agents' Grok pointer names it
         self.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe"))
         self.write("plugins/kit/external-skills.txt", "# external\nsimplify\n")
 
@@ -1143,12 +1146,15 @@ class GrokManifestTest(unittest.TestCase):
     GROK = {"name": "kit", "version": "1.0.0", "description": "Desc.", "skills": "./skills/", "agents": ["./agents/probe.md"]}
     TABLE = {"probe": {"ship": True}}
     MARKET = {"name": "m", "owner": {"name": "o"}, "plugins": [{"name": "kit", "source": "./plugins/kit"}]}
+    OFF = {"ship": False, "reason": "no write limit in Grok", "fallback": "review it yourself in the main session"}
+    TABLE_PATH = "docs/platforms/grok-agents.json"
+    REFERENCE = "plugins/kit/skills/platforms/references/grok-build.md"
 
     def setUp(self) -> None:
         self.repo = Repo()
         self.put("plugins/kit/.claude-plugin/plugin.json", self.CLAUDE)
         self.put("plugins/kit/.cursor-plugin/plugin.json", self.GROK)
-        self.put("docs/platforms/grok-agents.json", self.TABLE)
+        self.put(self.TABLE_PATH, self.TABLE)
         self.put(".cursor-plugin/marketplace.json", self.MARKET)
 
     def tearDown(self) -> None:
@@ -1157,6 +1163,13 @@ class GrokManifestTest(unittest.TestCase):
     def put(self, rel: str, data: object) -> None:
         self.repo.write(rel, json.dumps(data))
 
+    def manifest(self, **fields: object) -> None:
+        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, **fields})
+
+    def unship(self, name: str = "risky", entry: dict | None = None, listed: bool = False) -> None:
+        self.repo.write(f"plugins/kit/agents/{name}.md", GOOD_AGENT.format(name=name))
+        self.put(self.TABLE_PATH, {**self.TABLE, name: self.OFF if entry is None else entry})
+
     def assertFailsWith(self, fragment: str) -> None:
         errors = self.repo.errors()
         self.assertTrue(any(fragment in e for e in errors), f"expected an error containing {fragment!r}, got {errors}")
@@ -1164,25 +1177,47 @@ class GrokManifestTest(unittest.TestCase):
     def test_consistent_layout_passes(self) -> None:
         self.assertEqual(self.repo.errors(), [])
 
-    def test_no_grok_manifest_means_no_rule(self) -> None:
+    def test_no_grok_file_at_all_means_no_rule(self) -> None:
+        for rel in ("plugins/kit/.cursor-plugin/plugin.json", self.TABLE_PATH, ".cursor-plugin/marketplace.json"):
+            (self.repo.root / rel).unlink()
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_a_ship_table_or_marketplace_without_the_manifest_fails_instead_of_turning_the_rule_off(self) -> None:
         (self.repo.root / "plugins/kit/.cursor-plugin/plugin.json").unlink()
-        (self.repo.root / "docs/platforms/grok-agents.json").unlink()
+        self.assertFailsWith("plugins/kit/.cursor-plugin/plugin.json: is missing but")
+        (self.repo.root / self.TABLE_PATH).unlink()
+        self.assertFailsWith("is missing but .cursor-plugin/marketplace.json exists")
+
+    def test_a_missing_marketplace_with_the_manifest_fails(self) -> None:
+        (self.repo.root / ".cursor-plugin/marketplace.json").unlink()
+        self.assertFailsWith(".cursor-plugin/marketplace.json: is missing but plugins/kit/.cursor-plugin/plugin.json exists")
+
+    def test_a_manifest_that_is_not_an_object_fails(self) -> None:
+        self.repo.write("plugins/kit/.cursor-plugin/plugin.json", "[1]")
+        self.assertFailsWith("is not a JSON object")
+
+    def test_the_skills_field_must_be_the_plugins_skills_folder(self) -> None:
+        for value in ("./other/", "./skills/../x", None):
+            with self.subTest(value=value):
+                self.manifest(skills=value)
+                self.assertFailsWith("'skills' is")
+        self.manifest(skills="skills")  # another spelling of the same folder
         self.assertEqual(self.repo.errors(), [])
 
     def test_a_version_that_differs_fails(self) -> None:
-        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "version": "0.9.0"})
+        self.manifest(version="0.9.0")
         self.assertFailsWith("'version' is '0.9.0' but the Claude manifest has '1.0.0'")
 
     def test_a_description_that_differs_fails(self) -> None:
-        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "description": "Other."})
+        self.manifest(description="Other.")
         self.assertFailsWith("'description' is")
 
     def test_a_name_that_differs_fails(self) -> None:
-        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "name": "other"})
+        self.manifest(name="other")
         self.assertFailsWith("'name' is 'other'")
 
     def test_a_missing_ship_table_fails(self) -> None:
-        (self.repo.root / "docs/platforms/grok-agents.json").unlink()
+        (self.repo.root / self.TABLE_PATH).unlink()
         self.assertFailsWith("docs/platforms/grok-agents.json is missing")
 
     def test_an_agent_without_a_ship_entry_fails(self) -> None:
@@ -1190,47 +1225,149 @@ class GrokManifestTest(unittest.TestCase):
         self.assertFailsWith("agent 'extra' has no entry in docs/platforms/grok-agents.json")
 
     def test_a_ship_entry_without_an_agent_fails(self) -> None:
-        self.put("docs/platforms/grok-agents.json", {**self.TABLE, "ghost": {"ship": True}})
+        self.put(self.TABLE_PATH, {**self.TABLE, "ghost": {"ship": True}})
         self.assertFailsWith("entry 'ghost' has no file in plugins/kit/agents")
 
-    def test_ship_false_without_a_reason_fails(self) -> None:
-        self.put("docs/platforms/grok-agents.json", {"probe": {"ship": False}})
-        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "agents": []})
+    def test_a_ship_value_that_is_not_a_boolean_fails(self) -> None:
+        self.put(self.TABLE_PATH, {"probe": {"ship": "yes"}})
+        self.assertFailsWith("\"ship\" must be true or false")
+
+    def test_an_entry_that_is_not_an_object_fails(self) -> None:
+        self.put(self.TABLE_PATH, {"probe": "ship"})
+        self.assertFailsWith("entry 'probe' is not a JSON object")
+
+    def test_ship_false_without_a_reason_or_a_fallback_fails_naming_each(self) -> None:
+        self.put(self.TABLE_PATH, {"probe": {"ship": False}})
+        self.manifest(agents=[])
         self.assertFailsWith("ship false needs a non-empty \"reason\"")
+        self.assertFailsWith("ship false needs a non-empty \"fallback\"")
+        self.put(self.TABLE_PATH, {"probe": {"ship": False, "reason": "r", "fallback": "  "}})
+        self.assertFailsWith("ship false needs a non-empty \"fallback\"")
 
     def test_a_manifest_list_with_an_unshipped_agent_fails(self) -> None:
-        self.put("docs/platforms/grok-agents.json", {"probe": {"ship": False, "reason": "unsafe without a tool limit"}})
+        self.put(self.TABLE_PATH, {"probe": self.OFF})
         self.assertFailsWith("'agents' lists ./agents/probe.md but its ship entry is false")
 
     def test_a_manifest_list_missing_a_shipped_agent_fails(self) -> None:
-        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "agents": []})
+        self.manifest(agents=[])
         self.assertFailsWith("'agents' is missing ./agents/probe.md")
 
     def test_a_manifest_agents_path_that_does_not_exist_fails(self) -> None:
-        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "agents": ["./agents/probe.md", "./agents/gone.md"]})
+        self.manifest(agents=["./agents/probe.md", "./agents/gone.md"])
         self.assertFailsWith("'agents' path ./agents/gone.md does not exist")
+
+    def test_every_spelling_of_a_valid_path_is_accepted_and_never_reported_missing(self) -> None:
+        for spelling in ("agents/probe.md", "./agents/probe.md", ".\\agents\\probe.md", "././agents/probe.md", "agents\\probe.md"):
+            with self.subTest(spelling=spelling):
+                self.manifest(agents=[spelling])
+                self.assertEqual(self.repo.errors(), [])
+        self.manifest(agents="./agents/probe.md")  # a string is one path
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_a_duplicate_a_skill_file_and_an_escaping_path_fail(self) -> None:
+        self.manifest(agents=["./agents/probe.md", "agents/probe.md"])
+        self.assertFailsWith("lists agents/probe.md twice")
+        self.manifest(agents=["./agents/probe.md", "./skills/alpha/SKILL.md"])
+        self.assertFailsWith("is not an agent file of the kit")
+        for bad in ("../kit/agents/probe.md", "/agents/probe.md", "C:/agents/probe.md", "./agents/../agents/probe.md"):
+            with self.subTest(bad=bad):
+                self.manifest(agents=["./agents/probe.md", bad])
+                self.assertFailsWith("absolute or climbs out")
+
+    def test_the_case_of_a_path_is_not_folded(self) -> None:
+        self.manifest(agents=["./agents/Probe.md"])
+        self.assertFailsWith("'agents' is missing ./agents/probe.md")
+
+    def test_the_directory_form_ships_every_agent_so_it_fails_when_one_is_unshipped(self) -> None:
+        self.manifest(agents="./agents/")
+        self.assertEqual(self.repo.errors(), [])
+        self.manifest(agents=["./agents/"])
+        self.assertEqual(self.repo.errors(), [])
+        self.unship()
+        self.assertFailsWith("is the directory ./agents/, which ships every agent, but risky has ship false")
 
     def test_agents_in_the_marketplace_entry_fail(self) -> None:
         entry = {"name": "kit", "source": "./plugins/kit", "agents": ["./agents/probe.md"]}
         self.put(".cursor-plugin/marketplace.json", {**self.MARKET, "plugins": [entry]})
         self.assertFailsWith("marketplace entry 'kit' has an 'agents' field")
 
-    def test_a_skill_naming_an_unshipped_agent_fails(self) -> None:
-        self.repo.write("plugins/kit/agents/risky.md", GOOD_AGENT.format(name="risky"))
-        self.put("docs/platforms/grok-agents.json", {**self.TABLE, "risky": {"ship": False, "reason": "no write limit in Grok"}})
+    def test_an_agent_without_the_pointer_sentence_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/probe.md", "---\nname: probe\ndescription: An agent.\ntools: Read, Grep\n---\n\nBody.\n")
+        self.assertFailsWith("plugins/kit/agents/probe.md: lacks the Grok Build pointer sentence")
+
+    def test_a_skill_naming_an_unshipped_agent_without_a_fallback_fails(self) -> None:
+        self.unship(entry={"ship": False, "reason": "no write limit in Grok", "fallback": ""})
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Hand off to kit:risky.\n")
         self.assertFailsWith("names kit:risky, which is not shipped to Grok Build")
+        self.assertFailsWith("ship false needs a non-empty \"fallback\"")
 
-    def test_a_shipped_agent_naming_an_unshipped_agent_fails(self) -> None:
-        self.repo.write("plugins/kit/agents/risky.md", GOOD_AGENT.format(name="risky"))
-        self.put("docs/platforms/grok-agents.json", {**self.TABLE, "risky": {"ship": False, "reason": "no write limit in Grok"}})
+    def test_a_shipped_agent_naming_an_unshipped_agent_without_a_fallback_fails(self) -> None:
+        self.unship(entry={"ship": False, "reason": "no write limit in Grok", "fallback": " "})
         self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe") + "Ask kit:risky.\n")
         self.assertFailsWith("plugins/kit/agents/probe.md: names kit:risky")
 
+    def test_a_file_that_is_not_markdown_is_scanned_too(self) -> None:
+        self.unship(entry={"ship": False, "reason": "r", "fallback": ""})
+        self.repo.write("plugins/kit/skills/alpha/helper.py", "# send work to kit:risky\n")
+        self.repo.write("plugins/kit/skills/alpha/templates/hooks/guard.txt", "kit:risky\n")
+        errors = [e for e in self.repo.errors() if "names kit:risky" in e]
+        self.assertEqual(len(errors), 2, errors)
+        (self.repo.root / "plugins/kit/skills/alpha/blob.bin").write_bytes(b"\xff\xfe kit:risky \x00")  # not UTF-8: skipped, no crash
+        self.assertEqual(len([e for e in self.repo.errors() if "names kit:risky" in e]), 2)
+
     def test_an_unshipped_agent_naming_itself_or_another_unshipped_one_passes(self) -> None:
         self.repo.write("plugins/kit/agents/risky.md", GOOD_AGENT.format(name="risky") + "Same as kit:risky.\n")
-        self.put("docs/platforms/grok-agents.json", {**self.TABLE, "risky": {"ship": False, "reason": "no write limit in Grok"}})
+        self.put(self.TABLE_PATH, {**self.TABLE, "risky": {"ship": False, "reason": "r", "fallback": "f"}})
+        self.repo.write(self.REFERENCE, "| `risky` | f |\n")
         self.assertEqual(self.repo.errors(), [])
+
+    def test_a_reference_to_an_unshipped_agent_with_a_fallback_passes_when_the_grok_reference_lists_it(self) -> None:
+        self.unship()
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Hand off to kit:risky.\n")
+        self.assertFailsWith("does not list the unshipped agent 'risky' with its fallback")
+        self.repo.write(self.REFERENCE, f"| `kit:risky` | {self.OFF['fallback']} |\n")
+        self.assertEqual(self.repo.errors(), [])
+        self.repo.write(self.REFERENCE, "| `kit:risky` | something else |\n")
+        self.assertFailsWith("does not list the unshipped agent 'risky' with its fallback")
+
+
+class GrokUnshipRealRepoTest(unittest.TestCase):
+    """Unshipping an agent of this repo: the coordinator's allowlist and R4(e) must not contradict each other (r4-roster-conflict)."""
+
+    COPIED = ("plugins", "docs", ".cursor-plugin", "README.md", "README.vi.md", "CLAUDE.md", "NOTICE", "upstream.json", "UPSTREAM.md", "LICENSES")
+
+    def unshipped_copy(self, fallback: str | None) -> list[str]:
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "repo"
+            copy.mkdir()
+            for name in self.COPIED:
+                source = root / name
+                if source.is_dir():
+                    shutil.copytree(source, copy / name, ignore=shutil.ignore_patterns("__pycache__", ".git"))
+                elif source.exists():
+                    shutil.copy(source, copy / name)
+            table = copy / "docs/platforms/grok-agents.json"
+            data = json.loads(table.read_text(encoding="utf-8"))
+            data["critic"] = {"ship": False, "reason": "test: unshipped"}
+            if fallback is not None:
+                data["critic"]["fallback"] = fallback
+            table.write_text(json.dumps(data), encoding="utf-8")
+            manifest = copy / "plugins/kit/.cursor-plugin/plugin.json"
+            body = json.loads(manifest.read_text(encoding="utf-8"))
+            body["agents"].remove("./agents/critic.md")
+            manifest.write_text(json.dumps(body), encoding="utf-8")
+            if fallback is not None:
+                reference = copy / "plugins/kit/skills/platforms/references/grok-build.md"
+                reference.write_text(reference.read_text(encoding="utf-8") + f"\n| `critic` | {fallback} |\n", encoding="utf-8")
+            return [str(f) for f in check_kit.check(copy) if f.level == "ERROR" and "leak" not in f.message.lower()]
+
+    def test_unshipping_critic_with_a_fallback_passes_every_check(self) -> None:
+        self.assertEqual(self.unshipped_copy("review the plan yourself against the critic checklist"), [])
+
+    def test_unshipping_critic_without_a_fallback_fails_naming_fallback(self) -> None:
+        errors = self.unshipped_copy(None)
+        self.assertTrue(any('non-empty "fallback"' in e for e in errors), errors)
 
 
 class RealRepoTest(unittest.TestCase):
