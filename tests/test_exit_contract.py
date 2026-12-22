@@ -158,6 +158,26 @@ class ExitContractTest(unittest.TestCase):
                     self.assertNotIn("Traceback", err, run)
                     self.assertIn("PermissionError", err, run)
 
+    def test_a_missing_stream_exits_2_not_1(self) -> None:
+        # vuln-reconfigure-none-stream (review of 31de1fe): `stream.reconfigure(...)` on a stdout or stderr that is None
+        # (a closed descriptor, pythonw) raised AttributeError before the catch-all: traceback, exit 1 ("Findings",
+        # "differs", "refused", "cap reached") in vuln_scan.py, merge_gate.py, review_ledger.py and pin.py
+        runner = (RUNNER.split("def boom")[0]
+                  + "setattr(sys, sys.argv[5], None)\n"
+                  + "sys.exit(module.main(([\"script.py\"] if style == \"argv0\" else []) + args))\n")
+        for relative, (_, args, style) in CONTRACT.items():
+            for stream in ("stdout", "stderr"):
+                with self.subTest(script=relative, stream=stream), \
+                        tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
+                    git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
+                    script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+                    env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0", "PATH": ""}
+                    done = subprocess.run([sys.executable, "-c", runner, str(script), "-", json.dumps(args), style, stream],
+                                          cwd=tmp, env=env, capture_output=True, timeout=120)
+                    self.assertNotEqual(1, done.returncode, f"{relative} with sys.{stream} None: exit 1 (a verdict), "
+                                        f"not 2. Reconfigure a stream only when it is not None, inside the catch-all.\n"
+                                        f"{done.stderr.decode('cp1252', 'replace')[-400:]}")
+
     def test_the_main_guard_is_found_in_every_spelling(self) -> None:
         for guard in ('if __name__ == "__main__":', "if __name__ == '__main__':", 'if __name__=="__main__":',
                       'if "__main__" == __name__:', "if (__name__ == '__main__'):"):

@@ -83,10 +83,17 @@ def nested_configs(root: Path) -> list[str]:
     """Every osv-scanner.toml below the root, relative, forward slashes (the root's own file is not one)."""
     found = []
     for folder, dirs, files in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in PRUNE)
+        # .git is never scanned; node_modules only when git ignores it, as osv-scanner does (a config in a node_modules
+        # git does not ignore is read by the scanner: it hid every Finding of a probe, osv-scanner 2.8.0)
+        dirs[:] = sorted(d for d in dirs if d != ".git" and not (d in PRUNE and git_ignores(root, Path(folder, d))))
         if Path(folder) != root:
             found += [Path(folder, f).relative_to(root).as_posix() for f in sorted(files) if is_config_name(f)]
     return found
+
+
+def git_ignores(root: Path, path: Path) -> bool:
+    """git ignores `path` (False outside a repository or when git cannot run: the folder is walked, fail closed)."""
+    return git_out(root, "check-ignore", "-q", "--", path.relative_to(root).as_posix()) is not None
 
 
 def is_config_name(name: str) -> bool:
@@ -823,7 +830,8 @@ def emit(stdout: str, stderr: str, code: int) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):  # a cp1252 pipe cannot write every name or date of a report (Vietnamese)
+    for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
+        # a cp1252 pipe cannot write every name or date of a report (Vietnamese)
         stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         return run_scan(argv)

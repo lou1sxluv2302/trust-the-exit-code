@@ -72,17 +72,40 @@ def constant_text(node: ast.AST | None) -> str | None:
     return None
 
 
-def is_re_module_call(node: ast.Call) -> bool:
+ALIASES: dict[str, str] = {}  # name in the module being read -> "re" (the module) or the re function it stands for
+
+
+def re_aliases(tree: ast.Module) -> dict[str, str]:
+    """`import re`, `import re as rx`, `from re import search`, `from re import search as s`, at any depth: the names
+    that reach re (code-regex-import-alias, review of 31de1fe: an alias of the ccc51ac line passed the tripwire)."""
+    out = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            out.update({a.asname or a.name: "re" for a in node.names if a.name == "re"})
+        elif isinstance(node, ast.ImportFrom) and node.module == "re":
+            out.update({a.asname or a.name: a.name for a in node.names if a.name in REGEX_FUNCTIONS})
+    return out
+
+
+def re_function(node: ast.Call) -> str | None:
+    """The re function a call reaches (`re.search(...)`, `rx.search(...)`, `search(...)` after `from re import search`)."""
     f = node.func
-    return isinstance(f, ast.Attribute) and f.attr in REGEX_FUNCTIONS and isinstance(f.value, ast.Name) and f.value.id == "re"
+    if isinstance(f, ast.Attribute) and f.attr in REGEX_FUNCTIONS and isinstance(f.value, ast.Name) and ALIASES.get(f.value.id) == "re":
+        return f.attr
+    if isinstance(f, ast.Name) and ALIASES.get(f.id, "re") != "re":
+        return ALIASES[f.id]
+    return None
+
+
+def is_re_module_call(node: ast.Call) -> bool:
+    return re_function(node) is not None
 
 
 def compiled_names(tree: ast.Module) -> dict[str, str]:
     """Module-level `NAME = re.compile(pattern, ...)`: name -> pattern text ('' when it is not a constant)."""
     out = {}
     for node in tree.body:
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and is_re_module_call(node.value) \
-                and node.value.func.attr == "compile":
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and re_function(node.value) == "compile":
             for target in node.targets:
                 if isinstance(target, ast.Name):
                     out[target.id] = constant_text(node.value.args[0] if node.value.args else None) or ""
@@ -131,6 +154,8 @@ def findings(path: Path, label: str) -> list[str]:
     source = path.read_text(encoding="utf-8")
     tree = ast.parse(source)
     lines = source.splitlines()
+    ALIASES.clear()
+    ALIASES.update(re_aliases(tree))
     compiled = compiled_names(tree)
     hits: dict[int, str] = {}
     for node in ast.walk(tree):
@@ -188,6 +213,15 @@ class CodeRegexTest(unittest.TestCase):
         ):
             with self.subTest(source=source):
                 self.assertGreaterEqual(len(self.planted(source)), 1, source)
+
+    def test_an_aliased_re_is_found(self) -> None:
+        guard = '^if __name__ == "__main__":'
+        for source in (f"from re import search\ndef g(s):\n    return search(r'{guard}', s)\n",
+                       f"import re as rx\ndef g(s):\n    return rx.search(r'{guard}', s)\n",
+                       f"from re import search as find\ndef g(s):\n    return find(r'{guard}', s)\n",
+                       "from re import compile as c\nPAT = c(r'def \\w+')\n"):
+            with self.subTest(source=source):
+                self.assertEqual(1, len(self.planted(source)), source)
 
     def test_text_checks_and_examples_in_comments_are_not_found(self) -> None:
         for source in (

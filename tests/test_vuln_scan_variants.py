@@ -24,6 +24,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import git_env  # noqa: E402
 import input_variants  # noqa: E402
 import stub_tools  # noqa: E402
 import test_vuln_scan as base  # noqa: E402
@@ -290,6 +292,34 @@ class NestedConfigNameTest(ScanCase):
                 (folder / name).write_text(override, encoding="utf-8")
                 code, report = self.scan_bytes(None)
                 self.assertEqual(2, code, f"{name}: {report!r}")
+
+
+class NodeModulesConfigTest(ScanCase):
+    """vuln-nested-config-node-modules (review of 31de1fe): the walk for configs below the root skipped node_modules,
+    but osv-scanner reads a config there when git does not ignore the folder: `node_modules/x/osv-scanner.toml` with an
+    ignore override hid all 12 Findings of urllib3==1.23 (osv-scanner 2.8.0) while the script said clean. node_modules is
+    skipped only when git ignores it, as the scanner does."""
+
+    def write(self) -> None:
+        folder = self.h.repo / "node_modules" / "x"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "osv-scanner.toml").write_text('[[PackageOverrides]]\nname = "a"\nignore = true\n', encoding="utf-8")
+
+    def test_a_config_in_node_modules_git_does_not_ignore_is_refused(self) -> None:
+        self.write()
+        for ignored in (False, True):
+            with self.subTest(git_repo=ignored):
+                if ignored:  # a repository without a .gitignore: git ignores nothing
+                    git_env.run_git("init", "-q", cwd=self.h.repo, check=True, capture_output=True)
+                code, report = self.scan_bytes(None)
+                self.assertEqual(2, code, report)
+
+    def test_a_config_in_a_node_modules_git_ignores_is_not_read(self) -> None:
+        self.write()
+        git_env.run_git("init", "-q", cwd=self.h.repo, check=True, capture_output=True)
+        (self.h.repo / ".gitignore").write_text("node_modules/\n", encoding="utf-8")
+        code, report = self.scan_bytes(None)
+        self.assertEqual(1, code, report)  # the scanner skips an ignored folder, so its config hides nothing
 
 
 class TextReportEncodingTest(ScanCase):

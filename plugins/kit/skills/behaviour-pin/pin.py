@@ -392,7 +392,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 
 def main(argv: list[str]) -> int:
-    for stream in (sys.stdout, sys.stderr):  # a cp1252 pipe must not turn a diff of other text into a crash
+    for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
+        # a cp1252 pipe must not turn a diff of other text into a crash
         stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         args = parse(argv)

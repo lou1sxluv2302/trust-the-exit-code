@@ -88,8 +88,13 @@ def text_open(node: ast.Call) -> bool:
     return not (isinstance(mode, ast.Constant) and isinstance(mode.value, str) and "b" in mode.value)
 
 
+def text_read(node: ast.Call) -> bool:
+    return call_name(node) == "read_text" and not is_constant(keyword(node, "newline"), "")
+
+
 def text_runners(tree: ast.Module) -> dict[str, ast.FunctionDef]:
-    """Functions of the module that start a text-mode subprocess, directly or through another such function."""
+    """Functions of the module that read text with its line ends translated (a text-mode subprocess, `read_text` or
+    `open` in text mode), directly or through another such function (a helper holding the read is followed too)."""
     functions = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
     runners: dict[str, ast.FunctionDef] = {}
     changed = True
@@ -99,7 +104,7 @@ def text_runners(tree: ast.Module) -> dict[str, ast.FunctionDef]:
             if name in runners:
                 continue
             for call in (n for n in ast.walk(function) if isinstance(n, ast.Call)):
-                if text_subprocess(call) or leaks_text(call, runners, functions):
+                if text_subprocess(call) or text_read(call) or text_open(call) or leaks_text(call, runners, functions):
                     runners[name] = function
                     changed = True
                     break
@@ -128,14 +133,14 @@ def problems(relative: str, source: str, names: tuple[str, ...]) -> list[str]:
             continue
         for call in (n for n in ast.walk(function) if isinstance(n, ast.Call)):
             what = None
-            if call_name(call) == "read_text" and not is_constant(keyword(call, "newline"), ""):
+            if text_read(call):
                 what = "`read_text` translates a bare CR into a line feed before your check sees it"
             elif text_open(call):
                 what = "`open` in text mode translates line ends"
             elif text_subprocess(call):
                 what = "a text-mode `subprocess` call translates line ends"
             elif leaks_text(call, runners, functions):
-                what = f"`{call_name(call)}` returns text with its line ends translated (it runs a text-mode subprocess)"
+                what = f"`{call_name(call)}` returns text with its line ends translated (it reads in text mode or runs a text-mode subprocess)"
             if what:
                 found.append(f"{relative}:{call.lineno}: {name}() refuses an input by its line-break forms but {what}. Read the bytes "
                              "(`path.read_bytes().decode(\"utf-8-sig\")`, `open(path, \"rb\")`, a runner called with `binary=True`) or pass "
@@ -194,6 +199,16 @@ class DetectorTest(unittest.TestCase):
         self.assertEqual(1, len(self.found("return run(['git']).stdout", helpers)))
         self.assertEqual(1, len(self.found("return run(['git'], binary=False).stdout", helpers)))
         self.assertEqual([], self.found("return run(['git'], binary=True).stdout", helpers))
+
+    def test_a_helper_that_reads_text_is_found_through_calls(self) -> None:
+        # linebreak-check-helper-indirection (review of 31de1fe): ef5b5ba's `read_config` with its `read_text` moved into
+        # a helper passed the check and still read a bare CR as a line end
+        for helper in ("def read_file(path):\n    return path.read_text(encoding='utf-8-sig')\n",
+                       "def read_file(path):\n    with open(path, encoding='utf-8') as f:\n        return f.read()\n",
+                       "def raw(path):\n    return path.read_text()\ndef read_file(path):\n    return raw(path)\n"):
+            with self.subTest(helper=helper):
+                self.assertEqual(1, len(self.found("return read_file(path)", helper)))
+        self.assertEqual([], self.found("return read_file(path)", "def read_file(path):\n    return path.read_bytes().decode()\n"))
 
     def test_byte_reads_and_newline_empty_are_not_found(self) -> None:
         for body in ("return path.read_bytes().decode('utf-8-sig')", "return open(path, 'rb').read()", "return path.open('rb').read()",

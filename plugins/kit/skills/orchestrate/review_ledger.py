@@ -350,7 +350,8 @@ def run(argv: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    for stream in (sys.stdout, sys.stderr):  # a record line of other text must not crash the report on a cp1252 pipe
+    for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
+        # a record line of other text must not crash the report on a cp1252 pipe
         stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         return run(argv)

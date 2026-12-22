@@ -17,7 +17,7 @@ Needs Python and [`osv-scanner`](https://github.com/google/osv-scanner) on PATH.
 
 - **Exit 0**: clean.
 - **Exit 1**: Findings. The output lists each **Advisory** (canonical id first, then its aliases, then `[urgency, severity]`, plus `in KEV` when it is) with one indented line per lockfile and package version it affects, each ending `fixed in <version>` or `no fixed version`, and a summary line.
-- **Exit 2**: not scanned, with the reason (scanner missing, no lockfile found, scanner crash, unreadable output, or an `osv-scanner.toml` below the root, in any case such as `OSV-Scanner.toml`, since a case-insensitive file system opens it, which would silently not apply there). Say "not scanned" and the reason; never report it as clean.
+- **Exit 2**: not scanned, with the reason (scanner missing, no lockfile found, scanner crash, unreadable output, or an `osv-scanner.toml` below the root, in any case such as `OSV-Scanner.toml` (a case-insensitive file system opens it) and inside a `node_modules` git does not ignore, which would silently not apply there). Say "not scanned" and the reason; never report it as clean.
 - **Exit 3**: no Findings, but an entry of the root `osv-scanner.toml` is broken (listed after the summary as `broken <kind> entry <id>: <problem>`). Report the entries; the owner renews or removes them. Never edit them.
 
 `--json` prints one object:

@@ -1360,7 +1360,7 @@ def gate(number: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    for stream in (sys.stdout, sys.stderr):
+    for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
         stream.reconfigure(encoding="utf-8", errors="replace")
     if len(argv) != 2 or not argv[1].isdigit():
         print("usage: merge_gate.py <pull request number>", file=sys.stderr)
