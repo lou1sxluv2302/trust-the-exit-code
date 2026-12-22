@@ -5,7 +5,8 @@ from __future__ import annotations
 # `osv-scanner scan -r --format json`, joins ids through aliases into one Advisory (canonical id: GHSA, else CVE, else
 # the smallest id), prints one Finding per (Advisory, lockfile, package) grouped by Advisory and a summary, has a
 # machine-readable form behind `--json`, and exits 0 clean, 1 Findings, 2 not scanned (scanner missing, exit 127, exit
-# 128, any other failure, unreadable output, an `osv-scanner.toml` below the root).
+# 128, any other failure, unreadable output, an `osv-scanner.toml` below the root, a wrong or abbreviated option;
+# `--help` prints the usage and exits 2 too).
 # Fixture: tests/fixtures/osv_scanner_probe.json is real osv-scanner 2.8.0 output (2026-12-20) on a probe repository,
 # `affected`, `references` and `details` dropped from each vulnerability, the repository path replaced by `{ROOT}`.
 
@@ -213,16 +214,25 @@ class ScanTest(unittest.TestCase):
             with self.subTest(flag=flag):
                 r = self.run_scan({"results": []}, 0, flag)
                 self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                text = " ".join(r.stdout.split())  # argparse wraps the epilog at the terminal width
                 for needle in ("usage:", "--json", "--force", "--all-packages", "--renotify", "--issue-body",
-                               "Exit codes"):
-                    self.assertIn(needle, r.stdout)
+                               "0 clean", "1 Findings", "2 not scanned", "3 no Findings"):
+                    self.assertIn(needle, text)
                 self.assertFalse(self.argv_file.exists(), "the scanner ran")
+
+    def test_help_with_json_prints_one_not_scanned_object_and_the_usage_on_stderr(self) -> None:
+        r = self.run_scan({"results": []}, 0, "--json", "--help")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["status"], "not_scanned")
+        self.assertIn("usage:", r.stderr)
+        self.assertFalse(self.argv_file.exists(), "the scanner ran")
 
     def test_a_wrong_option_is_not_scanned_and_named(self) -> None:
         for args in (("--bogus",), ("--js",), ("--all",), ("--issue-body",), ("--force", "extra")):
             with self.subTest(args=args):
                 r = self.run_scan({"results": []}, 0, *args)
                 self.not_scanned(r, "not scanned", "bad option", "usage:")
+                self.assertIn(args[-1], r.stderr.split("usage:")[0])  # the reason names the wrong argument
                 self.assertEqual(r.stdout, "")
                 self.assertFalse(self.argv_file.exists(), "the scanner ran")
 

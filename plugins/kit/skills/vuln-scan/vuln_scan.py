@@ -6,7 +6,8 @@
 Exit 0 clean, 1 Findings, 2 not scanned (an unexpected error too; with --json it still prints the not_scanned object; an
 error after the result was printed, in the session notices, keeps that result and its code and is said on stderr), 3 no
 Findings but a broken Accepted finding. --help prints the usage and exits 2 (nothing was scanned, and 0 means clean); an
-unknown or abbreviated option is not scanned too. Python 3.11+, standard library only.
+unknown or abbreviated option is not scanned too, on every run (it is never stored or replayed). With --json
+the --help text goes to stderr and stdout holds the not_scanned object. Python 3.11+, standard library only.
 
 Without --force the script scans at most once a day: inside the git common directory it keeps the last result with a
 fingerprint (HEAD, hash of every file the scanner listed as a source, hash of the root osv-scanner.toml, UTC date) and
@@ -866,23 +867,35 @@ class BadOptions(Exception):
 
 
 class Options(argparse.ArgumentParser):
-    """Every option, read on the real streams before `captured` redirects them: argparse prints --help and its errors
-    and then exits, and inside `captured` both went to a buffer nobody printed (the help exited 0 with no output, which
-    reads as a clean scan; a mistyped option exited 2 with no reason)."""
+    """Every option, read on the real streams before `captured` redirects them. argparse prints --help and its errors
+    and then exits; inside `captured` both went to a buffer nobody printed, so outside a repository --help exited 0
+    with no output and a mistyped option exited 2 with no reason, and in a repository with a stored result both
+    replayed that result (--help printed "clean" and exited 0)."""
 
-    def exit(self, status: int = 0, message: str | None = None) -> None:  # --help: 0 would mean "scanned, clean"
-        if message:
-            self._print_message(message, sys.stderr)
-        raise SystemExit(2)
+    json_mode = False  # --json always prints one object (SKILL.md): the help then goes to stderr
+
+    def print_help(self, file=None) -> None:
+        super().print_help(sys.stderr if self.json_mode else file)
+
+    def exit(self, status: int = 0, message: str | None = None) -> None:  # only --help gets here: error() raises
+        if self.json_mode:
+            print(json.dumps({"status": "not_scanned", "reason": "--help: the usage is on stderr",
+                              "advisories": []}, indent=2))
+        raise SystemExit(2)  # 0 would mean "scanned, clean"
 
     def error(self, message: str) -> None:
         raise BadOptions(message)
 
 
-def options() -> Options:
+def json_requested(argv: list[str] | None) -> bool:
+    return "--json" in (sys.argv[1:] if argv is None else argv)
+
+
+def options(argv: list[str] | None = None) -> Options:
     parser = Options(prog="vuln_scan.py", description=__doc__.split("\n")[0], allow_abbrev=False,
                      epilog="Exit codes: 0 clean, 1 Findings, 2 not scanned (also after --help or a wrong option), "
                             "3 no Findings but a broken Accepted finding.")
+    parser.json_mode = json_requested(argv)
     parser.add_argument("--json", action="store_true", help="print one machine-readable object")
     parser.add_argument("--force", action="store_true", help="scan now; never read or write the stored result")
     parser.add_argument("--all-packages", action="store_true", help="also list every resolved package; implies --force")
@@ -892,12 +905,12 @@ def options() -> Options:
 
 
 def run_scan(argv: list[str] | None) -> int:
-    try:
-        options().parse_args(argv)
+    try:  # before anything is captured or replayed: a bad option or --help never reaches the stored result
+        options(argv).parse_args(argv)
     except BadOptions as error:
         reason = f"bad option: {error}"
         print(f"vuln-scan: not scanned: {reason}\n{options().format_usage().rstrip()}", file=sys.stderr)
-        if "--json" in (sys.argv[1:] if argv is None else argv):  # --json always prints one object (SKILL.md)
+        if json_requested(argv):  # --json always prints one object (SKILL.md)
             print(json.dumps({"status": "not_scanned", "reason": reason, "advisories": []}, indent=2))
         return 2
     parser = argparse.ArgumentParser(add_help=False)
