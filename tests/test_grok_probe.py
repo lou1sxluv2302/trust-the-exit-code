@@ -21,7 +21,7 @@ SCRIPT = Path(os.environ.get("GROK_PROBE_PATH") or ROOT / "scripts" / "grok_prob
 
 FAKE_HOME = "C:\\Users\\Zed Quux" if os.name == "nt" else "/home/zed quux"
 FAKE_USER = "zedq"
-EMAIL = "someone.private@example.org"
+EMAIL = "someone.private" + chr(64) + "example.org"  # built here so no address is written in the file
 HEX = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 PREFIXED = "ghp_" + "Ab3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6"
 BASE64 = base64.b64encode(bytes(range(7, 61))).decode()
