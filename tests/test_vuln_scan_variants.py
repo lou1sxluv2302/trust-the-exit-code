@@ -326,6 +326,39 @@ class NodeModulesConfigTest(ScanCase):
                 self.assertEqual(2, code, report)
 
 
+class WalkLayoutProcessTest(ScanCase):
+    """vuln-nested-config-walk-layouts (review of 72a8867, left open in 0.9.1): osv-scanner 2.8.0 reads a config in a folder
+    named `.git` below the root and in the root's own `.git` (`node_modules/x/.git/osv-scanner.toml` hid urllib3's Findings
+    while the script said clean) and does not follow a directory junction (npm makes one per `file:` dependency; Python's
+    `os.walk` does, so a repo with a root config and a junction back to it was refused with 63 configs). The layouts and the
+    scanner's readings are in tests/test_vuln_scan_layouts.py; this runs the script as a process on two of them."""
+
+    CONFIG = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nignore = true\n'
+
+    def test_a_config_in_a_folder_named_dot_git_is_refused(self) -> None:
+        for folder in ("sub/.git", "node_modules/x/.git", ".git"):
+            with self.subTest(folder=folder):
+                path = self.h.repo / folder
+                path.mkdir(parents=True, exist_ok=True)
+                (path / "osv-scanner.toml").write_text(self.CONFIG, encoding="utf-8")
+                code, report = self.scan_bytes(None)
+                self.assertEqual(2, code, report)
+                self.assertIn("osv-scanner.toml", report if isinstance(report, str) else json.dumps(report))
+                (path / "osv-scanner.toml").unlink()
+
+    @unittest.skipUnless(sys.platform == "win32", "directory junctions are Windows-only")
+    def test_a_junction_back_to_the_root_is_not_walked(self) -> None:
+        (self.h.repo / "osv-scanner.toml").write_text(entry(), encoding="utf-8")
+        loop = self.h.repo / "examples" / "app" / "node_modules" / "pkg"
+        loop.parent.mkdir(parents=True)
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(loop), str(self.h.repo)], capture_output=True, check=True)
+        try:
+            code, report = self.scan_bytes((self.h.repo / "osv-scanner.toml").read_bytes())
+        finally:
+            os.rmdir(loop)
+        self.assertIn(code, (0, 1, 3), report)  # not 2: the one config is the root's own
+
+
 class TextReportEncodingTest(ScanCase):
     def test_the_text_report_is_printed_on_a_cp1252_pipe(self) -> None:
         # vuln-text-report-cp1252 (review of ce6b0df): a broken entry whose text cp1252 cannot write (a Vietnamese date)

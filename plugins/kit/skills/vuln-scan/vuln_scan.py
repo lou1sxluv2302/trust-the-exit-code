@@ -32,6 +32,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -79,15 +80,29 @@ def find_scanner() -> str:
 
 
 def nested_configs(root: Path) -> list[str]:
-    """Every osv-scanner.toml below the root, relative, forward slashes (the root's own file is not one)."""
+    """Every osv-scanner.toml below the root, relative, forward slashes (the root's own file is not one).
+
+    Every folder is walked (fail closed) except a directory junction: osv-scanner 2.8.0 reads a config in a node_modules
+    that `.git/info/exclude` or `core.excludesFile` ignores, and in a folder named `.git` (the repository's own too), so
+    neither is skipped; it does not follow a junction (npm makes one per `file:` dependency, often back to the project
+    root), where Python's `os.walk` does, so one is not walked. tests/test_vuln_scan_layouts.py holds this walk to the
+    scanner's own (tests/fixtures/osv_layout_readings.json)."""
     found = []
     for folder, dirs, files in os.walk(root):
-        # only .git is skipped: osv-scanner 2.8.0 reads a config in a node_modules that .git/info/exclude or
-        # core.excludesFile ignores (git says ignored, the scanner does not), so every folder is walked (fail closed)
-        dirs[:] = sorted(d for d in dirs if d != ".git")
+        dirs[:] = sorted(d for d in dirs if not is_junction(Path(folder, d)))
         if Path(folder) != root:
             found += [Path(folder, f).relative_to(root).as_posix() for f in sorted(files) if is_config_name(f)]
     return found
+
+
+def is_junction(path: Path) -> bool:
+    """`path` is a Windows directory junction (a mount-point reparse point; `os.path.isjunction` needs Python 3.12). A
+    volume mount point has the same tag and is skipped with it: the scanner is not known to read through one (Go reports both
+    as irregular files). Another reparse point (a OneDrive placeholder) is a folder like any other."""
+    try:
+        return getattr(os.lstat(path), "st_reparse_tag", 0) == stat.IO_REPARSE_TAG_MOUNT_POINT
+    except OSError:
+        return False
 
 
 def is_config_name(name: str) -> bool:

@@ -93,6 +93,7 @@ MEASURED_SECONDS = {
     "test_gate_vs_tools": 0.3,
     "test_review_ledger": 19.5,  # measured 2026-12-21, one run, 45 tests (the variant matrix of tests/input_variants.py in two of them)
     "test_merge_gate_variants": 9.4,  # measured 2026-12-22, median of 3 runs (9.1, 9.4, 9.8 s), 11 tests
+    "test_vuln_scan_layouts": 2.1,  # measured 2026-12-22, median of 3 runs (2.09, 2.09, 2.11 s), 6 tests (7 subtests skipped on a Windows account without the symlink privilege)
     "test_exit_contract": 0.6,  # measured 2026-12-21, one run, 2 tests
     "test_pin_growth": 1.4,  # measured 2026-12-21, one run, 2 tests (a quadratic pin.py takes minutes here: 580a26a 165 s)
     "test_vuln_scan_variants": 60.0,  # measured 2026-12-22, one run, 15 tests (53.6 s and 95.2 s in two serial runs on the owner's machine, 20 s against a parent copy)
