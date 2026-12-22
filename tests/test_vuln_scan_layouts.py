@@ -169,13 +169,18 @@ class WalkTest(unittest.TestCase):
         from `os.walk`'s default, and from the scanner not following junctions."""
         names = layouts("symlink")
         self.assertGreater(len(names), 5)
+        with tempfile.TemporaryDirectory(prefix="kit-layout-test-") as folder:  # one skip for the test, not one per layout
+            try:
+                os.symlink(folder, Path(folder, "probe"), target_is_directory=True)
+            except OSError:
+                self.skipTest("symbolic links need a privilege this account lacks")
+            os.unlink(Path(folder, "probe"))
         for name in names:
             with self.subTest(layout=name):
                 with tempfile.TemporaryDirectory(prefix="kit-layout-test-") as folder:
                     container = Path(folder).resolve()
                     reason = gen.build_tree(container, CASES[name]["spec"])
-                    if reason:
-                        self.skipTest("symbolic links need a privilege this account lacks")
+                    self.assertIsNone(reason)
                     try:
                         found = {p.casefold() for p in VULN_SCAN.nested_configs(container / "repo")}
                     finally:
