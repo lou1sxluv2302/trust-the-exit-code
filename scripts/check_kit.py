@@ -1271,6 +1271,23 @@ def check_grok_manifest(kit: Kit) -> list[Finding]:
     return out
 
 
+def check_one_source(kit: Kit) -> list[Finding]:
+    """Rule R10 (owner, 2026-12-22): the kit has one source, plugins/kit. A file outside it at `.../agents/<kit agent>.md`
+    or `.../<kit skill>/SKILL.md` is a hand copy (the CURSOR/ tree of PR #16 was one) that drifts from the source."""
+    out: list[Finding] = []
+    plugin = kit.plugin.resolve()
+    for dirpath, dirnames, filenames in os.walk(kit.root):
+        here = Path(dirpath)
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and (here / d).resolve() != plugin]
+        for name in filenames:
+            path = here / name
+            copy = (here.name == "agents" and name.endswith(".md") and name[:-3] in kit.agent_names) or (
+                name == "SKILL.md" and here.name in kit.skill_names)
+            if copy:
+                out.append(Finding("ERROR", _rel(kit.root, path), "one source: delete the copy; Grok Build reads plugins/kit through .cursor-plugin"))
+    return out
+
+
 # One ordered list: adding a rule is one function taking the Kit plus one entry here.
 RULES = [
     check_json,
@@ -1288,6 +1305,7 @@ RULES = [
     check_worktree_checkout,
     check_no_merge,
     check_grok_manifest,
+    check_one_source,
 ]
 
 

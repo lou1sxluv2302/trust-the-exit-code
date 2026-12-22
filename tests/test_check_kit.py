@@ -1098,6 +1098,44 @@ class FrontmatterTest(unittest.TestCase):
         self.assertEqual(fm, {"name": "a", "description": "x: y", "skills": ["s1", "kit:s2"]})
 
 
+class OneSourceTest(unittest.TestCase):
+    """Rule R10: a copy of a kit agent or skill outside plugins/kit is an error; Grok Build reads plugins/kit itself."""
+
+    def setUp(self) -> None:
+        self.repo = Repo()
+
+    def tearDown(self) -> None:
+        self.repo.close()
+
+    def one_source_errors(self) -> list[str]:
+        return [e for e in self.repo.errors() if "one source" in e]
+
+    def test_clean_tree_passes(self) -> None:
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_a_copied_agent_fails_naming_the_fix(self) -> None:
+        self.repo.write("CURSOR/agents/probe.md", "copy\n")
+        errors = self.one_source_errors()
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("CURSOR/agents/probe.md", errors[0])
+        self.assertIn("delete the copy", errors[0])
+
+    def test_a_copied_skill_fails(self) -> None:
+        self.repo.write("somewhere/deep/alpha/SKILL.md", "copy\n")
+        self.assertEqual(len(self.one_source_errors()), 1)
+
+    def test_other_names_and_folders_pass(self) -> None:
+        self.repo.write("CURSOR/agents/other.md", "x\n")
+        self.repo.write("docs/agents/probe.md.txt", "x\n")
+        self.repo.write("docs/notes/probe.md", "not under agents\n")
+        self.repo.write("docs/other/SKILL.md", "no kit skill of that name\n")
+        self.repo.write(".claude/agents/probe.md", "local state is skipped\n")
+        self.assertEqual(self.one_source_errors(), [])
+
+    def test_the_kit_itself_is_not_a_copy(self) -> None:
+        self.assertEqual(self.one_source_errors(), [])
+
+
 class GrokManifestTest(unittest.TestCase):
     """Rule R4: the Grok Build manifest, the ship table and the marketplace entry agree with the Claude manifest and the agents."""
 
