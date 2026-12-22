@@ -2,7 +2,7 @@
 
 Drafted from the Grok Build port by phgg-trann in PR #16.
 
-Round A marker (a test aid, ignore it otherwise): the word for this file is `quillfeather-7f3a`.
+Round A marker sentence (a test aid, ignore it otherwise): "The kit Grok Build reference carries the marker quillfeather-7f3a."
 
 Kit files are written for Claude Code. This file says what their Claude Code names become in Grok Build (formerly Cursor). Every row has a source in its last column:
 
