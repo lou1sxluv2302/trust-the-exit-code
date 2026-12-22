@@ -81,7 +81,7 @@ def find_scanner() -> str:
 def nested_configs(root: Path) -> list[str]:
     """Every osv-scanner.toml below the root, relative, forward slashes (the root's own file is not one).
 
-    Every folder is walked (fail closed) except a directory junction: osv-scanner 2.8.0 reads a config in a node_modules
+    Every folder is walked (fail closed) except a directory junction (and a symbolic link, which `os.walk` does not follow): osv-scanner 2.8.0 reads a config in a node_modules
     that `.git/info/exclude` or `core.excludesFile` ignores, and in a folder named `.git` (the repository's own too), so
     neither is skipped; it does not follow a junction (npm makes one per `file:` dependency, often back to the project
     root), where Python's `os.walk` does, so one is not walked. tests/test_vuln_scan_layouts.py holds this walk to the

@@ -96,7 +96,7 @@ def kit_reading(case_name: str) -> tuple[set[str], set[str]]:
 
 
 def layouts(kind: str | None) -> list[str]:
-    """Layout names with a recorded reading and the links of `kind` (None: no links)."""
+    """Layout names whose links are all of `kind` (None: no links); symbolic link layouts have no reading (`not_run`)."""
     out = []
     for name, case in sorted(CASES.items()):
         kinds = {link["kind"] for link in case["spec"].get("links", [])}
