@@ -7,9 +7,9 @@ Kit skills and agents are written for Claude Code: they name its tools (Skill, A
 
 ## Which harness are you in
 
-Go by what you are told, not by what you can open:
+Go by what you are told, not by what you can open. Ask first: does your system prompt or harness name Grok Build? If it does, you are in Grok Build, whatever the project files say: the TUI loads `CLAUDE.md`, and a mention of Claude Code there (or in any project file) does not make this Claude Code. Then:
 
-- Claude Code: your system prompt names Claude Code, or the shell has `CLAUDECODE=1` in its environment. Stop here; nothing in this skill applies.
+- Claude Code: your system prompt names Claude Code and nothing names Grok Build, or the shell has `CLAUDECODE=1` in its environment. Stop here; nothing in this skill applies.
 - Grok desktop (the Agents Window): your system prompt names Grok Build and the project config lives under `.cursor/` (personal config under `~/.cursor/`).
 - Grok TUI (the `grok` command): your system prompt names Grok Build and the project config lives under `.grok/` (personal config under `~/.grok/`). It also reads Claude Code's files.
 
