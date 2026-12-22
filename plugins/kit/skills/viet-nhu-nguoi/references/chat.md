@@ -20,4 +20,4 @@ Mọi vai đều giữ tên người, số, giờ, link, thuật ngữ và chữ
 
 Trong nhóm có nhiều vai hoặc một tin trả lời nhiều người, xem [cách chọn mẫu trong nhóm](chat-group.md). Khi được nhờ viết giọng miền, xem [cách dùng từ địa phương](chat-region.md).
 
-Kiểm lời hứa, số liệu, hạn chót, ai làm gì. Việc “đã test” chưa chắc do người gửi test. Giữ sắc thái dè dặt hay nhận lời. Trả đúng tin người nhận sẽ đọc, từ chữ đầu đến chữ cuối. Bỏ nhãn “Gửi Minh”, lời giải thích cách xưng hô và lời mời gửi thêm mẫu ở cuối. Chỉ hỏi thêm khi thiếu điều người nhận cần biết. Khi cần soát file tin nhắn, chạy `python3 -I scripts/scan.py --chat <file>`.
+Giữ cặp xưng hô trong lời người dùng dặn, kể cả khi câu có thể lược chủ ngữ. Kiểm tra lời hứa, số liệu, hạn chót, ai làm gì. Việc “đã test” chưa chắc do người gửi test. Giữ sắc thái dè dặt hay nhận lời. Trả đúng tin người nhận sẽ đọc, từ chữ đầu đến chữ cuối. Bỏ nhãn “Gửi Minh”, lời giải thích cách xưng hô và lời mời gửi thêm mẫu ở cuối. Chỉ hỏi thêm khi thiếu điều người nhận cần biết. Khi cần soát file tin nhắn, chạy `python3 -I scripts/scan.py --chat <file>`.

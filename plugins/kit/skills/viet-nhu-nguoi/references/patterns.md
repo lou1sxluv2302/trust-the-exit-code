@@ -392,7 +392,7 @@ Văn AI tiếng Việt thường là văn "nghĩ bằng tiếng Anh rồi dịch
 **Sửa:** Để độ dài câu đi theo ý: ý đơn viết ngắn, ý có nguyên nhân hay điều kiện viết dài hơn. Bỏ từ nối khi quan hệ đã rõ. Đừng cố tạo nhịp dài ngắn xen kẽ máy móc, đừng rải câu cụt cho có vẻ tự nhiên (mục 54), cũng đừng gộp cho dài (mục 55). *Yếu*.
 
 ### Đừng làm sai nghĩa khi sửa tiếng Việt
-Câu ngắn hơn chưa chắc đúng hơn. Kiểm lại sau khi sửa:
+Câu ngắn hơn chưa chắc đúng hơn. Đọc lại sau khi sửa:
 - Giữ "vẫn", "chưa", "chỉ", "đã", "mới", "lại", "cũng". "Chỉ còn 3 chỗ" khác "còn 3 chỗ"; "vẫn chưa xong" khác "chưa xong".
 - Giữ mức chắc chắn: "có thể giảm" không thành "giảm"; "nhóm khảo sát" không thành "mọi người"; "tăng" không thành "tăng mạnh".
 - Giữ quan hệ: "sau khi áp dụng" không thành "nhờ áp dụng"; không tự thêm "do đó" giữa hai câu đứng cạnh nhau.
@@ -599,7 +599,7 @@ Nhóm G bắt các cụm dịch dễ thấy. Nhóm này bắt thứ khó thấy 
 
 ## L. Tin nhắn: lạc giọng người gửi, lặp câu qua các tin
 
-Tin nhắn trả lời bạn bè, đồng nghiệp thân thì người nhận biết rõ giọng người gửi, nên chỉ cần lệch một chút là lộ. Người nhận còn đọc cả chuỗi tin, nên tin nào cũng kết bằng cùng một câu nhờ thì cũng lộ. Icon và ngữ điệu lấy từ tối đa 30 lượt trò chuyện gần nhất, riêng tiếng cười và cách đùa thì đổi theo tình huống. Cách làm nằm ở `references/chat.md`. Chạy `scan.py --chat` để bộ kiểm tra kiểm thêm phần định dạng.
+Tin nhắn trả lời bạn bè, đồng nghiệp thân thì người nhận biết rõ giọng người gửi, nên chỉ cần lệch một chút là lộ. Người nhận còn đọc cả chuỗi tin, nên tin nào cũng kết bằng cùng một câu nhờ thì cũng lộ. Icon và ngữ điệu lấy từ tối đa 30 lượt trò chuyện gần nhất, riêng tiếng cười và cách đùa thì đổi theo tình huống. Cách làm nằm ở `references/chat.md`. Chạy `scan.py --chat` để rà thêm phần định dạng.
 
 ### 63. Tin nhắn viết như email
 **Dấu hiệu:** tin trả lời mở bằng "Cảm ơn bạn đã góp ý", "Chào bạn"; câu đủ chủ vị, viết hoa, chấm cuối; có gạch đầu dòng, in đậm; hứa "sẽ cân nhắc trong thời gian tới"; dài gấp mấy lần tin người kia gửi.
