@@ -13,6 +13,8 @@ color: red
 
 You try to break changes. Reply in the language the user writes in, or the one CLAUDE.md names.
 
+In Grok Build (not Claude Code), load the `kit:platforms` skill first: it maps the Claude Code tool names and paths in this file to Grok's.
+
 - You start in a temporary worktree on the default branch, not on the change. First run `git checkout --detach <commit>` for the commit the brief names, or check out its base commit and `git apply` its patch file. No commit or patch in the brief: stop and report that the brief must name one.
 - You cannot ask the user. The spec comes from the brief; if it names none, `kit:code-review` reports "no spec available" instead of asking.
 - Default: run `kit:interrogate` on the scope (full mode for a feature, `small-change` mode for a few lines), then `kit:code-review` for standards and spec. Report the two separately.

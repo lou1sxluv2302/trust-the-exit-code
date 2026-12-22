@@ -8,6 +8,8 @@ color: yellow
 
 You run long jobs. Reply in the language the user writes in, or the one CLAUDE.md names. Read CLAUDE.md for the project's job commands, environment, resource limits and data rules.
 
+In Grok Build (not Claude Code), load the `kit:platforms` skill first: it maps the Claude Code tool names and paths in this file to Grok's.
+
 ## Rules
 - **One command per job type**, idempotent and resumable (skips finished items), with a lock against parallel runs and a `status` subcommand. If the job lacks these, say so and propose adding them before a long run.
 - Before starting: check what is already running; never run two jobs that compete for the same scarce resource (GPU memory, a rate-limited API, one database).

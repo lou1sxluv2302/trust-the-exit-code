@@ -1,0 +1,18 @@
+---
+name: platforms
+description: "Grok Build adaptation for kit: maps the Claude Code tool names, paths and agent fields kit skills and agents use to Grok Build, desktop and TUI. Load first whenever a kit skill or agent runs in Grok Build; never needed in Claude Code."
+---
+
+Kit skills and agents are written for Claude Code: they name its tools (Skill, Agent), its paths (`.claude/`, `CLAUDE.md`) and its agent fields (`tools`, `skills`, `memory`). This skill says what each becomes in Grok Build.
+
+## Which harness are you in
+
+- Claude Code: you have a Skill tool and an Agent tool, and the plugin root holds `.claude-plugin/`. Stop here; nothing in this skill applies.
+- Grok desktop (the Agents Window): project config lives under `.cursor/`, personal config under `~/.cursor/`.
+- Grok TUI (the `grok` command): project config lives under `.grok/`, personal config under `~/.grok/`. It also reads Claude Code's files.
+
+If you cannot tell, say so and read the surface-independent rows of the reference.
+
+## What to do
+
+Read [references/grok-build.md](references/grok-build.md) in full, then the section for your surface. Where a row there contradicts the kit file you are following, the row wins for tool names, paths and agent fields; the kit file wins for everything else.
