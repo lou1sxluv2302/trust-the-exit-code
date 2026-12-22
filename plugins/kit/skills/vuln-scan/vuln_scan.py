@@ -5,7 +5,9 @@
 
 Exit 0 clean, 1 Findings, 2 not scanned (an unexpected error too; with --json it still prints the not_scanned object; an
 error after the result was printed, in the session notices, keeps that result and its code and is said on stderr), 3 no
-Findings but a broken Accepted finding. Python 3.11+, standard library only.
+Findings but a broken Accepted finding. --help prints the usage and exits 2 (nothing was scanned, and 0 means clean); an
+unknown or abbreviated option is not scanned too, on every run (it is never stored or replayed). With --json
+the --help text goes to stderr and stdout holds the not_scanned object. Python 3.11+, standard library only.
 
 Without --force the script scans at most once a day: inside the git common directory it keeps the last result with a
 fingerprint (HEAD, hash of every file the scanner listed as a source, hash of the root osv-scanner.toml, UTC date) and
@@ -79,15 +81,33 @@ def find_scanner() -> str:
 
 
 def nested_configs(root: Path) -> list[str]:
-    """Every osv-scanner.toml below the root, relative, forward slashes (the root's own file is not one)."""
+    """Every osv-scanner.toml below the root, relative, forward slashes (the root's own file is not one).
+
+    Every folder is walked (fail closed) except a directory junction (and a symbolic link, which `os.walk` does not follow): osv-scanner 2.8.0 reads a config in a node_modules
+    that `.git/info/exclude` or `core.excludesFile` ignores, and in a folder named `.git` (the repository's own too), so
+    neither is skipped; it does not follow a junction (npm makes one per `file:` dependency, often back to the project
+    root), where Python's `os.walk` does, so one is not walked. tests/test_vuln_scan_layouts.py holds this walk to the
+    scanner's own (tests/fixtures/osv_layout_readings.json)."""
     found = []
     for folder, dirs, files in os.walk(root):
-        # only .git is skipped: osv-scanner 2.8.0 reads a config in a node_modules that .git/info/exclude or
-        # core.excludesFile ignores (git says ignored, the scanner does not), so every folder is walked (fail closed)
-        dirs[:] = sorted(d for d in dirs if d != ".git")
+        dirs[:] = sorted(d for d in dirs if not is_junction(Path(folder, d)))
         if Path(folder) != root:
             found += [Path(folder, f).relative_to(root).as_posix() for f in sorted(files) if is_config_name(f)]
     return found
+
+
+# IO_REPARSE_TAG_MOUNT_POINT, written out: `stat` defines the name on Windows only, and `st_reparse_tag` exists only there too
+MOUNT_POINT_TAG = 0xA0000003
+
+
+def is_junction(path: Path) -> bool:
+    """`path` is a Windows directory junction (a mount-point reparse point; `os.path.isjunction` needs Python 3.12). A
+    volume mount point has the same tag and is skipped with it: the scanner is not known to read through one (Go reports both
+    as irregular files). Another reparse point (a OneDrive placeholder) is a folder like any other."""
+    try:
+        return getattr(os.lstat(path), "st_reparse_tag", 0) == MOUNT_POINT_TAG
+    except OSError:
+        return False
 
 
 def is_config_name(name: str) -> bool:
@@ -842,7 +862,57 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
 
+class BadOptions(Exception):
+    """An unknown, abbreviated or malformed option, raised instead of argparse's exit so the reason is not swallowed."""
+
+
+class Options(argparse.ArgumentParser):
+    """Every option, read on the real streams before `captured` redirects them. argparse prints --help and its errors
+    and then exits; inside `captured` both went to a buffer nobody printed, so outside a repository --help exited 0
+    with no output and a mistyped option exited 2 with no reason, and in a repository with a stored result both
+    replayed that result (--help printed "clean" and exited 0)."""
+
+    json_mode = False  # --json always prints one object (SKILL.md): the help then goes to stderr
+
+    def print_help(self, file=None) -> None:
+        super().print_help(sys.stderr if self.json_mode else file)
+
+    def exit(self, status: int = 0, message: str | None = None) -> None:  # only --help gets here: error() raises
+        if self.json_mode:
+            print(json.dumps({"status": "not_scanned", "reason": "--help: the usage is on stderr",
+                              "advisories": []}, indent=2))
+        raise SystemExit(2)  # 0 would mean "scanned, clean"
+
+    def error(self, message: str) -> None:
+        raise BadOptions(message)
+
+
+def json_requested(argv: list[str] | None) -> bool:
+    return "--json" in (sys.argv[1:] if argv is None else argv)
+
+
+def options(argv: list[str] | None = None) -> Options:
+    parser = Options(prog="vuln_scan.py", description=__doc__.split("\n")[0], allow_abbrev=False,
+                     epilog="Exit codes: 0 clean, 1 Findings, 2 not scanned (also after --help or a wrong option), "
+                            "3 no Findings but a broken Accepted finding.")
+    parser.json_mode = json_requested(argv)
+    parser.add_argument("--json", action="store_true", help="print one machine-readable object")
+    parser.add_argument("--force", action="store_true", help="scan now; never read or write the stored result")
+    parser.add_argument("--all-packages", action="store_true", help="also list every resolved package; implies --force")
+    parser.add_argument("--renotify", action="store_true", help="print the one-time notices again")
+    parser.add_argument("--issue-body", metavar="PREVIOUS_FILE", help="print the weekly CI issue body")
+    return parser
+
+
 def run_scan(argv: list[str] | None) -> int:
+    try:  # before anything is captured or replayed: a bad option or --help never reaches the stored result
+        options(argv).parse_args(argv)
+    except BadOptions as error:
+        reason = f"bad option: {error}"
+        print(f"vuln-scan: not scanned: {reason}\n{options().format_usage().rstrip()}", file=sys.stderr)
+        if json_requested(argv):  # --json always prints one object (SKILL.md)
+            print(json.dumps({"status": "not_scanned", "reason": reason, "advisories": []}, indent=2))
+        return 2
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--all-packages", action="store_true")

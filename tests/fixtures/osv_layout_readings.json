@@ -1,0 +1,714 @@
+{
+ "cases": {
+  "config-without-lockfile": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n"
+    }
+   }
+  },
+  "dot-git-in-node-modules": {
+   "exit": 1,
+   "loaded": [
+    "node_modules/x/.git/osv-scanner.toml"
+   ],
+   "scanned": [
+    "node_modules/x/.git/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/node_modules/x/.git/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/x/.git/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "dot-git-in-repository-folder": {
+   "exit": 1,
+   "loaded": [
+    ".git/osv-scanner.toml"
+   ],
+   "scanned": [
+    ".git/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/.git/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/.git/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "dot-git-in-subfolder": {
+   "exit": 1,
+   "loaded": [
+    "sub/.git/osv-scanner.toml"
+   ],
+   "scanned": [
+    "requirements.txt",
+    "sub/.git/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/.git/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/sub/.git/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "dot-git-lockfile-only": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt",
+    "sub/.git/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/.git/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "dot-git-nested": {
+   "exit": 1,
+   "loaded": [
+    "a/.git/b/osv-scanner.toml"
+   ],
+   "scanned": [
+    "a/.git/b/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/a/.git/b/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/a/.git/b/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "dot-git-upper-case": {
+   "exit": 1,
+   "loaded": [
+    "sub/.GIT/osv-scanner.toml"
+   ],
+   "scanned": [
+    "requirements.txt",
+    "sub/.GIT/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/.GIT/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/sub/.GIT/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "folder-named-config": {
+   "exit": 130,
+   "loaded": [],
+   "scanned": [
+    "osv-scanner.toml/requirements.txt",
+    "requirements.txt",
+    "sub/osv-scanner.toml/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/osv-scanner.toml/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/osv-scanner.toml/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "folder-named-config-holding-config": {
+   "exit": 1,
+   "loaded": [
+    "sub/osv-scanner.toml/osv-scanner.toml"
+   ],
+   "scanned": [
+    "requirements.txt",
+    "sub/osv-scanner.toml/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/osv-scanner.toml/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/sub/osv-scanner.toml/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "junction-in-node-modules-to-outside": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "outside/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "outside/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "junction",
+      "path": "repo/node_modules/pkg",
+      "target": "outside"
+     }
+    ]
+   }
+  },
+  "junction-loop-to-root": {
+   "exit": 1,
+   "loaded": [
+    "osv-scanner.toml"
+   ],
+   "scanned": [
+    "examples/app/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/examples/app/requirements.txt": "urllib3==1.23\n",
+     "repo/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "junction",
+      "path": "repo/examples/app/node_modules/pkg",
+      "target": "repo"
+     }
+    ]
+   }
+  },
+  "junction-loop-to-root-no-config": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt",
+    "sub/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "junction",
+      "path": "repo/loop",
+      "target": "repo"
+     }
+    ]
+   }
+  },
+  "junction-named-like-a-config-folder": {
+   "exit": 130,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "outside/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "junction",
+      "path": "repo/osv-scanner.toml",
+      "target": "outside"
+     }
+    ]
+   }
+  },
+  "junction-to-dot-git-folder": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "outside/.git/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "outside/.git/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "junction",
+      "path": "repo/link",
+      "target": "outside/.git"
+     }
+    ]
+   }
+  },
+  "junction-to-folder-with-config-outside": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "outside/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "outside/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "junction",
+      "path": "repo/link",
+      "target": "outside"
+     }
+    ]
+   }
+  },
+  "junction-to-sibling": {
+   "exit": 1,
+   "loaded": [
+    "a/osv-scanner.toml"
+   ],
+   "scanned": [
+    "a/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/a/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/a/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "junction",
+      "path": "repo/b/link",
+      "target": "repo/a"
+     }
+    ]
+   }
+  },
+  "nested": {
+   "exit": 1,
+   "loaded": [
+    "sub/osv-scanner.toml"
+   ],
+   "scanned": [
+    "requirements.txt",
+    "sub/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/sub/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "nested-and-root": {
+   "exit": 0,
+   "loaded": [
+    "osv-scanner.toml",
+    "sub/osv-scanner.toml"
+   ],
+   "scanned": [
+    "requirements.txt",
+    "sub/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/sub/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "nested-deep": {
+   "exit": 1,
+   "loaded": [
+    "a/b/c/d/e/osv-scanner.toml"
+   ],
+   "scanned": [
+    "a/b/c/d/e/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/a/b/c/d/e/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/a/b/c/d/e/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "nested-other-case": {
+   "exit": 1,
+   "loaded": [
+    "sub/osv-scanner.toml"
+   ],
+   "scanned": [
+    "requirements.txt",
+    "sub/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/OSV-Scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/sub/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "nested-upper-case": {
+   "exit": 1,
+   "loaded": [
+    "sub/osv-scanner.toml"
+   ],
+   "scanned": [
+    "requirements.txt",
+    "sub/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/OSV-SCANNER.TOML": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/sub/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules": {
+   "exit": 1,
+   "loaded": [
+    "node_modules/x/osv-scanner.toml"
+   ],
+   "scanned": [
+    "node_modules/x/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/node_modules/x/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/x/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-excludes-file": {
+   "exit": 1,
+   "loaded": [
+    "node_modules/x/osv-scanner.toml"
+   ],
+   "scanned": [
+    "node_modules/x/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "excludes_file": "node_modules/\n",
+    "files": {
+     "repo/node_modules/x/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/x/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-gitignore-glob": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/.gitignore": "**/node_modules\n",
+     "repo/node_modules/x/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/x/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-gitignore-nested": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/.gitignore": "node_modules\n",
+     "repo/sub/node_modules/x/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/sub/node_modules/x/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-gitignore-root": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/.gitignore": "node_modules/\n",
+     "repo/node_modules/x/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/x/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-gitignore-star": {
+   "exit": 128,
+   "loaded": [],
+   "scanned": [],
+   "spec": {
+    "files": {
+     "repo/.gitignore": "*\n",
+     "repo/node_modules/x/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/x/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-in-subfolder": {
+   "exit": 1,
+   "loaded": [
+    "sub/node_modules/x/osv-scanner.toml"
+   ],
+   "scanned": [
+    "requirements.txt",
+    "sub/node_modules/x/requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/node_modules/x/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/sub/node_modules/x/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-info-exclude": {
+   "exit": 1,
+   "loaded": [
+    "node_modules/x/osv-scanner.toml"
+   ],
+   "scanned": [
+    "node_modules/x/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "exclude": "node_modules/\n",
+    "files": {
+     "repo/node_modules/x/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/x/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-nested": {
+   "exit": 1,
+   "loaded": [
+    "node_modules/a/node_modules/b/osv-scanner.toml"
+   ],
+   "scanned": [
+    "node_modules/a/node_modules/b/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/node_modules/a/node_modules/b/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/a/node_modules/b/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-scoped": {
+   "exit": 1,
+   "loaded": [
+    "node_modules/@s/p/osv-scanner.toml"
+   ],
+   "scanned": [
+    "node_modules/@s/p/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/node_modules/@s/p/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/@s/p/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "node-modules-with-git-ignored-config": {
+   "exit": 1,
+   "loaded": [
+    "node_modules/x/osv-scanner.toml"
+   ],
+   "scanned": [
+    "node_modules/x/requirements.txt",
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/.gitignore": "osv-scanner.toml\n",
+     "repo/node_modules/x/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/node_modules/x/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "plain": {
+   "exit": 1,
+   "loaded": [],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "root-config": {
+   "exit": 0,
+   "loaded": [
+    "osv-scanner.toml"
+   ],
+   "scanned": [
+    "requirements.txt"
+   ],
+   "spec": {
+    "files": {
+     "repo/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    }
+   }
+  },
+  "symlink-in-node-modules-to-outside": {
+   "not_run": "symbolic links need a privilege this account lacks (OSError)",
+   "spec": {
+    "files": {
+     "outside/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "outside/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "symlink",
+      "path": "repo/node_modules/pkg",
+      "target": "outside"
+     }
+    ]
+   }
+  },
+  "symlink-loop-to-root": {
+   "not_run": "symbolic links need a privilege this account lacks (OSError)",
+   "spec": {
+    "files": {
+     "repo/examples/app/requirements.txt": "urllib3==1.23\n",
+     "repo/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "symlink",
+      "path": "repo/examples/app/node_modules/pkg",
+      "target": "repo"
+     }
+    ]
+   }
+  },
+  "symlink-loop-to-root-no-config": {
+   "not_run": "symbolic links need a privilege this account lacks (OSError)",
+   "spec": {
+    "files": {
+     "repo/requirements.txt": "urllib3==1.23\n",
+     "repo/sub/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "symlink",
+      "path": "repo/loop",
+      "target": "repo"
+     }
+    ]
+   }
+  },
+  "symlink-named-like-a-config-folder": {
+   "not_run": "symbolic links need a privilege this account lacks (OSError)",
+   "spec": {
+    "files": {
+     "outside/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "symlink",
+      "path": "repo/osv-scanner.toml",
+      "target": "outside"
+     }
+    ]
+   }
+  },
+  "symlink-to-dot-git-folder": {
+   "not_run": "symbolic links need a privilege this account lacks (OSError)",
+   "spec": {
+    "files": {
+     "outside/.git/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "outside/.git/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "symlink",
+      "path": "repo/link",
+      "target": "outside/.git"
+     }
+    ]
+   }
+  },
+  "symlink-to-folder-with-config-outside": {
+   "not_run": "symbolic links need a privilege this account lacks (OSError)",
+   "spec": {
+    "files": {
+     "outside/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "outside/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "symlink",
+      "path": "repo/link",
+      "target": "outside"
+     }
+    ]
+   }
+  },
+  "symlink-to-sibling": {
+   "not_run": "symbolic links need a privilege this account lacks (OSError)",
+   "spec": {
+    "files": {
+     "repo/a/osv-scanner.toml": "[[PackageOverrides]]\nname = \"urllib3\"\necosystem = \"PyPI\"\nignore = true\n",
+     "repo/a/requirements.txt": "urllib3==1.23\n",
+     "repo/requirements.txt": "urllib3==1.23\n"
+    },
+    "links": [
+     {
+      "kind": "symlink",
+      "path": "repo/b/link",
+      "target": "repo/a"
+     }
+    ]
+   }
+  }
+ },
+ "platform": "win32",
+ "tool": "osv-scanner version: 2.8.0"
+}

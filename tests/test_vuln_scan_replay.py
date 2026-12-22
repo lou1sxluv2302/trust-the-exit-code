@@ -67,6 +67,20 @@ class ReplayTest(unittest.TestCase):
 
     # --- replay -------------------------------------------------------------------------------------------------
 
+    def test_help_and_a_wrong_option_never_replay_a_stored_result(self) -> None:
+        # At 6b104e4 a stored clean result was replayed for --help, --bogus and --js: "clean", exit 0, nothing scanned.
+        self.assertEqual(self.h.scan({"results": []}, 0).returncode, 0)
+        stored = self.h.stored()
+        for args in (("--help",), ("-h",), ("--bogus",), ("--js",), ("--json", "--help"), ("--json", "--bogus")):
+            with self.subTest(args=args):
+                r = self.h.scan({"results": []}, 0, *args)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertNotIn("vuln-scan: clean", r.stdout)  # the replayed result line
+                self.assertFalse(self.h.scanner_ran(), "the scanner ran")
+                if "--json" in args:
+                    self.assertEqual(json.loads(r.stdout)["status"], "not_scanned")
+        self.assertEqual(self.h.stored(), stored)
+
     def test_second_run_replays_findings_with_the_same_output_and_exit_code(self) -> None:
         first = self.scan(FINDING, 1)
         self.assertEqual(first.returncode, 1, first.stderr)
