@@ -15,6 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_kit  # noqa: E402
+from git_env import run_git  # noqa: E402
 
 GOOD_SKILL = "---\nname: {name}\ndescription: Does a thing.\n---\n\nBody.\n"
 POINTER = "In Grok Build (not Claude Code), load the `kit:platforms` skill first: it maps the names."
@@ -1062,10 +1063,18 @@ class FieldsTest(unittest.TestCase):
         for field in ("readonly", "is_background"):
             with self.subTest(field=field):
                 self.agent(f"{field}: yes please")
-                self.assertOne("ERROR", f"{field}: 'yes please' is not a boolean")
-                for ok in ("true", "false", "yes", "no"):
+                self.assertOne("ERROR", f"{field}: 'yes please' is not a YAML boolean")
+                for ok in ("true", "false", "yes", "no", "True"):
                     self.agent(f"{field}: {ok}")
                     self.assertNone(f"{field}:")
+
+    def test_agent_grok_flags_reject_quoted_values_and_numbers(self) -> None:
+        """grok-bool-reading: Grok Build reads only YAML booleans; a quoted "true", 1 and 0 are not (the reader drops the quotes)."""
+        for field in ("readonly", "is_background"):
+            for bad in ('"true"', "'false'", "1", "0"):
+                with self.subTest(field=field, value=bad):
+                    self.agent(f"{field}: {bad}")
+                    self.assertOne("ERROR", f"{field}:")
 
     def test_skill_context_only_accepts_fork(self) -> None:
         self.skill("context: inline")
@@ -1102,13 +1111,19 @@ class FrontmatterTest(unittest.TestCase):
 
 
 class OneSourceTest(unittest.TestCase):
-    """Rule R10: a copy of a kit agent or skill outside plugins/kit is an error; Grok Build reads plugins/kit itself."""
+    """Rule R10: a tracked copy of a kit agent or skill outside plugins/kit is an error (`git ls-files`, `.claude/` included);
+    an untracked file is not looked at."""
 
     def setUp(self) -> None:
         self.repo = Repo()
+        run_git("init", "-q", cwd=self.repo.root, check=True)
 
     def tearDown(self) -> None:
         self.repo.close()
+
+    def track(self, rel: str, text: str = "copy\n") -> None:
+        self.repo.write(rel, text)
+        run_git("add", "-f", rel, cwd=self.repo.root, check=True)
 
     def one_source_errors(self) -> list[str]:
         return [e for e in self.repo.errors() if "one source" in e]
@@ -1117,26 +1132,42 @@ class OneSourceTest(unittest.TestCase):
         self.assertEqual(self.repo.errors(), [])
 
     def test_a_copied_agent_fails_naming_the_fix(self) -> None:
-        self.repo.write("CURSOR/agents/probe.md", "copy\n")
+        self.track("CURSOR/agents/probe.md")
         errors = self.one_source_errors()
         self.assertEqual(len(errors), 1, errors)
         self.assertIn("CURSOR/agents/probe.md", errors[0])
         self.assertIn("delete the copy", errors[0])
 
     def test_a_copied_skill_fails(self) -> None:
-        self.repo.write("somewhere/deep/alpha/SKILL.md", "copy\n")
+        self.track("somewhere/deep/alpha/SKILL.md")
         self.assertEqual(len(self.one_source_errors()), 1)
 
+    def test_a_tracked_claude_folder_copy_fails_and_an_untracked_one_does_not(self) -> None:
+        """one-source-claude-dir: `.claude/agents/critic.md` and `.claude/skills/tdd/SKILL.md` were skipped before."""
+        self.repo.write("plugins/kit/skills/tdd/SKILL.md", GOOD_SKILL.format(name="tdd"))
+        self.repo.write(".claude/agents/probe.md", "local\n")
+        self.repo.write(".claude/skills/tdd/SKILL.md", "local\n")
+        self.repo.write(".claude/worktrees/x/agents/probe.md", "a worktree\n")
+        self.assertEqual(self.one_source_errors(), [])
+        self.track(".claude/agents/probe.md")
+        self.track(".claude/skills/tdd/SKILL.md")
+        errors = self.one_source_errors()
+        self.assertEqual(sorted(e.split(":")[0].replace("ERROR ", "") for e in errors), [".claude/agents/probe.md", ".claude/skills/tdd/SKILL.md"])
+
     def test_other_names_and_folders_pass(self) -> None:
-        self.repo.write("CURSOR/agents/other.md", "x\n")
-        self.repo.write("docs/agents/probe.md.txt", "x\n")
-        self.repo.write("docs/notes/probe.md", "not under agents\n")
-        self.repo.write("docs/other/SKILL.md", "no kit skill of that name\n")
-        self.repo.write(".claude/agents/probe.md", "local state is skipped\n")
+        for rel in ("CURSOR/agents/other.md", "docs/agents/probe.md.txt", "docs/notes/probe.md", "docs/other/SKILL.md"):
+            self.track(rel, "x\n")
         self.assertEqual(self.one_source_errors(), [])
 
     def test_the_kit_itself_is_not_a_copy(self) -> None:
+        self.track("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe"))
         self.assertEqual(self.one_source_errors(), [])
+
+    def test_outside_a_git_repository_the_rule_says_so_instead_of_passing_silently(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(self.repo.root, Path(tmp) / "r", ignore=shutil.ignore_patterns(".git"))
+            findings = check_kit.check(Path(tmp) / "r")
+        self.assertTrue(any(f.level == "WARN" and "not a git repository" in f.message for f in findings), findings)
 
 
 class GrokManifestTest(unittest.TestCase):
@@ -1257,7 +1288,7 @@ class GrokManifestTest(unittest.TestCase):
         self.assertFailsWith("'agents' path ./agents/gone.md does not exist")
 
     def test_every_spelling_of_a_valid_path_is_accepted_and_never_reported_missing(self) -> None:
-        for spelling in ("agents/probe.md", "./agents/probe.md", ".\\agents\\probe.md", "././agents/probe.md", "agents\\probe.md"):
+        for spelling in ("agents/probe.md", "./agents/probe.md", "././agents/probe.md"):
             with self.subTest(spelling=spelling):
                 self.manifest(agents=[spelling])
                 self.assertEqual(self.repo.errors(), [])
@@ -1272,7 +1303,26 @@ class GrokManifestTest(unittest.TestCase):
         for bad in ("../kit/agents/probe.md", "/agents/probe.md", "C:/agents/probe.md", "./agents/../agents/probe.md"):
             with self.subTest(bad=bad):
                 self.manifest(agents=["./agents/probe.md", bad])
-                self.assertFailsWith("absolute or climbs out")
+                self.assertFailsWith("absolute, climbs out")
+
+    def test_a_backslash_in_a_path_is_an_error_on_every_os(self) -> None:
+        """r4-backslash-pass: POSIX reads a backslash as a file name character, so a path that works on Windows only fails."""
+        for bad in (".\\agents\\probe.md", "agents\\probe.md", "./agents\\probe.md"):
+            with self.subTest(bad=bad):
+                self.manifest(agents=[bad])
+                self.assertFailsWith("holds a backslash")
+        self.manifest(skills=".\\skills\\")
+        self.assertFailsWith("'skills' is")
+
+    def test_the_skills_folder_is_matched_case_sensitively(self) -> None:
+        for bad in ("./Skills/", "./SKILLS", "./skills/Alpha/..", "./skills2/"):
+            with self.subTest(bad=bad):
+                self.manifest(skills=bad)
+                self.assertFailsWith("'skills' is")
+        for good in ("./skills/", "./skills", "skills/"):
+            with self.subTest(good=good):
+                self.manifest(skills=good)
+                self.assertEqual(self.repo.errors(), [])
 
     def test_the_case_of_a_path_is_not_folded(self) -> None:
         self.manifest(agents=["./agents/Probe.md"])
@@ -1290,6 +1340,36 @@ class GrokManifestTest(unittest.TestCase):
         entry = {"name": "kit", "source": "./plugins/kit", "agents": ["./agents/probe.md"]}
         self.put(".cursor-plugin/marketplace.json", {**self.MARKET, "plugins": [entry]})
         self.assertFailsWith("marketplace entry 'kit' has an 'agents' field")
+
+    def test_the_marketplace_needs_a_kit_entry_with_the_plugin_source(self) -> None:
+        for label, data in (
+            ("empty plugins", {**self.MARKET, "plugins": []}),
+            ("a JSON array", [self.MARKET]),
+            ("name Kit", {**self.MARKET, "plugins": [{"name": "Kit", "source": "./plugins/kit"}]}),
+            ("another plugin", {**self.MARKET, "plugins": [{"name": "other", "source": "./plugins/kit"}]}),
+        ):
+            with self.subTest(label=label):
+                self.put(".cursor-plugin/marketplace.json", data)
+                errors = self.repo.errors()
+                self.assertTrue(any("marketplace.json" in e and ("no 'plugins' entry named 'kit'" in e or "not a JSON object" in e) for e in errors), errors)
+        self.put(".cursor-plugin/marketplace.json", {**self.MARKET, "plugins": [{"name": "kit", "source": "./other"}]})
+        self.assertFailsWith("'source' is './other'; it must be \"./plugins/kit\"")
+
+    def test_the_marketplace_entry_equals_the_claude_entry_except_fields_only_grok_has(self) -> None:
+        claude = {**self.MARKET, "plugins": [{"name": "kit", "source": "./plugins/kit", "description": "Plugin."}]}
+        self.put(".claude-plugin/marketplace.json", claude)
+        self.assertFailsWith("entry 'kit': 'description' is None but the Claude marketplace has 'Plugin.'")
+        self.put(".cursor-plugin/marketplace.json", {**self.MARKET, "plugins": [{"name": "kit", "source": "./plugins/kit", "description": "Other."}]})
+        self.assertFailsWith("'description' is 'Other.' but the Claude marketplace has 'Plugin.'")
+        self.put(".cursor-plugin/marketplace.json", {**self.MARKET, "plugins": [{"name": "kit", "source": "./plugins/kit", "description": "Plugin.", "category": "dev"}]})
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_a_pointer_sentence_outside_the_body_does_not_count(self) -> None:
+        """r4-unenforced-branches: the sentence in the frontmatter (a value or a comment) is not read by the session."""
+        for frontmatter in (f"description: {POINTER}", f"# {POINTER}"):
+            with self.subTest(frontmatter=frontmatter):
+                self.repo.write("plugins/kit/agents/probe.md", f"---\nname: probe\n{frontmatter}\ntools: Read\n---\n\nBody.\n")
+                self.assertFailsWith("plugins/kit/agents/probe.md: lacks the Grok Build pointer sentence")
 
     def test_an_agent_without_the_pointer_sentence_fails(self) -> None:
         self.repo.write("plugins/kit/agents/probe.md", "---\nname: probe\ndescription: An agent.\ntools: Read, Grep\n---\n\nBody.\n")
@@ -1314,6 +1394,31 @@ class GrokManifestTest(unittest.TestCase):
         self.assertEqual(len(errors), 2, errors)
         (self.repo.root / "plugins/kit/skills/alpha/blob.bin").write_bytes(b"\xff\xfe kit:risky \x00")  # not UTF-8: skipped, no crash
         self.assertEqual(len([e for e in self.repo.errors() if "names kit:risky" in e]), 2)
+
+    def test_a_backticked_name_or_subagent_type_of_an_unshipped_agent_fails_but_a_plain_word_passes(self) -> None:
+        """r4-bare-names: Grok Build text names an agent as `risky` or subagent_type "risky"; plain English words are not looked for."""
+        self.unship(entry={"ship": False, "reason": "r", "fallback": ""})
+        for text in ("Ask `risky` to look.\n", 'Call Task with subagent_type: "risky".\n', "spawn_subagent(subagent_type='risky')\n"):
+            with self.subTest(text=text):
+                self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + text)
+                errors = [e for e in self.repo.errors() if "names `risky`" in e]
+                self.assertEqual(len(errors), 1, self.repo.errors())
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "A risky change needs care.\n")
+        self.assertEqual([e for e in self.repo.errors() if "names" in e], [])
+
+    def test_a_utf16_file_with_a_bom_is_scanned_for_unshipped_agents(self) -> None:
+        self.unship(entry={"ship": False, "reason": "r", "fallback": ""})
+        (self.repo.root / "plugins/kit/skills/alpha/note.txt").write_bytes("Hand off to kit:risky.\n".encode("utf-16"))
+        self.assertFailsWith("note.txt: names kit:risky")
+
+    def test_the_fallback_must_sit_in_one_row_with_the_agent_name(self) -> None:
+        """r4-unenforced-branches: the name in one row and the fallback text in another does not show a reader what to do."""
+        self.unship()
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Hand off to kit:risky.\n")
+        self.repo.write(self.REFERENCE, f"| `risky` | other |\n| `x` | {self.OFF['fallback']} |\n")
+        self.assertFailsWith("in one table row")
+        self.repo.write(self.REFERENCE, f"| `risky` | {self.OFF['fallback']} |\n")
+        self.assertEqual(self.repo.errors(), [])
 
     def test_an_unshipped_agent_naming_itself_or_another_unshipped_one_passes(self) -> None:
         self.repo.write("plugins/kit/agents/risky.md", GOOD_AGENT.format(name="risky") + "Same as kit:risky.\n")
