@@ -95,6 +95,7 @@ MEASURED_SECONDS = {
     "test_merge_gate_variants": 9.4,  # measured 2026-12-22, median of 3 runs (9.1, 9.4, 9.8 s), 11 tests
     "test_exit_contract": 0.6,  # measured 2026-12-21, one run, 2 tests
     "test_pin_growth": 1.4,  # measured 2026-12-21, one run, 2 tests (a quadratic pin.py takes minutes here: 580a26a 165 s)
+    "test_vuln_scan_variants": 60.0,  # measured 2026-12-22, one run, 15 tests (53.6 s and 95.2 s in two serial runs on the owner's machine, 20 s against a parent copy)
     "test_behaviour_pin": 24.0,  # measured 2026-12-21, one run, 34 tests
 }
 TIMEOUT_FACTOR = 3
