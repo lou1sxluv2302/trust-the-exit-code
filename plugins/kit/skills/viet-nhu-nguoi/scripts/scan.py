@@ -6,9 +6,9 @@ Dùng: python3 -I scan.py FILE      hoặc      cat FILE | python3 -I scan.py
       python3 -I scan.py FILE --max 30     thoát mã 1 nếu điểm > 30 (dùng cho CI, pre-commit)
       python3 -I scan.py FILE --titles     chỉ in các tiêu đề theo thứ tự, để đọc lướt xem có thành mạch không
       python3 -I scan.py FILE.pptx --text  in toàn bộ chữ của từng slide (tiêu đề, nội dung, bảng, ghi chú)
-      python3 -I scan.py FILE --chat       văn bản là tin nhắn trả lời: kiểm thêm định dạng, độ dài, câu khách sáo
+      python3 -I scan.py FILE --chat       văn bản là tin nhắn trả lời: kiểm tra thêm định dạng, độ dài, câu khách sáo
 FILE có thể là .md, .txt hoặc .pptx. Với .pptx, bộ kiểm tra đọc tiêu đề, nội dung, bảng và ghi chú
-thuyết trình của từng slide, và chạy thêm các kiểm riêng cho slide.
+thuyết trình của từng slide, và chạy thêm các bước kiểm tra riêng cho slide.
 
 Điểm theo thang 0-100, đo mật độ dấu hiệu bề mặt và độ đều của câu. Điểm cao nghĩa là văn bản có
 nhiều thói quen viết theo khuôn, không phải xác suất văn bản do AI viết.
@@ -24,6 +24,7 @@ import os
 import re
 import statistics
 import sys
+import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I bỏ thư mục script khỏi sys.path
 import slides as slides_mod  # noqa: E402
@@ -301,6 +302,11 @@ EMOJI_LEAD = re.compile(r"^\s*(?:[-*+#>]\s*)*(?:\d\ufe0f?\u20e3|[\U0001F300-\U00
 # Dòng chỉ có chữ in đậm, hoặc đoạn mở bằng một cụm in đậm kết bằng dấu câu ("**Văn phong đơn giản.** Tác giả...")
 BOLD_HEADING = re.compile(r"^\s*\*\*[^*\n]{2,80}\*\*:?\s*$|^\s*\*\*[^*\n]{2,60}[:.!?]\*\*\s+\S")
 FENCE = re.compile(r"^\s*```")
+# Bắt tân ngữ quen thuộc hoặc mã viết hoa, để yên “kiểm kê”, “kiểm thử”, “kiểm hàng”.
+SHORT_KIEM = re.compile(
+    r"(?i:(?<!bảng )(?<!hậu )(?<!đăng )(?<!tự )(?<!phiếu )\bkiểm[ \t]+(?:lại[ \t]+)?)"
+    r"(?:(?i:file|tệp|log|api|dữ kiện|dữ liệu|số liệu|cấu hình|kết nối|phiên bản|đường dẫn|mã nguồn)"
+    r"|(?!TRA\b)[A-Z]{3,}[0-9]*)\b")
 # Chêm tiếng Anh trong ngoặc sau từ Việt: "hiệu suất (performance)"
 EN_GLOSS = re.compile(r"\w*[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]\w*\s+\(([a-z][a-z ]{2,30})\)")
 VI_LETTER = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]")
@@ -335,7 +341,8 @@ def strip_quoted(text):
 
 
 def scan(text, doc=True, meta=False):
-    """doc=False bỏ các kiểm cả bài (dùng cho slide). meta=True bỏ qua phần trích dẫn."""
+    """doc=False bỏ các bước kiểm tra cả bài (dùng cho slide). meta=True bỏ qua phần trích dẫn."""
+    text = unicodedata.normalize("NFC", text)
     if meta:
         text = strip_quoted(text)
     hits = {}
@@ -371,6 +378,8 @@ def scan(text, doc=True, meta=False):
             hits.setdefault("in đậm làm tiêu đề", []).append((no, prose.strip()[:40]))
         if EMOJI_LEAD.match(prose) and len(prose.split()) >= 3:
             hits.setdefault("emoji đầu dòng", []).append((no, prose.strip()[:40]))
+        for m in SHORT_KIEM.finditer(prose):
+            hits.setdefault("viết thiếu “tra” trong “kiểm tra”", []).append((no, m.group()))
         for m in EN_GLOSS.finditer(low):
             if prose[m.start(1):m.end(1)].islower():  # bỏ qua viết tắt như (MIT), (API)
                 hits.setdefault("chêm tiếng Anh", []).append((no, m.group(0)))
@@ -900,7 +909,7 @@ def main():
                     help="bỏ qua phần trích dẫn (dòng '>', bảng, chữ trong ngoặc kép); "
                          "dùng cho văn bản bàn về dấu hiệu văn AI")
     ap.add_argument("--chat", action="store_true",
-                    help="văn bản là tin nhắn trả lời: kiểm thêm định dạng, độ dài, câu khách sáo")
+                    help="văn bản là tin nhắn trả lời: kiểm tra thêm định dạng, độ dài, câu khách sáo")
     ap.add_argument("--text", action="store_true",
                     help="in chữ của từng slide kèm vị trí (chỉ cho .pptx), không quét")
     args = ap.parse_args()
@@ -917,6 +926,7 @@ def main():
                     print("\n".join(f"  - {x}" for x in items))
             print()
         return
+    text = unicodedata.normalize("NFC", text)
     if args.titles:
         print("\n".join(titles_of(text, deck)) or "Không thấy tiêu đề nào.")
         print("\nĐọc liền các tiêu đề trên: có thành một mạch không, slide nào chỉ là nhãn chủ đề?")

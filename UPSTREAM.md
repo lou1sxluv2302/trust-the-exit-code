@@ -24,7 +24,7 @@ Nested attribution: `pr` contains text from Dex Horthy's `show-me` skill (humanl
 
 Not taken: `retro` (merged into `mistakes-to-checks`), `writing-beats`, `writing-fragments`, `writing-shape`, `scaffold-exercises`, `migrate-to-shoehorn`, `loop-me`, `chief-of-staff`, `perfect-docs`.
 
-## anhnx000/viet-nhu-nguoi (MIT), forked at `7a1c2fe61dc4` (2026-12-14)
+## anhnx000/viet-nhu-nguoi (MIT), forked at `671d1fdd8338` (2026-12-22)
 
 One skill, `viet-nhu-nguoi`: rewrites and reviews Vietnamese prose so it does not read like an LLM wrote it, with `scripts/scan.py`, a stdlib-only scorer (0 to 100, higher means more tells; `--max N` exits 1 above N). `kit:report-writer` uses it for Vietnamese text the way it uses slop-guard for English. Vendored by `sync_upstream.py vendor --source anhnx000/viet-nhu-nguoi`; `agents/openai.yaml` is dropped. Local addition: SKILL.md falls back to `python` where `python3` is missing (Windows Store stub, exit 49) and asks for absolute paths. Nested attribution: `LICENSE-humanizer` (blader/humanizer) and `references/sources.md`.
 
