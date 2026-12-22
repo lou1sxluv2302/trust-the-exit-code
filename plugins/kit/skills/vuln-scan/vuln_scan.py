@@ -583,8 +583,8 @@ def scan(root: Path, all_packages: bool = False, info: dict | None = None,
     scanner = find_scanner()
     nested = nested_configs(root)
     if nested:
-        raise NotScanned(f"{', '.join(nested)}: an {CONFIG_NAME} below the root would not apply there; "
-                         "keep the one at the root")
+        raise NotScanned(f"{', '.join(nested)}: osv-scanner reads an {CONFIG_NAME} below the root for that folder, "
+                         "unchecked by this script (it could hide Findings); remove it and keep the one at the root")
     config = read_config(root)
     valid, bad = accepted_entries(config, utc_today())
     if broken is not None:

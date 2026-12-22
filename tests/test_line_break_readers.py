@@ -8,9 +8,10 @@ a file, because the text layer sits below the code that looks.
 
 The rule (an AST check, so spacing, aliases and nesting do not hide a call): inside a function listed in `STRICT` no call
 - `read_text(...)` without `newline=""`,
-- `open(...)` / `.open(...)` in text mode (mode missing, or without `b`) without `newline=""`,
+- `open(...)` / `.open(...)` reading text (mode missing, or a constant mode with `r` or `+` and no `b`; a write-only mode
+  such as `w`, `a`, `x`, `wt` is not a read) without `newline=""`,
 - a `subprocess` call with `text=True`, `universal_newlines=True`, `encoding=` or `errors=`,
-- a call of a function of the same module that runs such a subprocess (found by following calls), unless it is passed
+- a call of a function of the same module that does any of these (found by following calls), unless it is passed
   `binary=True` and has a parameter of that name.
 The fix named in the failure: `path.read_bytes().decode("utf-8-sig")`, `open(path, "rb")`, `newline=""`, or a runner called
 with `binary=True`, then decode the bytes yourself.
