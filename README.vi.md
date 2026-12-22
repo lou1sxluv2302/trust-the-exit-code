@@ -136,4 +136,4 @@ Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái
 
 ## Grok Build (đang thử)
 
-Kit đang được thử trên Grok Build. Plugin có thêm một manifest cho Grok Build, và skill `platforms` đổi tên tool, đường dẫn và trường agent của Claude Code mà các file kit dùng sang tên tương ứng trong Grok Build. Bản port đầu tiên do [phgg-trann](https://github.com/phgg-trann) làm trong pull request #16. Các vòng thử nằm trong `docs/platforms/`; kết quả vòng A sẽ được thêm vào đó sau khi người thử xóa hết thông tin cá nhân (hiện chưa có kết quả nào).
+Kit đang được thử trên Grok Build. Plugin có thêm một manifest cho Grok Build, và skill `platforms` đổi tên tool, đường dẫn và trường agent của Claude Code mà các file kit dùng sang tên tương ứng trong Grok Build. Bản port đầu tiên do [phgg-trann](https://github.com/phgg-trann) làm trong pull request #16. Các vòng thử nằm trong `docs/platforms/`; kết quả thô của vòng A chỉ gửi riêng cho chủ repo, và chỉ một bản tóm tắt viết từ đó, không có đường dẫn, tên người dùng hay dòng log, mới được thêm vào đó (hiện chưa có kết quả nào).

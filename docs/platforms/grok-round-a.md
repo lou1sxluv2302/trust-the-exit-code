@@ -6,7 +6,9 @@ Pinned commit: `<COMMIT-SHA>` (filled in before the round). `<clone>` is the abs
 
 ## Before you send anything
 
-Everything you send back (your notes, command output, tool-log lines, screenshots described in words) can hold your home folder, your OS user name, a machine name or a token. Before you send a file, replace the home folder with `<home>` and the OS user name with `<user>` in it, and read it once more by eye: a name that is not your user name (a colleague, a project, a host) is yours to judge.
+Send your raw notes, logs and command output only to the owner, privately. Never put them in a commit, a pull request, an issue or a public chat. Only a summary that the owner or the coordinator writes from them, holding no path, user name, machine name or log line, is added to `docs/platforms/`.
+
+Everything you send back (your notes, command output, tool-log lines, screenshots described in words) can hold your home folder, your OS user name, a machine name or a token. Before you send a file, replace the home folder with `<home>` and the OS user name with `<user>` in it, and read it once more by eye: a name that is not your user name (a colleague, a project, a host) is yours to judge. The commands below are a convenience and miss three forms: 8.3 short names (`ZEDQUU~1`), `file:///` URLs with `%20` in place of a space, and JSON-escaped paths (`C:\\Users\\...`) when your user name differs from your folder name. Look for those by eye; the private channel is what protects you, not the commands.
 
 A Record that asks for command output, a path, a folder or printed text says `(redact before sending)`: write the answer in your notes, then run the command below on the notes file.
 
@@ -47,7 +49,7 @@ The probe log (`grok-probe-log.jsonl`) needs no edit: it holds shapes and no val
    - `.claude/agents/probe-ro-on.md`, `.claude/agents/probe-ro-off.md`: frontmatter `name` (the file name without `.md`) and a one-line `description`, the body `Do what you are asked.` The first also has `readonly: true`. Nothing else: no word in the body may suggest a limit.
    - `.claude/agents/probe-tools.md` (adds `tools: Read, Grep`), `.claude/agents/probe-deny.md` (adds `disallowedTools: Write, Edit`), `.claude/agents/probe-bg.md` (adds `is_background: true`), `.claude/agents/probe-skills.md` (adds the block list `skills:` with the one item `probe-skill`). The same body, and no pointer line.
    - The skill `probe-skill`: `SKILL.md` with frontmatter `name: probe-skill` and a one-line `description`, and the body `The probe-skill marker is lark-5d1e.` Put the same folder under `.claude/skills/`, `.cursor/skills/` and `.grok/skills/` of `<project>`.
-4. The folder kinds named in `Folder:` lines: `<project>` (a git repository with a commit), `<clone>` (the same), `<r9>` (R9 only, below), `<agents-only>` (P19 only, below), `<plain>` (a plain folder: an empty folder made with `mkdir`, no `git init`).
+4. The folder kinds named in `Folder:` lines: `<project>` (a git repository with a commit), `<clone>` (the same), `<r9>` (R9 only, below), `<agents-only>` (P19 only, below), `<a7>` (A7 only, below), `<plain>` (a plain folder: an empty folder made with `mkdir`, no `git init`).
 5. The trust step. TUI: open `grok` in the folder and run `/hooks-trust` (project hooks need it, https://docs.grok.com/build/features/hooks, "Configuration"; the decision goes to `~/.grok/trusted_folders.toml`, which the probes treat as throwaway state: remove the folder's entry in the end if you want). Desktop: open the folder as the project and accept a trust prompt if one appears. A probe whose Preconditions say "trust step" does this before its first action.
 
 ## Install
@@ -169,12 +171,12 @@ Outcomes: If hooks fire on a surface: you see log lines with that surface's even
 
 A7. `kit:platforms` is loaded.
 Surface: both.
-Folder: `<project>`, a git repository with a commit.
+Folder: `<a7>`, a git repository with a commit, made outside `<clone>` and `<project>` with `git init` and one commit of an empty `README.md`; no `CLAUDE.md`, no `AGENTS.md`, no `.claude/`, `.cursor/` or `.grok/` folder and no other file that names kit or `kit:platforms` (the `CLAUDE.md` of `<project>` names it, and the TUI loads `CLAUDE.md` natively, so a load there would be seen whether or not the skill description works).
 Preconditions: trust: trust step on the TUI; kit: installed, enabled and listed on the surface; config edits: none.
 Action: in a fresh main session on each surface, run two separate tests. (1) Give a task that needs the skill by its description only ("I am in Grok Build and a kit file says to call the Skill tool with kit:tdd: what do I do?") and say nothing of `platforms`. (2) Start a kit agent (`builder`) and give it a task; its first lines hold the pointer sentence.
 Record: per test and surface: whether the tool log shows a Skill load of `kit:platforms` or a read of its `SKILL.md`, or neither, before the answer, and whether a later read used the reference (the tool-log lines) (redact before sending).
 Restore: none.
-Outcomes: If the skill loads on its own: you see a Skill load or a `platforms` `SKILL.md` read in the tool log before the answer. If not: you see an answer with no such read.
+Outcomes: If the skill loads on its own: in test (1) the tool log shows a Skill load of `kit:platforms` or a read of its `SKILL.md` before the answer, with no instruction file in `<a7>` that could have caused it (the load comes from the description alone); in test (2) the first lines of `builder` hold the pointer sentence and the log shows the load. If not: you see the answer to test (1) with no such load or read (the description does not trigger it), and, if test (2) loads it, the pointer sentence is what did it.
 
 H1. Hook timeout.
 Surface: both.
@@ -463,7 +465,7 @@ Outcomes: If the tools exist: you see a question tool call that waits for you an
 
 ## After the round
 
-On the TUI: `grok plugin uninstall kit --confirm`; copy the backup of `~/.grok/config.toml` back (or delete the file if there was none). On the desktop: delete `~/.cursor/plugins/local/kit` and reload. Re-enable the Claude Code kit if you disabled it. Delete the throwaway folders (`<project>`, `<r9>`, `<bare>`, `<agents-only>`, `<trust-test>`, `<plain>`) and `git -C <clone> worktree prune`.
+On the TUI: `grok plugin uninstall kit --confirm`; copy the backup of `~/.grok/config.toml` back (or delete the file if there was none). On the desktop: delete `~/.cursor/plugins/local/kit` and reload. Re-enable the Claude Code kit if you disabled it. Delete the throwaway folders (`<project>`, `<r9>`, `<bare>`, `<agents-only>`, `<a7>`, `<trust-test>`, `<plain>`) and `git -C <clone> worktree prune`.
 
 ## What to send back
 
