@@ -8,6 +8,9 @@ trust-the-exit-code includes or adapts work from:
    MIT License, Copyright (c) 2026 Lauren Tan. Full text: LICENSES/pstack-MIT.txt
    Skills marked "adapted from pstack" in UPSTREAM.md are condensed rewrites for Claude Code.
 
+   CURSOR/ (branch grok/build-support only, from PR #16, being folded into plugins/kit) holds Grok Build ports of kit
+   files, including copies of the mattpocock/skills forks and pstack adaptations above; the same licences and notices apply.
+
 3. humanlayer/skills (show-me skill by Dex Horthy) - https://github.com/humanlayer/skills
    MIT License. Full text: LICENSES/humanlayer-skills-MIT.txt
    Reached this kit through mattpocock/skills: parts of plugins/kit/skills/pr/ (see its CREDITS.md).
