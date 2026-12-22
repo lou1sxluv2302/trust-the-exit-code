@@ -10,11 +10,13 @@ mechanism to the plan means adding it here: the test is the list. Rows are numbe
 from __future__ import annotations
 
 import re
-import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from git_env import run_git  # noqa: E402
 PARITY = ROOT / "docs/platforms/grok-parity.md"
 
 MECHANISMS: dict[str, list[str]] = {
@@ -52,11 +54,11 @@ class ParityTest(unittest.TestCase):
         self.assertEqual(missing_mechanisms(self.text), [])
 
     def test_the_check_fails_on_the_table_of_10c320b_which_had_no_review_gate_row(self) -> None:
-        old = subprocess.run(["git", "show", "10c320b:docs/platforms/grok-parity.md"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
-        if old.returncode != 0:  # a shallow clone has no such commit: the synthetic case below still proves the rule
+        old = run_git("show", "10c320b:docs/platforms/grok-parity.md", cwd=ROOT, capture_output=True)
+        if old.returncode != 0:  # a shallow clone has no such commit: the same table without its review gate row proves the rule
             old_text = "\n".join(line for line in self.text.splitlines() if "Review gate" not in line)
         else:
-            old_text = old.stdout
+            old_text = old.stdout.decode("utf-8")
         self.assertEqual(missing_mechanisms(old_text), ["review gate: Review gate"])
 
     def test_rows_are_numbered_without_a_gap_and_the_intro_counts_them(self) -> None:

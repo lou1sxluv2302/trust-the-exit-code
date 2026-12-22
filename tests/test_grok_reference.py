@@ -17,11 +17,13 @@ Rule, per row of the table under `## Both surfaces`:
 from __future__ import annotations
 
 import re
-import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from git_env import run_git  # noqa: E402
 REFERENCE = ROOT / "plugins/kit/skills/platforms/references/grok-build.md"
 
 DESKTOP_RE = re.compile(r"\bdoc: d-")
@@ -57,11 +59,10 @@ class ReferenceTest(unittest.TestCase):
         self.assertEqual(problems(REFERENCE.read_text(encoding="utf-8")), [])
 
     def test_the_rule_fails_on_the_file_of_10c320b(self) -> None:
-        old = subprocess.run(["git", "show", "10c320b:plugins/kit/skills/platforms/references/grok-build.md"], cwd=ROOT,
-                             capture_output=True, text=True, encoding="utf-8")
+        old = run_git("show", "10c320b:plugins/kit/skills/platforms/references/grok-build.md", cwd=ROOT, capture_output=True)
         if old.returncode != 0:  # a shallow clone has no such commit: the synthetic rows of the next test prove the rule
             return
-        found = problems(old.stdout)
+        found = problems(old.stdout.decode("utf-8"))
         self.assertGreaterEqual(len(found), 8, found)
 
     def test_the_rule_on_synthetic_rows(self) -> None:

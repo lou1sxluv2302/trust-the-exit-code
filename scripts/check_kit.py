@@ -884,7 +884,7 @@ def check_frontmatter_fields(kit: Kit) -> list[Finding]:
             for field in GROK_BOOL_AGENT_FIELDS:
                 written = raw.get(field, "")
                 if field in front and (_is_set(front[field]) or written and not written.startswith("#")) and _grok_bool_problem(written):
-                    out.append(Finding("ERROR", rel, f"{field}: '{written or front[field]}' is not a YAML boolean written as plain true or false (lowercase, unquoted: Grok Build reads this flag more strictly than Claude Code's `background`, so yes, on, 1, True, a quoted value or a padded one may be ignored)"))
+                    out.append(Finding("ERROR", rel, f"{field}: '{front[field]}' is not a YAML boolean written as plain true or false (lowercase, unquoted: Grok Build reads this flag more strictly than Claude Code's `background`, so yes, on, 1, True, a quoted value or a padded one may be ignored)"))
             if _is_set(front.get("color")) and front["color"] not in AGENT_COLORS:
                 bad("color", front["color"], "one of " + ", ".join(AGENT_COLORS))
             turns = front.get("maxTurns")
