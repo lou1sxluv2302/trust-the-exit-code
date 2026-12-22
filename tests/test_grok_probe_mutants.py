@@ -3,7 +3,7 @@
 Review rounds 2 and 3 found tests that stayed green on a broken probe (a mutant that logged a raw value, one that kept a key
 that is a path, one that wrote a non-ASCII character, one that replaced the key style `both`, one that dropped `isascii`).
 So the suite carries its own mutation check: `MUTANTS` is a declared list of (name, edits of exact old snippets, tests that
-must catch it). For each mutant this module
+must catch it, platforms where it must be caught). For each mutant this module
 
   * requires the old snippet to occur exactly once in the current scripts/grok_probe.py, so the list cannot go stale
     silently when the probe changes (an edit of the snippet makes this test fail and says which one),
