@@ -157,6 +157,32 @@ Some forked skills are **user-invoked** flows that need you in the loop (`grill-
 
 Grok Build support is being tested. The plugin ships a second manifest for Grok Build, and the skill `platforms` maps the Claude Code tool names, paths and agent fields that kit files use to their Grok Build counterparts. The first port was done by [phgg-trann](https://github.com/phgg-trann) in pull request #16. The test rounds are described in `docs/platforms/`; the raw results of round A go to the owner in private. Only a summary written from them, with no path, user name or log line, will be added there (none exist yet).
 
+### Trying it now (temporary, untested)
+
+These steps come from Grok Build's documentation and have not been run on a real Grok Build yet. Round A tests them, and this section will be rewritten from its results. The Grok Build files are only on the branch `grok/build-support`: `main` and the Claude Code marketplace do not have them yet, so install from a clone of that branch.
+
+1. Remove kit agents and skills you copied by hand, so Grok Build does not load two copies of each. Agents can sit in `.claude/agents/`, `.grok/agents/` and `.cursor/agents/`, skills in `.claude/skills/`, `.agents/skills/`, `.grok/skills/` and `.cursor/skills/`, each in the project and under `~`. List what you find before deleting it.
+2. Clone the branch: `git clone -b grok/build-support https://github.com/lou1sxluv2302/trust-the-exit-code.git`. Below, `<clone>` is the absolute path of that folder.
+3. Grok Build TUI (`grok`): plugins are off until installed and enabled.
+
+   ```sh
+   grok plugin install <clone>/plugins/kit --trust
+   grok plugin enable kit
+   grok plugin list
+   ```
+
+   The TUI also loads Claude Code plugins. If the kit is installed for Claude Code too, disable that copy while you use Grok Build (`claude plugin disable kit@claude-agent-kit`). After a `git pull`, run `grok plugin uninstall kit --confirm` and install again.
+4. Grok Build desktop (Agents Window): copy the folder `<clone>/plugins/kit` to `~/.cursor/plugins/local/kit`, then restart Grok Build or run Developer: Reload Window. Customize should list the kit's skills and agents once. After a `git pull`, copy the folder again.
+5. On the TUI, `kit:coordinator` starts `kit:adversarial-reviewer`, which starts its own subagents: two levels, and the TUI guide says the default is one. To allow two, add this to `~/.grok/config.toml`:
+
+   ```toml
+   [subagents]
+   max_depth = 2
+   ```
+
+6. Do not set up the kit's hooks (`kit:guardrails-bootstrap`) in a project you open with the Grok TUI. The TUI reads the hooks in `.claude/settings.json` but sends its events in another format, and the kit's `guard.py` exits 2, the block code, on every file edit it sees in that format. Projects that already have the hooks keep working in Claude Code.
+7. Each kit agent starts by telling Grok Build to load `kit:platforms`, which maps Claude Code names to Grok's. If an answer uses Claude Code tool names that Grok Build lacks, ask it to load that skill. Send what goes wrong to the owner privately, without paths or user names.
+
 ## Developing the kit
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the rules a change must pass, and [CLAUDE.md](CLAUDE.md) for every rule with its enforcer. The kit checks itself, and every rule in the checker has a test that must fail:

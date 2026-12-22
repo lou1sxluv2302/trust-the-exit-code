@@ -137,3 +137,29 @@ Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái
 ## Grok Build (đang thử)
 
 Kit đang được thử trên Grok Build. Plugin có thêm một manifest cho Grok Build, và skill `platforms` đổi tên tool, đường dẫn và trường agent của Claude Code mà các file kit dùng sang tên tương ứng trong Grok Build. Bản port đầu tiên do [phgg-trann](https://github.com/phgg-trann) làm trong pull request #16. Các vòng thử nằm trong `docs/platforms/`; kết quả thô của vòng A chỉ gửi riêng cho chủ repo, và chỉ một bản tóm tắt viết từ đó, không có đường dẫn, tên người dùng hay dòng log, mới được thêm vào đó (hiện chưa có kết quả nào).
+
+### Dùng thử ngay (tạm thời, chưa kiểm)
+
+Các bước dưới đây lấy từ tài liệu của Grok Build và chưa được chạy trên Grok Build thật. Vòng A sẽ kiểm chúng, và mục này sẽ được viết lại theo kết quả. Các file cho Grok Build mới chỉ có trên nhánh `grok/build-support`: `main` và marketplace của Claude Code chưa có, nên hãy cài từ một bản clone của nhánh đó.
+
+1. Xoá các agent và skill của kit đã chép tay, để Grok Build không nạp hai bản của mỗi thứ. Agent có thể nằm trong `.claude/agents/`, `.grok/agents/` và `.cursor/agents/`, skill trong `.claude/skills/`, `.agents/skills/`, `.grok/skills/` và `.cursor/skills/`, ở cả thư mục dự án lẫn dưới `~`. Ghi lại những gì tìm thấy trước khi xoá.
+2. Clone nhánh: `git clone -b grok/build-support https://github.com/lou1sxluv2302/trust-the-exit-code.git`. Ở dưới, `<clone>` là đường dẫn tuyệt đối của thư mục đó.
+3. Grok Build TUI (`grok`): plugin chỉ chạy khi đã cài và bật.
+
+   ```sh
+   grok plugin install <clone>/plugins/kit --trust
+   grok plugin enable kit
+   grok plugin list
+   ```
+
+   TUI cũng nạp plugin của Claude Code. Nếu máy có cài kit cho Claude Code, tắt bản đó trong lúc dùng Grok Build (`claude plugin disable kit@claude-agent-kit`). Sau mỗi lần `git pull`, chạy `grok plugin uninstall kit --confirm` rồi cài lại.
+4. Grok Build desktop (Agents Window): chép thư mục `<clone>/plugins/kit` vào `~/.cursor/plugins/local/kit`, rồi khởi động lại Grok Build hoặc chạy Developer: Reload Window. Mục Customize phải liệt kê skill và agent của kit đúng một lần. Sau mỗi lần `git pull`, chép lại thư mục.
+5. Trên TUI, `kit:coordinator` gọi `kit:adversarial-reviewer`, và agent này lại gọi subagent của nó: tổng cộng hai tầng, trong khi hướng dẫn của TUI ghi mặc định là một. Muốn cho phép hai tầng, thêm vào `~/.grok/config.toml`:
+
+   ```toml
+   [subagents]
+   max_depth = 2
+   ```
+
+6. Đừng cài hook của kit (`kit:guardrails-bootstrap`) trong dự án mở bằng Grok TUI. TUI đọc hook trong `.claude/settings.json` nhưng gửi sự kiện theo định dạng khác, và `guard.py` của kit thoát mã 2, tức mã chặn, ở mọi lần sửa file nhận theo định dạng đó. Dự án đã có hook vẫn chạy bình thường trên Claude Code.
+7. Mỗi agent của kit mở đầu bằng lời dặn Grok Build nạp `kit:platforms`, skill đổi tên công cụ Claude Code sang tên bên Grok. Nếu câu trả lời dùng tên tool Claude Code mà Grok Build không có, hãy bảo nó nạp skill đó. Lỗi gặp phải thì gửi riêng cho chủ repo, bỏ đường dẫn và tên người dùng.
