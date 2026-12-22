@@ -147,11 +147,15 @@ Agents read the target repo's CLAUDE.md for its commands, status file and constr
 
 ## Skills
 
-**Kit skills** (new or adapted from pstack): `layer-audit`, `mistakes-to-checks`, `prose-audit`, `guardrails-bootstrap`, `runtime-guards`, `test-audit`, `verify-setup`, `formal-check`, `interrogate`, `orchestrate`, `kickoff`, `prose-lint`, `vuln-scan`, `behaviour-pin`.
+**Kit skills** (new or adapted from pstack): `layer-audit`, `mistakes-to-checks`, `prose-audit`, `guardrails-bootstrap`, `runtime-guards`, `test-audit`, `verify-setup`, `formal-check`, `interrogate`, `orchestrate`, `kickoff`, `prose-lint`, `vuln-scan`, `behaviour-pin`, `platforms`.
 
 **Forked from mattpocock/skills** (30; `setup-pre-commit` stays at the 2026-12-09 copy because upstream removed it): design and code (`codebase-design`, `improve-codebase-architecture`, `domain-modeling`, `prototype`, `diagnosing-bugs`, `tdd`, `code-review`, `implement`), planning (`to-spec`, `to-tickets`, `triage`, `wayfinder`, `implement-spec`, `setup-matt-pocock-skills`, `ask-matt`), environment (`writing-for-agents`, `software-factory`, `git-guardrails-claude-code`, `setup-pre-commit`, `setup-ts-deep-modules`), conversation (`grilling`, `grill-me`, `grill-with-docs`, `wait-what`, `handoff`, `claude-handoff`, `research`, `teach`, `to-questionnaire`, `pr`).
 
 Some forked skills are **user-invoked** flows that need you in the loop (`grill-me`, `grill-with-docs`, `to-spec`, `to-tickets`, `implement`, `implement-spec`, `triage`, `wayfinder`, `handoff`, `software-factory`, `improve-codebase-architecture`, `setup-ts-deep-modules`, ...). Agents cannot call them; they tell you which `/kit:` command to type.
+
+## Grok Build (in progress)
+
+Grok Build support is being tested. The plugin ships a second manifest for Grok Build, and the skill `platforms` maps the Claude Code tool names, paths and agent fields that kit files use to their Grok Build counterparts. The first port was done by [phgg-trann](https://github.com/phgg-trann) in pull request #16. The test rounds and their results are in `docs/platforms/`.
 
 ## Developing the kit
 

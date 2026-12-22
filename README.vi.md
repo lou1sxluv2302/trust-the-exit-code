@@ -133,3 +133,7 @@ Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái
 - Không agent nào tự chạy: Claude giao việc cho agent khi yêu cầu khớp với description của nó, khi bạn gọi tên agent, hoặc khi bạn chạy cả session dưới dạng coordinator. "Use proactively" ở critic, adversarial-reviewer và security-auditor chỉ là gợi ý.
 - Muốn tự động trong một repo thì `kit:guardrails-bootstrap` (có chế độ local, không commit gì) có thể đặt `"agent": "kit:coordinator"` (chế độ local) để mọi session mở ở thư mục gốc của repo là coordinator, và thêm hook `Stop` (tuỳ chọn, phải bật) giữ session làm tiếp khi branch còn commit chưa có biên bản review.
 - Session giao việc làm theo `kit:orchestrate`.
+
+## Grok Build (đang thử)
+
+Kit đang được thử trên Grok Build. Plugin có thêm một manifest cho Grok Build, và skill `platforms` đổi tên tool, đường dẫn và trường agent của Claude Code mà các file kit dùng sang tên tương ứng trong Grok Build. Bản port đầu tiên do [phgg-trann](https://github.com/phgg-trann) làm trong pull request #16. Các vòng thử và kết quả nằm trong `docs/platforms/`.
