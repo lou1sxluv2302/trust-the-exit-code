@@ -193,7 +193,7 @@ def classify(path: Path, threshold: int) -> dict:
             "tests": any(TEST_RE.search(rel) and is_source(rel, from_git) for rel in files),
             "ci": any(CI_RE.match(rel) for rel in files),
             "lint_config": has_lint_config(root, files),
-            "claude_md": (root / "CLAUDE.md").is_file() or (root / "AGENTS.md").is_file(),
+            "claude_md": (root / "CLAUDE.md").is_file(),  # an AGENTS.md alone is not one: step 1 of the early flow must still write CLAUDE.md
         },
         "listed_by": "git" if from_git else "walk",
         "warnings": warnings,

@@ -136,6 +136,15 @@ class StageTest(unittest.TestCase):
         self.write("src/app.py", self.lines(10))
         self.assertEqual(self.stage()["has"], {"tests": False, "ci": False, "lint_config": False, "claude_md": False})
 
+    def test_an_agents_md_alone_is_not_a_claude_md(self) -> None:
+        """agents-md-overwrite: kickoff step 1 is skipped when claude_md is true, so a project with only an AGENTS.md
+        (read by Grok Build, not by Claude Code) must still get its CLAUDE.md written."""
+        self.write("src/app.py", self.lines(10))
+        self.write("AGENTS.md", "# app\n")
+        self.assertFalse(self.stage()["has"]["claude_md"])
+        self.write("CLAUDE.md", "# app\n")
+        self.assertTrue(self.stage()["has"]["claude_md"])
+
     def test_js_test_naming_is_recognised(self) -> None:
         self.write("src/app.ts", self.lines(10))
         self.write("src/app.test.ts", self.lines(5))
