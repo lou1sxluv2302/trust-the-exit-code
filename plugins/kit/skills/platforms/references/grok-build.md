@@ -9,6 +9,8 @@ Kit files are written for Claude Code. This file says what their Claude Code nam
 - `untested mapping`: a guess by analogy with Claude Code, not tested in Grok Build.
 - `probe`: unknown until tested in Grok Build; treat as unverified.
 
+A key starting `d-` is a desktop page and one starting `tui-` a TUI page; `repo:` is the TUI. A row under "Both surfaces" that cites one surface says the other as `desktop: probe`, `desktop: untested mapping`, `TUI: probe` or `TUI: untested mapping` in its source cell, unless its first cell names its own surface (", desktop", ", TUI", "on the desktop" or "on the TUI").
+
 A row sourced only from `untested mapping` or `probe` is a best guess: if it fails, say so, do not insist.
 
 | Key | Page |
@@ -28,27 +30,27 @@ A row sourced only from `untested mapping` or `probe` is a best guess: if it fai
 | Claude Code | Grok Build | Source |
 |---|---|---|
 | Skill tool, "call the Skill tool with `kit:tdd`" | Read that skill's `SKILL.md` and follow it | untested mapping |
-| `/kit:<name>` typed by the user | Skills are slash commands: `/<skill-name>`. Whether the `kit:` prefix is part of the name: unknown | doc: tui-plugins, "Skills"; probe |
+| `/kit:<name>` typed by the user | Skills are slash commands: `/<skill-name>`. Whether the `kit:` prefix is part of the name: unknown | doc: tui-plugins, "Skills"; desktop: probe; prefix: probe |
 | Whether `kit:<name>` resolves as a skill name | Unknown | probe |
 | `kit:<agent>` as a hand-off target, TUI | The subagent of that name. A plugin agent appears as `<plugin>:<agent>` in the TUI's `spawn_subagent` types, for example `my-plugin:reviewer` | repo: 16-subagents.md (crates/codegen/xai-grok-pager/docs/user-guide), section "Built-in Agent Types" |
 | `kit:<agent>` as a hand-off target, desktop | The spelling is not documented | probe |
 | Agent tool, "spawn a subagent" | A subagent task: an independent child session; several run in parallel | doc: tui-plugins, "Subagents"; doc: d-subagents, "How subagents work" |
-| Desktop name of the spawn tool | The Task tool | doc: d-subagents, "Configuration fields" (`description`: "Short description shown in Task tool hints") |
+| Spawn tool name, desktop | The Task tool | doc: d-subagents, "Configuration fields" (`description`: "Short description shown in Task tool hints") |
 | "Base directory for this skill" | The folder the `SKILL.md` was read from | untested mapping; probe |
-| Skill frontmatter `allowed-tools` | Does not grant or restrict tools | doc: tui-plugins, "Skills" (field table) |
-| Skill frontmatter `model`, `effort` | Accepted, not applied | doc: tui-plugins, "Skills" |
-| Skill frontmatter `disable-model-invocation: true` | Slash command only, no automatic invocation | doc: tui-plugins, "Skills" (field table) |
-| Agent frontmatter `name`, `description` | Documented for plugin agents | doc: d-plugin-ref, "Agent frontmatter fields" |
-| Agent frontmatter `model`, `readonly`, `is_background` | Documented for desktop subagents (see the rows below for each) | doc: d-subagents, "Configuration fields" |
+| Skill frontmatter `allowed-tools` | Does not grant or restrict tools | doc: tui-plugins, "Skills" (field table); desktop: probe |
+| Skill frontmatter `model`, `effort` | Accepted, not applied | doc: tui-plugins, "Skills"; desktop: probe |
+| Skill frontmatter `disable-model-invocation: true` | Slash command only, no automatic invocation | doc: tui-plugins, "Skills" (field table); desktop: probe |
+| Agent frontmatter `name`, `description` | Documented for plugin agents | doc: d-plugin-ref, "Agent frontmatter fields"; TUI: untested mapping |
+| Agent frontmatter `model`, `readonly`, `is_background`, desktop | Documented for desktop subagents (see the rows below for each) | doc: d-subagents, "Configuration fields" |
 | Agent frontmatter `tools`, `disallowedTools`, `skills`, `memory`, `isolation`, on the TUI | Parsed by the TUI's agent definition. Whether each limits or loads anything: probe | repo: xai-grok-agent/README.md:160-176; repo: config.rs:742 and :756 |
 | Agent frontmatter `tools`, `disallowedTools`, `skills`, `memory`, `color`, `isolation`, on the desktop | Not documented. Do not rely on a tool limit or a skill preload: load what the file names yourself, and keep to the limits its text states | doc: d-subagents, "Configuration fields" (these keys are not in it); whether any limits anything: probe |
-| Agent frontmatter `model: inherit` | `inherit` is the default on the desktop | doc: d-subagents, "Model configuration" |
+| Agent frontmatter `model: inherit`, desktop | `inherit` is the default on the desktop | doc: d-subagents, "Model configuration" |
 | Agent frontmatter `model: inherit`, TUI | `inherit`, an empty value or no value all mean the parent's model | repo: xai-grok-agent/src/config.rs:540 and :564-565 |
-| Agent frontmatter `model: sonnet`, `opus`, `haiku` | The desktop takes `inherit` or a model ID such as `claude-opus-5`; an alias is not documented | doc: d-subagents, "Model configuration" |
-| Choosing a model for a kit agent in Grok Build | Keep the agent file's `model:` as written (`inherit` or `sonnet`); never write a Grok model ID into it. When the desktop cannot use the configured model it falls back to a compatible one, and a named third-party model bills as third-party usage | doc: d-subagents, "When the configured model won't be used" and "Parent model and usage pools"; what `sonnet` resolves to: probe |
-| Agent frontmatter `readonly: true` (kit sets it on `critic` and `security-auditor`) | Desktop: "the subagent runs with restricted write permissions (no file edits, no state-changing shell commands)" | doc: d-subagents, "Configuration fields" |
-| Whether a plugin agent's `readonly` is honoured, and whether the TUI reads it | Unknown. Until tested, keep to the limit the agent's text states | probe |
-| Agent frontmatter `is_background: true` | Desktop: the subagent runs in the background without blocking the parent | doc: d-subagents, "Configuration fields" |
+| Agent frontmatter `model: sonnet`, `opus`, `haiku`, desktop | The desktop takes `inherit` or a model ID such as `claude-opus-5`; an alias is not documented | doc: d-subagents, "Model configuration" |
+| Choosing a model for a kit agent in Grok Build | Keep the agent file's `model:` as written (`inherit` or `sonnet`); never write a Grok model ID into it. When the desktop cannot use the configured model it falls back to a compatible one, and a named third-party model bills as third-party usage | doc: d-subagents, "When the configured model won't be used" and "Parent model and usage pools"; TUI: probe; what `sonnet` resolves to: probe |
+| Agent frontmatter `readonly: true` (kit sets it on `kit:critic` only; `kit:security-auditor` needs a shell for git history, so it is not read-only and sets none), desktop | "The subagent runs with restricted write permissions (no file edits, no state-changing shell commands)" | doc: d-subagents, "Configuration fields" |
+| Whether a plugin agent's `readonly` is honoured (desktop), and whether the TUI reads it | Desktop: unknown. TUI: its agent definition has a `background` field and no `readonly` or `is_background` field (`config.rs` at 2bdd1d6, line 744); the struct does not deny unknown fields, so Inference: the TUI ignores `readonly`, untested. Until tested, keep to the limit the agent's text states | repo: xai-grok-agent/src/config.rs:744; desktop: probe |
+| Agent frontmatter `is_background: true`, desktop | Desktop: the subagent runs in the background without blocking the parent | doc: d-subagents, "Configuration fields" |
 | Subagent depth, desktop (`kit:coordinator`, `kit:adversarial-reviewer`, `kit:interrogate`'s adversaries) | The main agent and its direct subagents can launch subagents; a subagent launched by another subagent cannot | doc: d-subagents, "FAQ" |
 | Subagent depth, TUI | The user guide says only the top-level session spawns, "the maximum nesting depth is one", while `subagents.max_depth` exists in the config reference. Which holds: probe | repo: 16-subagents.md:399-401, section "Depth Limits"; repo: 26-config-reference.md:545 |
 | Subagent depth the kit needs, TUI | The kit's deepest chain is two levels below the main session (`kit:coordinator`, then `kit:adversarial-reviewer`, then `kit:interrogate`'s adversaries); the TUI default is one. To allow it, put `max_depth = 2` under `[subagents]` in your own `~/.grok/config.toml` (a project `.grok/config.toml` cannot set it: it reads only `[mcp_servers]`, `[plugins]`, `[permission]` and `[mcp] max_output_bytes`). Without it, the third layer fails with a depth-limit error: say so and do that step yourself | repo: 16-subagents.md:401; repo: 26-config-reference.md:22 and :545 |
@@ -116,4 +118,4 @@ The guard and the Stop prose gate are not changed for Grok Build. Treat any of t
 
 ## Agents not shipped to Grok Build
 
-The ship table (`docs/platforms/grok-agents.json` in the kit repo) can leave an agent out of the Grok Build manifest. Each one is listed here with a row that names it and says what Grok Build does instead. None is left out today.
+The kit's ship table, kept in the kit's own repository and not installed with the plugin, can leave an agent out of the Grok Build manifest. Each one is listed here with a table row that names it and says what Grok Build does instead. None is left out today.

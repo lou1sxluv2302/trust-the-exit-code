@@ -155,7 +155,7 @@ Some forked skills are **user-invoked** flows that need you in the loop (`grill-
 
 ## Grok Build (in progress)
 
-Grok Build support is being tested. The plugin ships a second manifest for Grok Build, and the skill `platforms` maps the Claude Code tool names, paths and agent fields that kit files use to their Grok Build counterparts. The first port was done by [phgg-trann](https://github.com/phgg-trann) in pull request #16. The test rounds and their results are in `docs/platforms/`.
+Grok Build support is being tested. The plugin ships a second manifest for Grok Build, and the skill `platforms` maps the Claude Code tool names, paths and agent fields that kit files use to their Grok Build counterparts. The first port was done by [phgg-trann](https://github.com/phgg-trann) in pull request #16. The test rounds are described in `docs/platforms/`; the results of round A will be added there after the tester has removed personal details from them (none exist yet).
 
 ## Developing the kit
 
