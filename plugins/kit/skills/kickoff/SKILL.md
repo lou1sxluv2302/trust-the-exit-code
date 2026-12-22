@@ -28,7 +28,7 @@ Show the owner the stage and the counts in one line, then the flow below. Create
 
 ### Early
 
-1. **[agent]** Read what exists and write CLAUDE.md from the `kit:guardrails-bootstrap` template: what it is, how to run it, what is decided. Skip when `has.claude_md`.
+1. **[agent]** Read what exists and write CLAUDE.md from the `kit:guardrails-bootstrap` template (and AGENTS.md from its `AGENTS.md.tmpl`, a pointer to CLAUDE.md): what it is, how to run it, what is decided. Skip when `has.claude_md`.
 2. **[owner]** `/kit:grill-with-docs` on the existing code and the intent, then `/kit:to-spec` (after `/kit:setup-matt-pocock-skills` once) for the next piece of work.
 3. **[agent]** Pin today's behaviour with a few behaviour tests at the seams the next changes will touch (`kit:tdd`), before refactoring anything.
 4. **[agent]** `kit:guardrails-bootstrap` with strict settings and **no baseline**: fix every violation now, in small commits, while it is cheap. A baseline is allowed only for a violation the owner agrees to defer, listed in one place.

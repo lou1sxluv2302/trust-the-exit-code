@@ -44,7 +44,7 @@ Claude Code adds a `Co-Authored-By: Claude` trailer to commits it makes and a "G
 
 ### Local mode
 
-When the team will not have these files in the repo, install the same pieces without committing any of them: CLAUDE.md (Claude Code reads it tracked or not), `tools/check.py`, `.claude/hooks/guard.py`, `.claude/guardrails.json`, and the hooks in `.claude/settings.local.json` instead of `.claude/settings.json` (same `$CLAUDE_PROJECT_DIR` commands). Add each path to `.git/info/exclude` (local to this clone, never pushed), use `.git/hooks/pre-commit` running the check command instead of a committed pre-commit config, and skip CI (the weekly scan workflow too; `tools/vuln_scan.py` is installed and excluded like the rest). Prove it: `git status --porcelain` lists none of them.
+When the team will not have these files in the repo, install the same pieces without committing any of them: CLAUDE.md and AGENTS.md (Claude Code reads CLAUDE.md tracked or not), `tools/check.py`, `.claude/hooks/guard.py`, `.claude/guardrails.json`, and the hooks in `.claude/settings.local.json` instead of `.claude/settings.json` (same `$CLAUDE_PROJECT_DIR` commands). Add each path to `.git/info/exclude` (local to this clone, never pushed), use `.git/hooks/pre-commit` running the check command instead of a committed pre-commit config, and skip CI (the weekly scan workflow too; `tools/vuln_scan.py` is installed and excluded like the rest). Prove it: `git status --porcelain` lists none of them.
 
 To make every session started at the repo root run as the coordinator, add `"agent": "kit:coordinator"` to the same settings file. Check it once: a new session there should answer as the coordinator and list its routing table.
 
@@ -67,7 +67,7 @@ Add when the code base earns them, as separate slower commands (nightly or pre-r
 
 ## 5. Prove it
 
-For each new gate, make one deliberate violation (banned import, type error, edit to a protected path), show the gate failing with a message that names the fix, then revert. In a repo with no code yet, make the violation in a throwaway file and delete it afterwards. Record each rule in the CLAUDE.md rule table ([templates/CLAUDE.md.tmpl](templates/CLAUDE.md.tmpl)). If the review gate is on, prove it too: a commit on a branch, then a session that tries to finish is sent back to review.
+For each new gate, make one deliberate violation (banned import, type error, edit to a protected path), show the gate failing with a message that names the fix, then revert. In a repo with no code yet, make the violation in a throwaway file and delete it afterwards. Record each rule in the CLAUDE.md rule table ([templates/CLAUDE.md.tmpl](templates/CLAUDE.md.tmpl)). Write AGENTS.md beside CLAUDE.md from [templates/AGENTS.md.tmpl](templates/AGENTS.md.tmpl) (a pointer to CLAUDE.md, which stays the one source): the Grok Build desktop reads AGENTS.md, the Grok Build TUI reads CLAUDE.md. If the review gate is on, prove it too: a commit on a branch, then a session that tries to finish is sent back to review.
 
 Fill the template's impact checklist: what a change in this repo can affect beyond the files it touches (callers, other screens or reports on the same data, links in and out, shared filters or state), each with the command that checks it. Reviewers get it in their brief; rows a parser can decide go into the check command.
 
