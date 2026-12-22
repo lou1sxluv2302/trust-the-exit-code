@@ -11,7 +11,7 @@ reviewer had sent.
                              marker and the keyword and before the colon or in place of the first space; each list, quote
                              and task-box marker and look-alike markers (`*`, `+`, `1.`, `1)`, `>`, `- [x]`, a bullet
                              character, a heading, bold, no space after the dash); the keyword in lower, upper and title case
-    file_variants(text)   -> (label, bytes, readable): the text as UTF-8 (with and without BOM), CRLF, CR, UTF-16 and UTF-32
+    file_variants(text)   -> (label, bytes, readable): the text as UTF-8 (with and without BOM), CRLF, CR, every other line break of str.splitlines(), UTF-16 and UTF-32
                              (both byte orders, with and without BOM), Latin-1, with a NUL byte inserted. `readable` is True
                              for the forms a UTF-8 text reader must read like the plain one (UTF-8, BOM, CRLF); the rest
                              must be refused. Give text with one non-ASCII character, else Latin-1 is the same bytes.
@@ -30,6 +30,9 @@ from typing import Callable, Iterable, Iterator
 SPACES = [chr(c) for c in range(sys.maxunicode + 1) if chr(c).isspace() and chr(c) != "\n"]
 MARKERS = ("", "- ", "* ", "+ ", "1. ", "12) ", "> ", ">", "> - ", "- [ ] ", "- [x] ", "* [X] ", "[x] ", "> 1. [x] ", "\t- ",
            "\u2022 ", "## ", "**", "-", "--- ")
+# every str.splitlines() boundary but \n and \r (cr only has its own variant above)
+LINE_BREAKS = {"VT": "\x0b", "FF": "\x0c", "FS": "\x1c", "GS": "\x1d", "RS": "\x1e", "NEL": "\x85", "LS": "\u2028",
+               "PS": "\u2029"}
 CASES = {"lower": str.lower, "upper": str.upper, "title": str.capitalize}
 _KEYWORD = re.compile(r"^([A-Za-z-]+)(:?)(.*)$", re.DOTALL)
 
@@ -59,6 +62,8 @@ def file_variants(text: str) -> Iterator[tuple[str, bytes, bool]]:
     yield "crlf", text.replace("\n", "\r\n").encode("utf-8"), True
     yield "no final newline", data.rstrip(b"\n"), True
     yield "cr only", text.replace("\n", "\r").encode("utf-8"), False
+    for name, separator in LINE_BREAKS.items():  # every other str.splitlines() boundary: an editor may show a line break
+        yield f"{name} line ends", text.replace("\n", separator).encode("utf-8"), False
     for name in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"):
         yield f"{name} without BOM", text.encode(name), False
     yield "utf-16 with BOM (little endian)", b"\xff\xfe" + text.encode("utf-16-le"), False

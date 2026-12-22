@@ -21,11 +21,9 @@ SCRIPT = Path(os.environ.get("KIT_LEDGER_PATH") or Path(__file__).resolve().pare
 # every way a ledger line may be dressed: leading whitespace, blockquote marks, list markers, task boxes
 PREFIXES = ("", "  ", "- ", "* ", "+ ", "1. ", "12) ", "> ", ">", "> - ", "- [ ] ", "- [x] ", "* [X] ", "[x] ", "> 1. [x] ", "\t- ")
 CASES = {"lower": str.lower, "upper": str.upper, "title": str.capitalize}
-# File forms the rule "read like the plain file or exit 2" does not hold for yet, found by tests/input_variants.py on
-# 2026-12-21 and left alone on purpose (the lines are split at \n only, an owner decision): a record whose lines end in a bare
-# CR is one line, its `loop:` value is the whole file, so it is a record of another loop and is skipped, and the verdict
-# is computed from the other records (exit 0 "continue"). Empty: nothing open. Needs the owner's decision.
-OPEN_FILE_GAPS = {"cr only"}
+# File forms the rule "read like the plain file or exit 2" does not hold for yet, found by tests/input_variants.py.
+# Empty: nothing open. A bare-CR record was here until the owner chose exit 2 (2026-12-22).
+OPEN_FILE_GAPS: set[str] = set()
 
 
 class LedgerTest(unittest.TestCase):
