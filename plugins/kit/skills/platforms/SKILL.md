@@ -7,11 +7,15 @@ Kit skills and agents are written for Claude Code: they name its tools (Skill, A
 
 ## Which harness are you in
 
-- Claude Code: you have a Skill tool and an Agent tool, and the plugin root holds `.claude-plugin/`. Stop here; nothing in this skill applies.
-- Grok desktop (the Agents Window): project config lives under `.cursor/`, personal config under `~/.cursor/`.
-- Grok TUI (the `grok` command): project config lives under `.grok/`, personal config under `~/.grok/`. It also reads Claude Code's files.
+Go by what you are told, not by what you can open:
 
-If you cannot tell, say so and read the surface-independent rows of the reference.
+- Claude Code: your system prompt names Claude Code, or the shell has `CLAUDECODE=1` in its environment. Stop here; nothing in this skill applies.
+- Grok desktop (the Agents Window): your system prompt names Grok Build and the project config lives under `.cursor/` (personal config under `~/.cursor/`).
+- Grok TUI (the `grok` command): your system prompt names Grok Build and the project config lives under `.grok/` (personal config under `~/.grok/`). It also reads Claude Code's files.
+
+Do not tell them apart by `.claude-plugin/` (the plugin ships both manifests), by having an Agent tool (several kit agents have none), or by a tool name alone.
+
+If you cannot tell, say so and read the rows of the reference that name both surfaces ("Both surfaces" and "Claude Code hooks").
 
 ## What to do
 
