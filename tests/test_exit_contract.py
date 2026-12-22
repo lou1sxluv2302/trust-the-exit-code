@@ -123,7 +123,11 @@ class ExitContractTest(unittest.TestCase):
             git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
             script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
             env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
-            done = subprocess.run([sys.executable, "-c", RUNNER, str(script), "captured", json.dumps(["--force", "--json"]), "argv"],
+            # the step raises without printing: vuln_scan writes UTF-8 (any text a report holds), so a stray print would
+            # be a stray line before the object; the real `captured` buffers what the scan prints, it never reaches stdout
+            runner = RUNNER.replace('    print("output with \\u65e5\\u672c")', "    pass")
+            assert runner != RUNNER
+            done = subprocess.run([sys.executable, "-c", runner, str(script), "captured", json.dumps(["--force", "--json"]), "argv"],
                                   cwd=tmp, env=env, capture_output=True, timeout=120)
             self.assertEqual(2, done.returncode, done.stderr.decode("cp1252", "replace")[-400:])
             out = json.loads(done.stdout.decode("cp1252"))

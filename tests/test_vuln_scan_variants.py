@@ -273,6 +273,37 @@ class AcceptedEntryFormsTest(ScanCase):
         self.assertEqual(2, code, report)
 
 
+class NestedConfigNameTest(ScanCase):
+    """vuln-nested-config-filename-case (review of ce6b0df): a config below the root named in another case is opened by
+    osv-scanner on a case-insensitive file system (Windows, macOS by default): `sub/OSV-Scanner.toml` with an ignore
+    override hid all 12 Findings of urllib3==1.23 (osv-scanner 2.8.0) while the script, matching the exact name, said
+    clean. Every spelling a case-insensitive lookup could match is refused like the exact name (exit 2)."""
+
+    def test_a_config_below_the_root_in_any_case_is_refused(self) -> None:
+        override = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nignore = true\n'
+        for name in ("osv-scanner.toml", "OSV-Scanner.toml", "OSV-SCANNER.TOML", "Osv-Scanner.Toml", "osv-\u017fcanner.toml"):
+            with self.subTest(name=name):
+                folder = self.h.repo / "sub"
+                folder.mkdir(exist_ok=True)
+                for old in folder.iterdir():
+                    old.unlink()
+                (folder / name).write_text(override, encoding="utf-8")
+                code, report = self.scan_bytes(None)
+                self.assertEqual(2, code, f"{name}: {report!r}")
+
+
+class TextReportEncodingTest(ScanCase):
+    def test_the_text_report_is_printed_on_a_cp1252_pipe(self) -> None:
+        # vuln-text-report-cp1252 (review of ce6b0df): a broken entry whose text cp1252 cannot write (a Vietnamese date)
+        # crashed the text report: "not scanned" (exit 2) and no Findings shown, though the scan ran
+        (self.h.repo / "osv-scanner.toml").write_text(entry(until='"\u0111\u1ebfn 15/1"'), encoding="utf-8")
+        r = self.h.run_scan(advisory_data(), 1, env={"PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252",
+                                                     "VULN_SCAN_KEV_SOURCE": str(self.h.stubs / "none.json")})
+        self.assertEqual(1, r.returncode, r.stderr)
+        self.assertIn("GHSA-aaaa-aaaa-aaaa", r.stdout)
+        self.assertNotIn("internal error", r.stderr)
+
+
 class KevFileFormsTest(ScanCase):
     """V3"""
 

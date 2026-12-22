@@ -84,9 +84,15 @@ def nested_configs(root: Path) -> list[str]:
     found = []
     for folder, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in PRUNE)
-        if CONFIG_NAME in files and Path(folder) != root:
-            found.append(Path(folder, CONFIG_NAME).relative_to(root).as_posix())
+        if Path(folder) != root:
+            found += [Path(folder, f).relative_to(root).as_posix() for f in sorted(files) if is_config_name(f)]
     return found
+
+
+def is_config_name(name: str) -> bool:
+    """`name` could be opened as osv-scanner.toml by a case-insensitive file system (Windows, macOS by default): any case,
+    and the Unicode case folds (a long s), so a config below the root in another spelling is refused, never missed."""
+    return CONFIG_NAME in {name.lower(), name.upper().lower(), name.casefold()}
 
 
 def run_scanner(scanner: str, root: Path, all_packages: bool = False, config: Path | None = None) -> dict:
@@ -817,6 +823,8 @@ def emit(stdout: str, stderr: str, code: int) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # a cp1252 pipe cannot write every name or date of a report (Vietnamese)
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         return run_scan(argv)
     except Exception as error:  # 1 means "Findings": an unexpected failure must never look like that (tests/test_exit_contract.py)
@@ -826,7 +834,6 @@ def main(argv: list[str] | None = None) -> int:
             return PRINTED[-1]
         print(f"vuln-scan: not scanned: internal error: {reason}", file=sys.stderr)
         if "--json" in (sys.argv[1:] if argv is None else argv):  # --json always prints one object (SKILL.md)
-            sys.stdout.reconfigure(errors="backslashreplace")
             print(json.dumps({"status": "not_scanned", "reason": f"internal error: {reason}", "advisories": []}, indent=2))
         return 2
 
