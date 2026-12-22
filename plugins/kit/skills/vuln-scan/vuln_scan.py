@@ -32,7 +32,6 @@ import json
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -95,12 +94,16 @@ def nested_configs(root: Path) -> list[str]:
     return found
 
 
+# IO_REPARSE_TAG_MOUNT_POINT, written out: `stat` defines the name on Windows only, and `st_reparse_tag` exists only there too
+MOUNT_POINT_TAG = 0xA0000003
+
+
 def is_junction(path: Path) -> bool:
     """`path` is a Windows directory junction (a mount-point reparse point; `os.path.isjunction` needs Python 3.12). A
     volume mount point has the same tag and is skipped with it: the scanner is not known to read through one (Go reports both
     as irregular files). Another reparse point (a OneDrive placeholder) is a folder like any other."""
     try:
-        return getattr(os.lstat(path), "st_reparse_tag", 0) == stat.IO_REPARSE_TAG_MOUNT_POINT
+        return getattr(os.lstat(path), "st_reparse_tag", 0) == MOUNT_POINT_TAG
     except OSError:
         return False
 

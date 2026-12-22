@@ -190,5 +190,26 @@ class WalkTest(unittest.TestCase):
                 self.assertFalse(behind, f"nested_configs reports {sorted(behind)} behind a symbolic link in layout {name}")
 
 
+class OtherPlatformTest(unittest.TestCase):
+    def test_the_walk_runs_where_stat_has_no_reparse_tags(self) -> None:
+        """is-junction-off-windows (review of 2a607fc): CPython defines `stat.IO_REPARSE_TAG_*` in `_stat` on Windows only, so
+        a walk that read `stat.IO_REPARSE_TAG_MOUNT_POINT` raised AttributeError for any folder on Linux and macOS and every
+        scan there exited 2 "internal error" (the weekly CI template runs on ubuntu). Removing the names here makes Windows
+        behave like the other platforms."""
+        import stat
+        from unittest import mock
+
+        absent = {name: getattr(stat, name) for name in dir(stat) if name.startswith("IO_REPARSE_TAG_")}
+        with tempfile.TemporaryDirectory(prefix="kit-layout-test-") as folder:
+            root = Path(folder)
+            (root / "sub" / ".git").mkdir(parents=True)
+            (root / "sub" / ".git" / "osv-scanner.toml").write_text("", encoding="utf-8")
+            with mock.patch.dict(stat.__dict__):
+                for name in absent:
+                    del stat.__dict__[name]
+                found = VULN_SCAN.nested_configs(root)
+        self.assertEqual(["sub/.git/osv-scanner.toml"], found)
+
+
 if __name__ == "__main__":
     unittest.main()
