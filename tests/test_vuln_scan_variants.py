@@ -247,6 +247,32 @@ class AcceptedEntryFormsTest(ScanCase):
             self.assertNotIn("ignoredvulns", received.lower(), name)
 
 
+    def test_a_non_ascii_table_or_key_name_is_not_read(self) -> None:
+        # vuln-toml-unicode-casefold (review of ef5b5ba): osv-scanner folds names like Go's EqualFold, so U+017F (long s)
+        # reads as s and U+212A (Kelvin) as k; str.lower() leaves both alone, so `[["PackageOverride\u017f"]]` with
+        # `ignore = true` reached the scanner and hid every vulnerability (osv-scanner 2.8.0, 24 to 0) while the report said
+        # clean. Fail closed: any non-ASCII table or key name, at any depth, is exit 2, never read or passed on.
+        override = '[[PackageOverrides]]\nname = "a"\necosystem = "PyPI"\nignore = true\n'
+        cases = [override.replace("[[PackageOverrides]]", '[["PackageOverride\u017f"]]'),
+                 override.replace("[[PackageOverrides]]", '[["Pac\u212aageOverrides"]]'),
+                 override.replace("ignore = true", '"\u0130gnore" = true'),
+                 override.replace("ignore = true", 'vulnerability = {"\u0131gnore" = true}'),
+                 entry().replace("[[IgnoredVulns]]", '[["IgnoredVuln\u017f"]]'),
+                 entry().replace("\nreason =", '\n"rea\u017fon" =', 1)]
+        for toml in cases:
+            with self.subTest(toml=toml):
+                self.h.config_file.unlink(missing_ok=True)
+                code, report = self.scan_bytes(toml.encode("utf-8"))
+                self.assertEqual(2, code, f"a non-ASCII name was read:\n{toml}\n{report!r}")
+                self.assertFalse(self.h.config_file.exists(), "a config was passed to the scanner")
+
+    def test_a_bare_cr_is_not_read_as_a_line_end(self) -> None:
+        # vuln-toml-bare-cr-claim (review of ef5b5ba): read_text translated a bare CR to LF before the check, so the
+        # documented exit 2 never happened
+        code, report = self.scan_bytes(b"# note\r" + entry().encode("utf-8"))
+        self.assertEqual(2, code, report)
+
+
 class KevFileFormsTest(ScanCase):
     """V3"""
 

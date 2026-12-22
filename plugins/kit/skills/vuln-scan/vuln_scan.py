@@ -114,14 +114,36 @@ def read_config(root: Path) -> dict:
     if not path.is_file():
         return {}
     try:
-        text = path.read_text(encoding="utf-8-sig")  # a byte-order mark is not part of the text
+        text = path.read_bytes().decode("utf-8-sig")  # bytes as stored: read_text would turn a bare CR into a line feed
         odd = ODD_TEXT.search(text)
         if odd:  # a bare CR, VT, FF, NEL, LS, PS or a control character ends a line for an editor but not for TOML: a
             # comment would swallow the entries after it, so the file is not read (fail closed, never another set of entries)
             raise ValueError(f"character U+{ord(odd.group()):04X} at offset {odd.start()} is not a line feed or CRLF")
-        return tomllib.loads(text)
+        config = tomllib.loads(text)
+        odd_name = non_ascii_name(config)
+        if odd_name is not None:  # osv-scanner folds names like Go's EqualFold (U+017F reads as s, U+212A as k), which
+            # str.lower() does not: a non-ASCII name could be a table or key the scanner honours and this script misses
+            raise ValueError(f"table or key name {odd_name!r} is not ASCII")
+        return config
     except (OSError, ValueError) as error:  # tomllib.TOMLDecodeError and UnicodeDecodeError are ValueErrors
         raise NotScanned(f"{CONFIG_NAME} at the root cannot be read: {error}") from error
+
+
+def non_ascii_name(value: object) -> str | None:
+    """The first table or key name, at any depth, with a character outside ASCII, or None."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not key.isascii():
+                return key
+            found = non_ascii_name(item)
+            if found is not None:
+                return found
+    elif isinstance(value, list):
+        for item in value:
+            found = non_ascii_name(item)
+            if found is not None:
+                return found
+    return None
 
 
 def toml_value(value: object) -> str:
