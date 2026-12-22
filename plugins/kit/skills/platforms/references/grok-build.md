@@ -45,7 +45,7 @@ A row sourced only from `untested mapping` or `probe` is a best guess: if it fai
 | Agent frontmatter `model: inherit` | `inherit` is the default on the desktop | doc: d-subagents, "Model configuration" |
 | Agent frontmatter `model: inherit`, TUI | `inherit`, an empty value or no value all mean the parent's model | repo: xai-grok-agent/src/config.rs:540 and :564-565 |
 | Agent frontmatter `model: sonnet`, `opus`, `haiku` | The desktop takes `inherit` or a model ID such as `claude-opus-5`; an alias is not documented | doc: d-subagents, "Model configuration" |
-| The model IDs to write for `sonnet`, `opus`, `haiku` | `claude-sonnet-5-5-medium`, `claude-opus-5-5-high`, `claude-sonnet-5-5-low` were proposed; whether they exist is unknown | untested mapping; probe |
+| Choosing a model for a kit agent in Grok Build | Keep the agent file's `model:` as written (`inherit` or `sonnet`); never write a Grok model ID into it. When the desktop cannot use the configured model it falls back to a compatible one, and a named third-party model bills as third-party usage | doc: d-subagents, "When the configured model won't be used" and "Parent model and usage pools"; what `sonnet` resolves to: probe |
 | Agent frontmatter `readonly: true` (kit sets it on `critic` and `security-auditor`) | Desktop: "the subagent runs with restricted write permissions (no file edits, no state-changing shell commands)" | doc: d-subagents, "Configuration fields" |
 | Whether a plugin agent's `readonly` is honoured, and whether the TUI reads it | Unknown. Until tested, keep to the limit the agent's text states | probe |
 | Agent frontmatter `is_background: true` | Desktop: the subagent runs in the background without blocking the parent | doc: d-subagents, "Configuration fields" |
