@@ -204,6 +204,35 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(report["status"], "not_scanned")
         self.assertIn("no lockfile", report["reason"])
 
+    # --- options: help and mistakes are printed, never swallowed, and never exit 0 ----------------------------------
+    # Until 2026-12-22 `--help` exited 0 with no output (argparse printed into the buffer `captured` keeps), which reads
+    # as a clean scan, and a mistyped option exited 2 with no reason.
+
+    def test_help_prints_every_option_and_the_exit_codes_and_exits_2_without_scanning(self) -> None:
+        for flag in ("--help", "-h"):
+            with self.subTest(flag=flag):
+                r = self.run_scan({"results": []}, 0, flag)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                for needle in ("usage:", "--json", "--force", "--all-packages", "--renotify", "--issue-body",
+                               "Exit codes"):
+                    self.assertIn(needle, r.stdout)
+                self.assertFalse(self.argv_file.exists(), "the scanner ran")
+
+    def test_a_wrong_option_is_not_scanned_and_named(self) -> None:
+        for args in (("--bogus",), ("--js",), ("--all",), ("--issue-body",), ("--force", "extra")):
+            with self.subTest(args=args):
+                r = self.run_scan({"results": []}, 0, *args)
+                self.not_scanned(r, "not scanned", "bad option", "usage:")
+                self.assertEqual(r.stdout, "")
+                self.assertFalse(self.argv_file.exists(), "the scanner ran")
+
+    def test_a_wrong_option_with_json_still_prints_one_not_scanned_object(self) -> None:
+        r = self.run_scan({"results": []}, 0, "--json", "--bogus")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        report = json.loads(r.stdout)
+        self.assertEqual(report["status"], "not_scanned")
+        self.assertIn("--bogus", report["reason"])
+
     # --- accepted findings and the config the scanner receives -------------------------------------------------
 
     def utc_today(self) -> datetime.date:

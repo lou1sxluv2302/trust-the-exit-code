@@ -5,7 +5,8 @@
 
 Exit 0 clean, 1 Findings, 2 not scanned (an unexpected error too; with --json it still prints the not_scanned object; an
 error after the result was printed, in the session notices, keeps that result and its code and is said on stderr), 3 no
-Findings but a broken Accepted finding. Python 3.11+, standard library only.
+Findings but a broken Accepted finding. --help prints the usage and exits 2 (nothing was scanned, and 0 means clean); an
+unknown or abbreviated option is not scanned too. Python 3.11+, standard library only.
 
 Without --force the script scans at most once a day: inside the git common directory it keeps the last result with a
 fingerprint (HEAD, hash of every file the scanner listed as a source, hash of the root osv-scanner.toml, UTC date) and
@@ -860,7 +861,45 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
 
+class BadOptions(Exception):
+    """An unknown, abbreviated or malformed option, raised instead of argparse's exit so the reason is not swallowed."""
+
+
+class Options(argparse.ArgumentParser):
+    """Every option, read on the real streams before `captured` redirects them: argparse prints --help and its errors
+    and then exits, and inside `captured` both went to a buffer nobody printed (the help exited 0 with no output, which
+    reads as a clean scan; a mistyped option exited 2 with no reason)."""
+
+    def exit(self, status: int = 0, message: str | None = None) -> None:  # --help: 0 would mean "scanned, clean"
+        if message:
+            self._print_message(message, sys.stderr)
+        raise SystemExit(2)
+
+    def error(self, message: str) -> None:
+        raise BadOptions(message)
+
+
+def options() -> Options:
+    parser = Options(prog="vuln_scan.py", description=__doc__.split("\n")[0], allow_abbrev=False,
+                     epilog="Exit codes: 0 clean, 1 Findings, 2 not scanned (also after --help or a wrong option), "
+                            "3 no Findings but a broken Accepted finding.")
+    parser.add_argument("--json", action="store_true", help="print one machine-readable object")
+    parser.add_argument("--force", action="store_true", help="scan now; never read or write the stored result")
+    parser.add_argument("--all-packages", action="store_true", help="also list every resolved package; implies --force")
+    parser.add_argument("--renotify", action="store_true", help="print the one-time notices again")
+    parser.add_argument("--issue-body", metavar="PREVIOUS_FILE", help="print the weekly CI issue body")
+    return parser
+
+
 def run_scan(argv: list[str] | None) -> int:
+    try:
+        options().parse_args(argv)
+    except BadOptions as error:
+        reason = f"bad option: {error}"
+        print(f"vuln-scan: not scanned: {reason}\n{options().format_usage().rstrip()}", file=sys.stderr)
+        if "--json" in (sys.argv[1:] if argv is None else argv):  # --json always prints one object (SKILL.md)
+            print(json.dumps({"status": "not_scanned", "reason": reason, "advisories": []}, indent=2))
+        return 2
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--all-packages", action="store_true")
