@@ -101,6 +101,7 @@ MEASURED_SECONDS = {
     "test_line_break_readers": 0.1,  # measured 2026-12-22, one run, 8 tests
     "test_code_regex": 0.5,  # measured 2026-12-22, one run, 6 tests
     "test_guard_config_variants": 35.0,  # measured 2026-12-22, one run, 8 tests (every file form and every Unicode space around a glob, a process each)
+    "test_grok_probe": 0.7,  # measured 2026-12-22, one run, 6 tests (a process per case)
 }
 TIMEOUT_FACTOR = 3
 
