@@ -1360,6 +1360,8 @@ def gate(number: str) -> str:
 
 
 def main(argv: list[str]) -> int:
+    if sys.stderr is None:  # a closed descriptor, pythonw: print(file=sys.stderr) would fall back to stdout
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
         stream.reconfigure(encoding="utf-8", errors="replace")
     if len(argv) != 2 or not argv[1].isdigit():

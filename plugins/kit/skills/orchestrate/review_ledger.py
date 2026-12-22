@@ -350,6 +350,8 @@ def run(argv: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
+    if sys.stderr is None:  # a closed descriptor, pythonw: print(file=sys.stderr) would fall back to stdout
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
         # a record line of other text must not crash the report on a cp1252 pipe
         stream.reconfigure(encoding="utf-8", errors="backslashreplace")

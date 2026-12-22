@@ -45,7 +45,6 @@ except ImportError:  # Python < 3.11
     tomllib = None  # type: ignore[assignment]
 
 MAX_ACCEPT_DAYS = 90
-PRUNE = {".git", "node_modules"}
 REPLAY_SECONDS = 24 * 3600
 STATE_NAME, LOCK_NAME, NOTIFIED_NAME = "vuln-scan.json", "vuln-scan.lock", "vuln-scan-notified.json"
 LOCK_WAIT_S = 2.0
@@ -83,17 +82,12 @@ def nested_configs(root: Path) -> list[str]:
     """Every osv-scanner.toml below the root, relative, forward slashes (the root's own file is not one)."""
     found = []
     for folder, dirs, files in os.walk(root):
-        # .git is never scanned; node_modules only when git ignores it, as osv-scanner does (a config in a node_modules
-        # git does not ignore is read by the scanner: it hid every Finding of a probe, osv-scanner 2.8.0)
-        dirs[:] = sorted(d for d in dirs if d != ".git" and not (d in PRUNE and git_ignores(root, Path(folder, d))))
+        # only .git is skipped: osv-scanner 2.8.0 reads a config in a node_modules that .git/info/exclude or
+        # core.excludesFile ignores (git says ignored, the scanner does not), so every folder is walked (fail closed)
+        dirs[:] = sorted(d for d in dirs if d != ".git")
         if Path(folder) != root:
             found += [Path(folder, f).relative_to(root).as_posix() for f in sorted(files) if is_config_name(f)]
     return found
-
-
-def git_ignores(root: Path, path: Path) -> bool:
-    """git ignores `path` (False outside a repository or when git cannot run: the folder is walked, fail closed)."""
-    return git_out(root, "check-ignore", "-q", "--", path.relative_to(root).as_posix()) is not None
 
 
 def is_config_name(name: str) -> bool:
@@ -824,12 +818,14 @@ PRINTED: list[int] = []  # the exit code of the result emit() printed; once prin
 
 def emit(stdout: str, stderr: str, code: int) -> int:
     sys.stdout.write(stdout)
+    PRINTED.append(code)  # the result is out: a failure writing the notes after it does not change the verdict
     sys.stderr.write(stderr)
-    PRINTED.append(code)
     return code
 
 
 def main(argv: list[str] | None = None) -> int:
+    if sys.stderr is None:  # a closed descriptor, pythonw: print(file=sys.stderr) would fall back to stdout
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     for stream in (s for s in (sys.stdout, sys.stderr) if s is not None):  # None: a closed descriptor, pythonw
         # a cp1252 pipe cannot write every name or date of a report (Vietnamese)
         stream.reconfigure(encoding="utf-8", errors="backslashreplace")

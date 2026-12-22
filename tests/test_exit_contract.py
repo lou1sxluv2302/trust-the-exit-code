@@ -177,6 +177,13 @@ class ExitContractTest(unittest.TestCase):
                     self.assertNotEqual(1, done.returncode, f"{relative} with sys.{stream} None: exit 1 (a verdict), "
                                         f"not 2. Reconfigure a stream only when it is not None, inside the catch-all.\n"
                                         f"{done.stderr.decode('cp1252', 'replace')[-400:]}")
+                    if stream == "stderr":  # vuln-stderr-none-printed-result (review of 7df5763): print(file=None) writes to
+                        # stdout, so the messages meant for stderr landed in the output a caller parses
+                        normal = subprocess.run([sys.executable, str(script), *(args)], cwd=tmp, env=env, capture_output=True,
+                                                timeout=120)
+                        self.assertEqual((normal.returncode, normal.stdout), (done.returncode, done.stdout),
+                                         f"{relative}: with no stderr its messages went to stdout; send them nowhere "
+                                         "(sys.stderr = open(os.devnull, 'w') when it is None)")
 
     def test_the_main_guard_is_found_in_every_spelling(self) -> None:
         for guard in ('if __name__ == "__main__":', "if __name__ == '__main__':", 'if __name__=="__main__":',

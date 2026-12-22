@@ -295,31 +295,35 @@ class NestedConfigNameTest(ScanCase):
 
 
 class NodeModulesConfigTest(ScanCase):
-    """vuln-nested-config-node-modules (review of 31de1fe): the walk for configs below the root skipped node_modules,
-    but osv-scanner reads a config there when git does not ignore the folder: `node_modules/x/osv-scanner.toml` with an
-    ignore override hid all 12 Findings of urllib3==1.23 (osv-scanner 2.8.0) while the script said clean. node_modules is
-    skipped only when git ignores it, as the scanner does."""
+    """vuln-nested-config-node-modules (reviews of 31de1fe and 7df5763): the walk for configs below the root skipped
+    node_modules, then skipped it when `git check-ignore` said so; but osv-scanner 2.8.0 reads a config in a node_modules
+    that only `.git/info/exclude` or `core.excludesFile` ignores (git: ignored, scanner: read), and it hid all 12 Findings
+    of urllib3==1.23 while the script said clean. Fail closed (owner, 2026-12-22): node_modules is always walked, so a config
+    there is exit 2 whatever ignores the folder (a package that ships one makes the scan "not scanned" until it is gone)."""
 
     def write(self) -> None:
         folder = self.h.repo / "node_modules" / "x"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "osv-scanner.toml").write_text('[[PackageOverrides]]\nname = "a"\nignore = true\n', encoding="utf-8")
 
-    def test_a_config_in_node_modules_git_does_not_ignore_is_refused(self) -> None:
+    def test_a_config_in_node_modules_is_refused_whatever_ignores_it(self) -> None:
         self.write()
-        for ignored in (False, True):
-            with self.subTest(git_repo=ignored):
-                if ignored:  # a repository without a .gitignore: git ignores nothing
-                    git_env.run_git("init", "-q", cwd=self.h.repo, check=True, capture_output=True)
+        code, report = self.scan_bytes(None)  # no repository
+        self.assertEqual(2, code, report)
+        git_env.run_git("init", "-q", cwd=self.h.repo, check=True, capture_output=True)
+        excludes = self.h.repo.parent / "global-excludes"
+        excludes.write_text("node_modules/\n", encoding="utf-8")
+        cases = [("no ignore", lambda: None),
+                 (".git/info/exclude", lambda: (self.h.repo / ".git" / "info").mkdir(exist_ok=True)
+                  or (self.h.repo / ".git" / "info" / "exclude").write_text("node_modules/\n", encoding="utf-8")),
+                 ("core.excludesFile", lambda: git_env.run_git("config", "core.excludesFile", str(excludes), cwd=self.h.repo,
+                                                               check=True, capture_output=True)),
+                 (".gitignore", lambda: (self.h.repo / ".gitignore").write_text("node_modules/\n", encoding="utf-8"))]
+        for label, add in cases:  # cumulative: each case adds one more source that ignores the folder
+            with self.subTest(ignored_by=label):
+                add()
                 code, report = self.scan_bytes(None)
                 self.assertEqual(2, code, report)
-
-    def test_a_config_in_a_node_modules_git_ignores_is_not_read(self) -> None:
-        self.write()
-        git_env.run_git("init", "-q", cwd=self.h.repo, check=True, capture_output=True)
-        (self.h.repo / ".gitignore").write_text("node_modules/\n", encoding="utf-8")
-        code, report = self.scan_bytes(None)
-        self.assertEqual(1, code, report)  # the scanner skips an ignored folder, so its config hides nothing
 
 
 class TextReportEncodingTest(ScanCase):
@@ -332,6 +336,23 @@ class TextReportEncodingTest(ScanCase):
         self.assertEqual(1, r.returncode, r.stderr)
         self.assertIn("GHSA-aaaa-aaaa-aaaa", r.stdout)
         self.assertNotIn("internal error", r.stderr)
+
+
+class MissingStderrTest(ScanCase):
+    def test_findings_with_no_stderr_are_one_json_object_and_exit_1(self) -> None:
+        # vuln-stderr-none-printed-result (review of 7df5763): emit wrote stdout, then raised on sys.stderr None before the
+        # result counted as printed; the catch-all's print(file=None) went to stdout: a second object, exit 2
+        wrapper = self.h.stubs / "no_stderr.py"
+        target = Path(stub_tools.SCRIPT).resolve()
+        wrapper.write_text(f"import runpy, sys\nsys.stderr = None\nsys.argv = [{str(target)!r}] + sys.argv[1:]\n"
+                           f"runpy.run_path({str(target)!r}, run_name='__main__')\n", encoding="utf-8")
+        saved, stub_tools.SCRIPT = stub_tools.SCRIPT, wrapper
+        try:
+            r = self.h.run_scan(advisory_data(), 1, "--json", "--force", env={"VULN_SCAN_KEV_SOURCE": str(self.h.stubs / "none.json")})
+        finally:
+            stub_tools.SCRIPT = saved
+        self.assertEqual(1, r.returncode, r.stdout[-600:])
+        self.assertEqual("findings", json.loads(r.stdout)["status"])
 
 
 class KevFileFormsTest(ScanCase):

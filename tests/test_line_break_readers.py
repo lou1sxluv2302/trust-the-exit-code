@@ -85,7 +85,10 @@ def text_open(node: ast.Call) -> bool:
     index = 1 if isinstance(node.func, ast.Name) else 0
     if mode is None and len(node.args) > index:
         mode = node.args[index]
-    return not (isinstance(mode, ast.Constant) and isinstance(mode.value, str) and "b" in mode.value)
+    if isinstance(mode, ast.Constant) and isinstance(mode.value, str):
+        # bytes, or a mode that only writes (linebreak-check-write-helper-fp, review of 7df5763), reads no text
+        return "b" not in mode.value and ("r" in mode.value or "+" in mode.value)
+    return True  # no mode (read) or one the check cannot see: counted, fail closed
 
 
 def text_read(node: ast.Call) -> bool:
@@ -209,6 +212,13 @@ class DetectorTest(unittest.TestCase):
             with self.subTest(helper=helper):
                 self.assertEqual(1, len(self.found("return read_file(path)", helper)))
         self.assertEqual([], self.found("return read_file(path)", "def read_file(path):\n    return path.read_bytes().decode()\n"))
+
+    def test_a_helper_that_only_writes_text_is_not_a_reader(self) -> None:
+        # linebreak-check-write-helper-fp (review of 7df5763)
+        for mode in ("'w'", "'a'", "'x'", "mode='w'"):
+            helper = f"def save(p, s):\n    with open(p, {mode}, encoding='utf-8') as fh:\n        fh.write(s)\n"
+            with self.subTest(mode=mode):
+                self.assertEqual([], self.found("save(path, 'x')\nreturn path.read_bytes()", helper))
 
     def test_byte_reads_and_newline_empty_are_not_found(self) -> None:
         for body in ("return path.read_bytes().decode('utf-8-sig')", "return open(path, 'rb').read()", "return path.open('rb').read()",
