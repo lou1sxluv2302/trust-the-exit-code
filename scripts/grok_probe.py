@@ -9,11 +9,12 @@ A dev-only tool for the Grok Build test rounds (docs/platforms/grok-round-a.md);
 
 `setup` writes, for the two surfaces:
   DIR/.cursor/hooks.json           Grok desktop: {"version": 1, "hooks": {"<camelCase event>": [{"command": ...}]}}
-                                   (shape and events: ref_plugins.md lines 314-345 of the Grok Build docs read 2026-12-22;
+                                   (shape and events: https://docs.grok.com/build/agents-window/reference/plugins, section "Hooks format", read 2026-12-22;
                                    the "version" key and the project path are from the PR #16 port, not tested)
-  DIR/.grok/hooks/kit-probe.json   Grok TUI: the TUI reads project hooks from `.grok/hooks/` and needs `/hooks-trust`
-                                   (tui_plugins.md lines 54-57). The file format is on a docs page not read yet, so this
-                                   file reuses the desktop shape as a GUESS; round A records whether the TUI accepts it.
+  DIR/.grok/hooks/kit-probe.json   Grok TUI: {"hooks": {"<PascalCase event>": [{"hooks": [{"type": "command", "command": ...}]}]}}
+                                   (https://docs.grok.com/build/features/hooks, sections "Configuration" and "Events", read
+                                   2026-12-22). Project hooks need `/hooks-trust`. The TUI also reads `.cursor/hooks.json`,
+                                   so one action may log under both surfaces: that is one of the things round A records.
 The hook command is `python <this file> log ...`, so `python` must be on the PATH of the hook's shell.
 
 `log` never blocks the session: it exits 0 whatever happens (a hook that exits 2 blocks in Claude Code; whether Grok
@@ -37,7 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-# Events of the Grok desktop hooks reference (ref_plugins.md lines 343-345): agent hooks, then Tab and app hooks.
+# Events of the Grok desktop hooks reference (https://docs.grok.com/build/agents-window/reference/plugins, "Available hook events"): agent hooks, then Tab and app hooks.
 EVENTS = (
     "sessionStart", "sessionEnd", "preToolUse", "postToolUse", "postToolUseFailure", "subagentStart", "subagentStop",
     "beforeShellExecution", "afterShellExecution", "beforeMCPExecution", "afterMCPExecution", "beforeReadFile",
@@ -162,10 +163,21 @@ def log_main(args: list[str]) -> int:
     return 0
 
 
+# Events of the TUI hooks page (https://docs.grok.com/build/features/hooks, "Events").
+TUI_EVENTS = (
+    "SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
+    "PermissionDenied", "Stop", "StopFailure", "Notification", "SubagentStart", "SubagentStop", "PreCompact", "PostCompact",
+)
+
+
+def hook_command(surface: str, event: str, script: Path, log: Path) -> str:
+    return f'python "{script}" log --surface {surface} --event {event} --log "{log}"'
+
+
 def hook_config(surface: str, script: Path, log: Path) -> dict[str, object]:
-    def command(event: str) -> str:
-        return f'python "{script}" log --surface {surface} --event {event} --log "{log}"'
-    return {"version": 1, "hooks": {event: [{"command": command(event)}] for event in EVENTS}}
+    if surface == "tui":
+        return {"hooks": {event: [{"hooks": [{"type": "command", "command": hook_command(surface, event, script, log)}]}] for event in TUI_EVENTS}}
+    return {"version": 1, "hooks": {event: [{"command": hook_command(surface, event, script, log)}] for event in EVENTS}}
 
 
 def setup_main(args: list[str]) -> int:
@@ -181,7 +193,7 @@ def setup_main(args: list[str]) -> int:
         path.write_text(json.dumps(hook_config(surface, script, log), indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {path}")
     print(f"each hook call appends one redacted line to {log}")
-    print("TUI: run /hooks-trust in the project before the first prompt (tui_plugins.md line 57).")
+    print("TUI: run /hooks-trust in the project before the first prompt (https://docs.grok.com/build/features/hooks, section Configuration).")
     return 0
 
 

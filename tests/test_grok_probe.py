@@ -119,13 +119,21 @@ class GrokProbeSetupTest(unittest.TestCase):
             project = Path(tmp) / "throwaway"
             result = run_probe(["setup", str(project)], b"", Path(tmp))
             self.assertEqual(result.returncode, 0, result.stderr)
-            for relative, surface in ((".cursor/hooks.json", "desktop"), (".grok/hooks/kit-probe.json", "tui")):
-                config = json.loads((project / relative).read_text(encoding="utf-8"))
-                self.assertEqual(config["version"], 1)
-                for event in ("preToolUse", "beforeReadFile", "afterFileEdit", "stop"):
-                    (hook,) = config["hooks"][event]
-                    self.assertIn(f"--surface {surface} --event {event}", hook["command"])
-                    self.assertIn(" log ", hook["command"])
+            config = json.loads((project / ".cursor/hooks.json").read_text(encoding="utf-8"))
+            self.assertEqual(config["version"], 1)
+            for event in ("preToolUse", "beforeReadFile", "afterFileEdit", "stop"):
+                (hook,) = config["hooks"][event]
+                self.assertIn(f"--surface desktop --event {event}", hook["command"])
+                self.assertIn(" log ", hook["command"])
+            # The TUI file has the shape its page documents: PascalCase event, a list of {matcher?, hooks: [{type, command}]}.
+            tui = json.loads((project / ".grok/hooks/kit-probe.json").read_text(encoding="utf-8"))
+            self.assertNotIn("version", tui)
+            for event in ("PreToolUse", "PostToolUse", "Stop", "SubagentStop", "SessionStart"):
+                (group,) = tui["hooks"][event]
+                (hook,) = group["hooks"]
+                self.assertEqual(hook["type"], "command")
+                self.assertIn(f"--surface tui --event {event}", hook["command"])
+                self.assertIn(" log ", hook["command"])
 
 
 if __name__ == "__main__":

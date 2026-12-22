@@ -1187,7 +1187,7 @@ def check_no_merge(kit: Kit) -> list[Finding]:
 # manifest repeats name, version and description of the Claude one; its `agents` field is the list of agents that
 # `docs/platforms/grok-agents.json` ships (a manifest field replaces folder discovery in Grok Build, so an agent missing
 # here is not loaded); the marketplace entry carries no `agents` field, since it would merge with the manifest (Grok
-# Build plugins reference, ref_plugins.md lines 485 and 495); and no text Grok loads sends a session to an agent that
+# Build plugins reference, https://docs.grok.com/build/agents-window/reference/plugins); and no text Grok loads sends a session to an agent that
 # is not shipped. Applies only once `plugins/kit/.cursor-plugin/plugin.json` exists.
 GROK_MANIFEST = Path("plugins/kit/.cursor-plugin/plugin.json")
 GROK_MARKETPLACE = Path(".cursor-plugin/marketplace.json")
