@@ -3,7 +3,9 @@
 
     python vuln_scan.py [--json] [--force] [--all-packages] [--renotify] [--issue-body PREVIOUS_FILE]
 
-Exit 0 clean, 1 Findings, 2 not scanned (an unexpected error too; with --json it still prints the not_scanned object), 3 no Findings but a broken Accepted finding. Python 3.11+, standard library only.
+Exit 0 clean, 1 Findings, 2 not scanned (an unexpected error too; with --json it still prints the not_scanned object; an
+error after the result was printed, in the session notices, keeps that result and its code and is said on stderr), 3 no
+Findings but a broken Accepted finding. Python 3.11+, standard library only.
 
 Without --force the script scans at most once a day: inside the git common directory it keeps the last result with a
 fingerprint (HEAD, hash of every file the scanner listed as a source, hash of the root osv-scanner.toml, UTC date) and
@@ -756,9 +758,14 @@ def captured(argv: list[str], all_packages: bool, sources: list[str]) -> tuple[i
     return code, out.getvalue(), err.getvalue()
 
 
-def emit(stdout: str, stderr: str) -> None:
+PRINTED: list[int] = []  # the exit code of the result emit() printed; once printed, it is the run's verdict
+
+
+def emit(stdout: str, stderr: str, code: int) -> int:
     sys.stdout.write(stdout)
     sys.stderr.write(stderr)
+    PRINTED.append(code)
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -766,6 +773,9 @@ def main(argv: list[str] | None = None) -> int:
         return run_scan(argv)
     except Exception as error:  # 1 means "Findings": an unexpected failure must never look like that (tests/test_exit_contract.py)
         reason = f"{type(error).__name__}: {error}".encode("ascii", "backslashreplace").decode("ascii")
+        if PRINTED:  # the result is out (the notices run after it): it stands, and --json stays one object
+            print(f"vuln-scan: internal error after the result was printed: {reason}", file=sys.stderr)
+            return PRINTED[-1]
         print(f"vuln-scan: not scanned: internal error: {reason}", file=sys.stderr)
         if "--json" in (sys.argv[1:] if argv is None else argv):  # --json always prints one object (SKILL.md)
             sys.stdout.reconfigure(errors="backslashreplace")
@@ -783,8 +793,7 @@ def run_scan(argv: list[str] | None) -> int:
     common = git_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if opts.force or opts.all_packages or any(a.split("=")[0] == "--issue-body" for a in rest) or not common:
         code, out, err = captured(rest, opts.all_packages, [])
-        emit(out, err)
-        return code
+        return emit(out, err, code)
     state_dir = Path(common)
     mode = "json" if "--json" in rest else "text"
     try:
@@ -811,8 +820,7 @@ def locked_run(root: Path, state_dir: Path, rest: list[str], mode: str, renotify
     entry = (state.get("modes") or {}).get(mode) if isinstance(state.get("modes"), dict) else None
     if (isinstance(entry, dict) and fingerprint(root, old_sources) == old
             and 0 <= time.time() - float(entry.get("at", 0)) < REPLAY_SECONDS):
-        emit(entry.get("stdout", ""), entry.get("stderr", ""))
-        return int(entry.get("code", 2))
+        return emit(entry.get("stdout", ""), entry.get("stderr", ""), int(entry.get("code", 2)))
     sources: list[str] = []
     code, out, err = captured(rest, False, sources)
     if code == 2:
@@ -823,14 +831,12 @@ def locked_run(root: Path, state_dir: Path, rest: list[str], mode: str, renotify
             return 2
         if mode == "json":
             notify_once(state_dir, key, renotify)
-        emit(out, err)
-        return 2
+        return emit(out, err, 2)
     new = fingerprint(root, sources)
     modes = state.get("modes") if isinstance(state.get("modes"), dict) and old == new else {}
     modes[mode] = {"at": time.time(), "code": code, "stdout": out, "stderr": err}
     write_json(state_dir / STATE_NAME, {"fingerprint": new, "modes": modes})
-    emit(out, err)
-    return code
+    return emit(out, err, code)
 
 
 if __name__ == "__main__":

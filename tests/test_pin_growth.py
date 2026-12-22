@@ -49,7 +49,7 @@ class PinGrowthTest(unittest.TestCase):
     def test_selftest_of_a_fully_ignored_output_is_not_quadratic(self) -> None:
         # every byte covered by --ignore: selftest has no byte to flip. At 580a26a it still tried every position, each
         # try copying and comparing the whole output (n tries of n bytes). Now it does no work per byte, so its time is the
-        # fixed start-up and the bound is below linear (2.5 at 4 times the size; 580a26a measures 4.3, 5 ms per byte)
+        # fixed start-up and the bound is below linear (2.5 at 4 times the size; 580a26a measured 4.3 to 10.7 across runs, 5 ms per byte)
         def make(n: int):
             tmp = tempfile.TemporaryDirectory(prefix="kit-pin-growth-", ignore_cleanup_errors=True)
             self.addCleanup(tmp.cleanup)

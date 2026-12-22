@@ -16,9 +16,9 @@ fails naming the file otherwise. Forked skills (upstream.json) are not read.
 the key): against 580a26a and 334d31e of pin.py and 334d31e of review_ledger.py the matching case fails, at HEAD all pass."""
 from __future__ import annotations
 
+import ast
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -74,9 +74,27 @@ def scripts_with_a_main_guard() -> set[str]:
         relative = path.relative_to(SKILLS)
         if relative.parts[0] in forked or "__pycache__" in relative.parts:
             continue
-        if re.search(r'^if __name__ == "__main__":', path.read_text(encoding="utf-8"), re.MULTILINE):
+        if has_main_guard(path.read_text(encoding="utf-8")):
             found.add(relative.as_posix())
     return found
+
+
+def has_main_guard(source: str) -> bool:
+    """A module-level `if` comparing `__name__` with "__main__", in any spelling: quotes, spacing and operand order are
+    sibling forms of one guard (a line regex for the double-quoted form missed the other three, review of ccc51ac)."""
+    def is_name(node: ast.AST) -> bool:
+        return isinstance(node, ast.Name) and node.id == "__name__"
+
+    def is_main(node: ast.AST) -> bool:
+        return isinstance(node, ast.Constant) and node.value == "__main__"
+
+    for node in ast.parse(source).body:
+        test = node.test if isinstance(node, ast.If) else None
+        if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq):
+            left, right = test.left, test.comparators[0]
+            if (is_name(left) and is_main(right)) or (is_main(left) and is_name(right)):
+                return True
+    return False
 
 
 class ExitContractTest(unittest.TestCase):
@@ -112,6 +130,39 @@ class ExitContractTest(unittest.TestCase):
             self.assertEqual("not_scanned", out["status"])
             self.assertEqual([], out["advisories"])
             self.assertRegex(out["reason"], r"^internal error: \w+Error: ")
+
+    def test_vuln_scan_keeps_its_printed_result_when_a_later_step_raises(self) -> None:
+        # vuln-json-double-object (review of ccc51ac): the project notices run after the result is printed; an exception
+        # there printed a second, not_scanned object (stdout no longer one JSON document) and turned Findings into exit 2.
+        relative = "vuln-scan/vuln_scan.py"
+        runner = (RUNNER.split("def boom")[0]
+                  + "result = json.dumps({'status': 'findings', 'advisories': [{'id': 'GHSA-x'}]}, indent=2) + '\\n'\n"
+                  + "module.captured = lambda rest, all_packages, sources: (1, result, '')\n"
+                  + "def boom(*a, **k):\n    raise PermissionError('denied \\u65e5')\n"
+                  + "setattr(module, patched, boom)\nsys.exit(module.main(args))\n")
+        for mode in (["--json"], []):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
+                git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
+                script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+                env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+                for run in ("scan", "replay"):
+                    done = subprocess.run([sys.executable, "-c", runner, str(script), "project_notices", json.dumps(mode), "argv"],
+                                          cwd=tmp, env=env, capture_output=True, timeout=120)
+                    err = done.stderr.decode("cp1252", "replace")
+                    self.assertEqual(1, done.returncode, f"{run}: the printed result (Findings, exit 1) must stand: {err[-400:]}")
+                    self.assertEqual("findings", json.loads(done.stdout.decode("cp1252"))["status"], run)
+                    self.assertNotIn("Traceback", err, run)
+                    self.assertIn("PermissionError", err, run)
+
+    def test_the_main_guard_is_found_in_every_spelling(self) -> None:
+        for guard in ('if __name__ == "__main__":', "if __name__ == '__main__':", 'if __name__=="__main__":',
+                      'if "__main__" == __name__:', "if (__name__ == '__main__'):"):
+            with self.subTest(guard=guard):
+                self.assertTrue(has_main_guard(f"import sys\n{guard}\n    sys.exit(0)\n"))
+        for other in ('if __name__ != "__main__":\n    pass\n', 'x = "if __name__ == \'__main__\':"\n',
+                      'def f():\n    if __name__ == "__main__":\n        pass\n'):
+            with self.subTest(other=other):
+                self.assertFalse(has_main_guard(other))
 
     def test_every_script_with_a_main_guard_is_classified(self) -> None:
         found = scripts_with_a_main_guard()
