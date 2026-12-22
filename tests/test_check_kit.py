@@ -1089,6 +1089,103 @@ class FrontmatterTest(unittest.TestCase):
         self.assertEqual(fm, {"name": "a", "description": "x: y", "skills": ["s1", "kit:s2"]})
 
 
+class GrokManifestTest(unittest.TestCase):
+    """Rule R4: the Grok Build manifest, the ship table and the marketplace entry agree with the Claude manifest and the agents."""
+
+    CLAUDE = {"name": "kit", "version": "1.0.0", "description": "Desc."}
+    GROK = {"name": "kit", "version": "1.0.0", "description": "Desc.", "skills": "./skills/", "agents": ["./agents/probe.md"]}
+    TABLE = {"probe": {"ship": True}}
+    MARKET = {"name": "m", "owner": {"name": "o"}, "plugins": [{"name": "kit", "source": "./plugins/kit"}]}
+
+    def setUp(self) -> None:
+        self.repo = Repo()
+        self.put("plugins/kit/.claude-plugin/plugin.json", self.CLAUDE)
+        self.put("plugins/kit/.cursor-plugin/plugin.json", self.GROK)
+        self.put("docs/platforms/grok-agents.json", self.TABLE)
+        self.put(".cursor-plugin/marketplace.json", self.MARKET)
+
+    def tearDown(self) -> None:
+        self.repo.close()
+
+    def put(self, rel: str, data: object) -> None:
+        self.repo.write(rel, json.dumps(data))
+
+    def assertFailsWith(self, fragment: str) -> None:
+        errors = self.repo.errors()
+        self.assertTrue(any(fragment in e for e in errors), f"expected an error containing {fragment!r}, got {errors}")
+
+    def test_consistent_layout_passes(self) -> None:
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_no_grok_manifest_means_no_rule(self) -> None:
+        (self.repo.root / "plugins/kit/.cursor-plugin/plugin.json").unlink()
+        (self.repo.root / "docs/platforms/grok-agents.json").unlink()
+        self.assertEqual(self.repo.errors(), [])
+
+    def test_a_version_that_differs_fails(self) -> None:
+        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "version": "0.9.0"})
+        self.assertFailsWith("'version' is '0.9.0' but the Claude manifest has '1.0.0'")
+
+    def test_a_description_that_differs_fails(self) -> None:
+        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "description": "Other."})
+        self.assertFailsWith("'description' is")
+
+    def test_a_name_that_differs_fails(self) -> None:
+        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "name": "other"})
+        self.assertFailsWith("'name' is 'other'")
+
+    def test_a_missing_ship_table_fails(self) -> None:
+        (self.repo.root / "docs/platforms/grok-agents.json").unlink()
+        self.assertFailsWith("docs/platforms/grok-agents.json is missing")
+
+    def test_an_agent_without_a_ship_entry_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/extra.md", GOOD_AGENT.format(name="extra"))
+        self.assertFailsWith("agent 'extra' has no entry in docs/platforms/grok-agents.json")
+
+    def test_a_ship_entry_without_an_agent_fails(self) -> None:
+        self.put("docs/platforms/grok-agents.json", {**self.TABLE, "ghost": {"ship": True}})
+        self.assertFailsWith("entry 'ghost' has no file in plugins/kit/agents")
+
+    def test_ship_false_without_a_reason_fails(self) -> None:
+        self.put("docs/platforms/grok-agents.json", {"probe": {"ship": False}})
+        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "agents": []})
+        self.assertFailsWith("ship false needs a non-empty \"reason\"")
+
+    def test_a_manifest_list_with_an_unshipped_agent_fails(self) -> None:
+        self.put("docs/platforms/grok-agents.json", {"probe": {"ship": False, "reason": "unsafe without a tool limit"}})
+        self.assertFailsWith("'agents' lists ./agents/probe.md but its ship entry is false")
+
+    def test_a_manifest_list_missing_a_shipped_agent_fails(self) -> None:
+        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "agents": []})
+        self.assertFailsWith("'agents' is missing ./agents/probe.md")
+
+    def test_a_manifest_agents_path_that_does_not_exist_fails(self) -> None:
+        self.put("plugins/kit/.cursor-plugin/plugin.json", {**self.GROK, "agents": ["./agents/probe.md", "./agents/gone.md"]})
+        self.assertFailsWith("'agents' path ./agents/gone.md does not exist")
+
+    def test_agents_in_the_marketplace_entry_fail(self) -> None:
+        entry = {"name": "kit", "source": "./plugins/kit", "agents": ["./agents/probe.md"]}
+        self.put(".cursor-plugin/marketplace.json", {**self.MARKET, "plugins": [entry]})
+        self.assertFailsWith("marketplace entry 'kit' has an 'agents' field")
+
+    def test_a_skill_naming_an_unshipped_agent_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/risky.md", GOOD_AGENT.format(name="risky"))
+        self.put("docs/platforms/grok-agents.json", {**self.TABLE, "risky": {"ship": False, "reason": "no write limit in Grok"}})
+        self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha") + "Hand off to kit:risky.\n")
+        self.assertFailsWith("names kit:risky, which is not shipped to Grok Build")
+
+    def test_a_shipped_agent_naming_an_unshipped_agent_fails(self) -> None:
+        self.repo.write("plugins/kit/agents/risky.md", GOOD_AGENT.format(name="risky"))
+        self.put("docs/platforms/grok-agents.json", {**self.TABLE, "risky": {"ship": False, "reason": "no write limit in Grok"}})
+        self.repo.write("plugins/kit/agents/probe.md", GOOD_AGENT.format(name="probe") + "Ask kit:risky.\n")
+        self.assertFailsWith("plugins/kit/agents/probe.md: names kit:risky")
+
+    def test_an_unshipped_agent_naming_itself_or_another_unshipped_one_passes(self) -> None:
+        self.repo.write("plugins/kit/agents/risky.md", GOOD_AGENT.format(name="risky") + "Same as kit:risky.\n")
+        self.put("docs/platforms/grok-agents.json", {**self.TABLE, "risky": {"ship": False, "reason": "no write limit in Grok"}})
+        self.assertEqual(self.repo.errors(), [])
+
+
 class RealRepoTest(unittest.TestCase):
     def test_this_repo_passes(self) -> None:
         root = Path(__file__).resolve().parents[1]

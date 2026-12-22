@@ -1175,6 +1175,94 @@ def check_no_merge(kit: Kit) -> list[Finding]:
     return out
 
 
+# R4: Claude Code and Grok Build read the same skills and agents from two manifests. They must not drift: the Grok
+# manifest repeats name, version and description of the Claude one; its `agents` field is the list of agents that
+# `docs/platforms/grok-agents.json` ships (a manifest field replaces folder discovery in Grok Build, so an agent missing
+# here is not loaded); the marketplace entry carries no `agents` field, since it would merge with the manifest (Grok
+# Build plugins reference, ref_plugins.md lines 485 and 495); and no text Grok loads sends a session to an agent that
+# is not shipped. Applies only once `plugins/kit/.cursor-plugin/plugin.json` exists.
+GROK_MANIFEST = Path("plugins/kit/.cursor-plugin/plugin.json")
+GROK_MARKETPLACE = Path(".cursor-plugin/marketplace.json")
+GROK_TABLE = Path("docs/platforms/grok-agents.json")
+
+
+def _read_json_object(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def check_grok_manifest(kit: Kit) -> list[Finding]:
+    root = kit.root
+    manifest_path = root / GROK_MANIFEST
+    if not manifest_path.exists():
+        return []
+    manifest_rel = GROK_MANIFEST.as_posix()
+    out: list[Finding] = []
+    manifest = _read_json_object(manifest_path)
+    if manifest is None:
+        return [Finding("ERROR", manifest_rel, "is not a JSON object; fix the JSON")]
+    claude = _read_json_object(kit.plugin / ".claude-plugin" / "plugin.json") or {}
+    for key in ("name", "version", "description"):
+        if manifest.get(key) != claude.get(key):
+            out.append(Finding("ERROR", manifest_rel, f"'{key}' is {manifest.get(key)!r} but the Claude manifest has {claude.get(key)!r}; copy it from plugins/kit/.claude-plugin/plugin.json"))
+
+    table_rel = GROK_TABLE.as_posix()
+    table = _read_json_object(root / GROK_TABLE)
+    if table is None:
+        out.append(Finding("ERROR", table_rel, f"{table_rel} is missing or not a JSON object; add one entry per agent: {{\"<agent>\": {{\"ship\": true}}}} or {{\"ship\": false, \"reason\": \"...\"}}"))
+        return out
+    shipped: set[str] = set()
+    for name in sorted(kit.agent_names):
+        if name not in table:
+            out.append(Finding("ERROR", table_rel, f"agent '{name}' has no entry in {table_rel}; add {{\"ship\": true}} or {{\"ship\": false, \"reason\": \"...\"}}"))
+    for name, entry in sorted(table.items()):
+        if name not in kit.agent_names:
+            out.append(Finding("ERROR", table_rel, f"entry '{name}' has no file in plugins/kit/agents; remove the entry"))
+            continue
+        ship = entry.get("ship") if isinstance(entry, dict) else None
+        if ship is True:
+            shipped.add(name)
+        elif ship is False:
+            reason = entry.get("reason")
+            if not (isinstance(reason, str) and reason.strip()):
+                out.append(Finding("ERROR", table_rel, f"entry '{name}': ship false needs a non-empty \"reason\""))
+        else:
+            out.append(Finding("ERROR", table_rel, f"entry '{name}': \"ship\" must be true or false"))
+
+    listed = manifest.get("agents")
+    listed = [listed] if isinstance(listed, str) else listed
+    if not isinstance(listed, list) or not all(isinstance(item, str) for item in listed):
+        out.append(Finding("ERROR", manifest_rel, "'agents' must be a list of paths such as \"./agents/<name>.md\", one per shipped agent"))
+        listed = []
+    expected = {f"./agents/{name}.md": name for name in shipped}
+    for item in listed:
+        if not (kit.plugin / item).is_file():
+            out.append(Finding("ERROR", manifest_rel, f"'agents' path {item} does not exist; remove it or fix the path"))
+        name = Path(item).stem
+        if name in kit.agent_names and name not in shipped and table.get(name) is not None:
+            out.append(Finding("ERROR", manifest_rel, f"'agents' lists {item} but its ship entry is false; remove it from the list or set ship true"))
+    for item in sorted(expected):
+        if item not in listed:
+            out.append(Finding("ERROR", manifest_rel, f"'agents' is missing {item}, which {table_rel} ships; add it, since a manifest field replaces folder discovery"))
+
+    market = _read_json_object(root / GROK_MARKETPLACE)
+    for entry in (market or {}).get("plugins", []) if isinstance((market or {}).get("plugins", []), list) else []:
+        if isinstance(entry, dict) and entry.get("name") == PLUGIN_NAME and "agents" in entry:
+            out.append(Finding("ERROR", GROK_MARKETPLACE.as_posix(), f"marketplace entry '{PLUGIN_NAME}' has an 'agents' field; remove it, it merges with the plugin manifest's list"))
+
+    unshipped = sorted(kit.agent_names - shipped)
+    if unshipped:
+        texts = [a.path for a in kit.agents if a.name in shipped]
+        texts += sorted((kit.plugin / "skills").rglob("*.md")) if (kit.plugin / "skills").exists() else []
+        for path in texts:
+            for name in sorted(set(KIT_REF_RE.findall(path.read_text(encoding="utf-8"))) & set(unshipped)):
+                out.append(Finding("ERROR", _rel(root, path), f"names {PLUGIN_NAME}:{name}, which is not shipped to Grok Build ({table_rel}); drop the reference or ship the agent"))
+    return out
+
+
 # One ordered list: adding a rule is one function taking the Kit plus one entry here.
 RULES = [
     check_json,
@@ -1191,6 +1279,7 @@ RULES = [
     check_prose_lint,
     check_worktree_checkout,
     check_no_merge,
+    check_grok_manifest,
 ]
 
 
