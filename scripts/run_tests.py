@@ -72,7 +72,6 @@ ALLOWED_SKIPS = {
         "Volume GUID paths only exist on Windows",  # tests/test_guard_hook.py
         "directory junctions are Windows-only",  # tests/test_kickoff_stage.py
         "the cmd fallback only exists on Windows",  # tests/test_merge_gate.py
-        "8.3 short names only exist on Windows",  # tests/test_grok_probe.py
     },
     "win32": {
         "on Windows //?/ is the extended-length prefix",  # tests/test_guard_hook.py
@@ -97,13 +96,12 @@ MEASURED_SECONDS = {
     "test_exit_contract": 0.6,  # measured 2026-12-21, one run, 2 tests
     "test_pin_growth": 1.4,  # measured 2026-12-21, one run, 2 tests (a quadratic pin.py takes minutes here: 580a26a 165 s)
     "test_vuln_scan_variants": 60.0,  # measured 2026-12-22, one run, 15 tests (53.6 s and 95.2 s in two serial runs on the owner's machine, 20 s against a parent copy)
-    "test_grok_probe": 9.5,  # measured 2026-12-22, one run, 24 tests (a process per payload, growth timing)
+    "test_grok_probe": 10.3,  # measured 2026-12-22, 3 runs (10.5, 10.3, 10.2 s, two of them with failures), 28 tests (a process per payload, growth timing)
     "test_behaviour_pin": 24.0,  # measured 2026-12-21, one run, 34 tests
     "test_vuln_scan_config_readings": 20.0,  # measured 2026-12-22, 3 runs (19.5, 20.5, 21.1 s), 4 tests (a process per honoured variant)
     "test_line_break_readers": 0.1,  # measured 2026-12-22, one run, 8 tests
     "test_code_regex": 0.5,  # measured 2026-12-22, one run, 6 tests
     "test_guard_config_variants": 35.0,  # measured 2026-12-22, one run, 8 tests (every file form and every Unicode space around a glob, a process each)
-    "test_grok_probe": 0.7,  # measured 2026-12-22, one run, 6 tests (a process per case)
     "test_grok_round_a": 0.2,  # measured 2026-12-22, one run, 3 tests
     "test_claude_md_shas": 1.4,  # measured 2026-12-22, one run, 3 tests (git runs)
 }

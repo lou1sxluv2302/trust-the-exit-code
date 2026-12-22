@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Record what Grok Build really sends to a hook, with personal data removed before anything is written.
+"""Record the SHAPE of what Grok Build sends to a hook, never its values.
 
 A dev-only tool for the Grok Build test rounds (docs/platforms/grok-round-a.md); it is not part of the plugin.
 
     python scripts/grok_probe.py setup DIR [--force]
                                     make a throwaway project in DIR whose hook configs call `log` on every event
     python scripts/grok_probe.py log [--source S] [--event E] [--log FILE]
-                                    a hook: read the payload on stdin, append one redacted JSON line to FILE
+                                    a hook: read the payload on stdin, append one JSON line to FILE
 
 `setup` writes, one file per config source (the TUI also reads `.cursor/hooks.json`, so one action may log under both
 sources: that is one of the things round A records, and `--source` in each command says which file fired it):
@@ -18,46 +18,53 @@ sources: that is one of the things round A records, and `--source` in each comma
                                    (https://docs.grok.com/build/features/hooks, "Configuration" and "Events", read
                                    2026-12-22; project hooks need `/hooks-trust`)
 A hook run from `.claude/settings.json` is added by hand (probe P3) with `--source claude-settings`.
-`setup` refuses to overwrite a hook file without `--force`, refuses a `.cursor`, `.grok` or `.claude` folder that is a
-symlink, a junction or resolves outside DIR, and turns a file error into exit 2 with a message.
+`setup` refuses to overwrite a hook file without `--force`, refuses to write through a hard link (a file with more than
+one link) even with it, refuses a `.cursor`, `.grok` or `.claude` folder that is a symlink, a junction or resolves
+outside DIR, and turns a file error into exit 2 with a message.
 The hook command is `python <this file> log ...`, so `python` must be on the PATH of the hook's shell.
 
-`log` never blocks the session: it exits 0 whatever happens, unknown arguments included (a hook that exits 2 blocks in
-Claude Code; whether Grok treats a non-zero exit the same is unknown, so the probe never tries). It reads stdin with a
-deadline of STDIN_SECONDS (the TUI kills a PreToolUse hook after 5 s, https://docs.grok.com/build/features/hooks,
-"Configuration"); a payload not finished by then is logged as read, with "stdin_complete": false. What it writes, per
-call, one JSON object: source, event, utc time, platform, redacted cwd, the byte count of stdin, the redacted stdin,
-the top-level payload key names and their style (`hookEventName` camelCase, `hook_event_name` snake_case), the
-environment (for each name in ENV_NAMES whether it is set, plus every other variable starting with GROK_, CURSOR_ or
-CLAUDE_; a variable whose name suggests a secret is recorded as set with no value) and whether SHELL, ComSpec and
-PSModulePath are set (which shell runs the hook).
+What `log` writes, and what it does not. It records the shape of the event and no value of it, so the file holds nothing
+personal and can be sent as it is. One call writes one line, one JSON object, ASCII only, whatever stdin held:
+  source, event      the `--source` and `--event` arguments, only when they are names (NAME below), else `<name len=N>`
+  utc, platform      the time and `sys.platform`
+  cwd                the shape of the hook's working directory (a string shape, below)
+  stdin_bytes        the true byte count of stdin, also beyond the 1 MB the probe keeps; stdin_capped says it was cut
+  stdin_complete     false when stdin was not at its end after 3 s (the TUI kills a PreToolUse hook after 5 s,
+                     https://docs.grok.com/build/features/hooks, "Configuration"); the call then ends without waiting
+  encoding           utf-8, utf-8-sig, utf-16-le/be or utf-32-le/be (by byte order mark only), or `undecodable`: bytes that
+                     are not valid UTF-8 and have no mark; only the byte count is logged then
+  payload_event, payload_tool
+                     the payload's `hook_event_name` / `hookEventName` and `tool_name` / `toolName`, only when they are
+                     names, else `<name len=N>`
+  key_style, top_keys
+                     which spelling of the event key is used (`hookEventName`, `hook_event_name`, both, none) and the
+                     top-level keys
+  shape              the payload with every value replaced by its shape: a string by {"str": length, "path": "abs-win" |
+                     "abs-posix" | "unc" | "rel" | null, "sep": "\\" | "/" | null} (path and sep tell whether a file path is
+                     absolute or relative and which separator it uses), a number by "int" or "float", true, false and
+                     null as they are, an array by {"array": length, "first": shapes of the first 3 items}, an object by
+                     its keys with their shapes. A key that is not an identifier (KEY below) becomes `<key N>`, N its
+                     position, so a path or an address used as a key is never written. Depth is cut at 8 levels and the
+                     count of nodes at 2000, and `truncated` says so. A body that is not JSON is {"not_json": length}.
+  env                the names, never the values, of the variables starting with GROK_, CURSOR_ or CLAUDE_
+  shell_env          whether SHELL, ComSpec and PSModulePath are set (which shell runs the hook)
+A string value is never written, with the two exceptions above (event and tool name, which a matcher needs) and only when
+they have the form of a name.
 
-Redaction. Stdin is decoded (UTF-8, UTF-16 or UTF-32 by BOM or by the NUL-byte pattern; undecodable input is logged as
-{"undecodable": <byte count>} and nothing else). When it parses as JSON, the string values are redacted and the keys,
-the event and the source are not; the result is serialised again. A text that is not JSON is redacted whole. Before
-matching, each text is decoded to a fixed point (NFKC, `\\uXXXX` escapes, percent encoding, up to 5 rounds), so an escaped
-or repeatedly encoded secret cannot hide; the logged text is the decoded one. Removed: email addresses (internationalised
-ones too), the home directory in every spelling (plain, other slash, doubled backslash, /c/..., /mnt/c/..., the Windows 8.3 short
-form), a name of the form `<first 6 characters of the user name, upper case>~<digits>`, the user name where it stands as a
-word or path segment (never inside a longer word), `scheme://user:pass@` userinfo, `Bearer <token>`, JWTs, prefixed
-tokens (sk-, ghp_, ...), and any run of 32 or more of [A-Za-z0-9+/_-] that is all hex or holds a digit, a lower and an
-upper case letter. Every pattern is linear in the input: runs are matched once and judged in Python, and the email,
-userinfo and Bearer scans walk a bounded window around each marker, so a 1 MB payload of one repeated character takes
-well under a second (tests/test_grok_probe.py measures growth with tests/growth.py).
+`log` never blocks the session: it exits 0 whatever happens, unknown arguments, closed output streams and an unwritable
+log included (a hook that exits 2 blocks in Claude Code; whether Grok treats a non-zero exit the same is unknown, so the
+probe never tries). Every step is linear in the input, and the shaper visits at most 2000 nodes.
 """
 from __future__ import annotations
 
-import getpass
 import json
 import os
 import re
 import stat
 import sys
 import threading
-import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import unquote
 
 # Events of the Grok desktop hooks reference (https://docs.grok.com/build/agents-window/reference/plugins, "Available hook events"): agent hooks, then Tab and app hooks.
 EVENTS = (
@@ -72,225 +79,84 @@ TUI_EVENTS = (
     "PermissionDenied", "Stop", "StopFailure", "Notification", "SubagentStart", "SubagentStop", "PreCompact", "PostCompact",
 )
 SOURCES = {"cursor-hooks": ".cursor/hooks.json", "grok-hooks": ".grok/hooks/kit-probe.json"}
-ENV_NAMES = (
-    "CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT", "CURSOR_PROJECT_DIR", "CURSOR_PLUGIN_ROOT",
-    "GROK_PROJECT_DIR", "GROK_PLUGIN_ROOT", "GROK_PLUGIN_DATA", "GROK_SESSION_ID", "GROK_HOOK_EVENT", "GROK_HOOK_NAME",
-    "GROK_WORKSPACE_ROOT",
-)
 SHELL_NAMES = ("SHELL", "ComSpec", "PSModulePath")
-ENV_PREFIXES = ("GROK_", "CURSOR_", "CLAUDE_")
-SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|AUTH|CREDENTIAL", re.IGNORECASE)
-
-TOKEN_CLASS = "A-Za-z0-9+/_\\-"
-# Each pattern starts only at the start of a run (a lookbehind on the run's class), so a long run is read once.
-TOKEN_RUN = re.compile(rf"(?<![{TOKEN_CLASS}])[{TOKEN_CLASS}]{{32,}}={{0,2}}")
-DOTTED_RUN = re.compile(r"(?<![A-Za-z0-9_\-.])[A-Za-z0-9_\-]{4,}(?:\.[A-Za-z0-9_\-]{4,}){2,}")
-PREFIXED_TOKEN = re.compile(r"(?<![A-Za-z0-9])(?:sk|pk|ghp|gho|ghs|github_pat|xox[a-z]|AKIA|AIza)[A-Za-z0-9_\-]{16,}")
-HEX_ONLY = re.compile(r"[0-9A-Fa-f]+")
+ENV_NAME = re.compile(r"(GROK|CURSOR|CLAUDE)_[A-Za-z0-9_]{0,60}")
+NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]{0,63}")  # the only strings the probe ever writes: event and tool names
+KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")  # an object key is kept only when it is an identifier
 MAX_STDIN = 1_000_000
 STDIN_SECONDS = 3.0
-LOCAL_MAX, DOMAIN_MAX, USERINFO_MAX = 64, 255, 512
-HOME_MARK, USER_MARK, TOKEN_MARK, EMAIL_MARK, USERINFO_MARK = "<home>", "<user>", "<token>", "<email>", "<userinfo>"
-ESCAPE_U = re.compile(r"\\u([0-9a-fA-F]{4})")
+MAX_DEPTH, MAX_NODES, MAX_KEYS, MAX_ENV = 8, 2000, 100, 200
+EVENT_KEYS = ("hook_event_name", "hookEventName")
+TOOL_KEYS = ("tool_name", "toolName")
+BOMS = ((b"\xff\xfe\x00\x00", "utf-32-le"), (b"\x00\x00\xfe\xff", "utf-32-be"), (b"\xff\xfe", "utf-16-le"),
+        (b"\xfe\xff", "utf-16-be"), (b"\xef\xbb\xbf", "utf-8-sig"))
 
 
-def short_home(home: str) -> str | None:
-    """The Windows 8.3 short form of the home directory, or None (not Windows, no short form, any error)."""
-    if os.name != "nt":
+def name_or_length(value: object) -> object:
+    """The text itself when it has the form of a name, else `<name len=N>`; None for anything that is not text."""
+    if not isinstance(value, str):
         return None
-    try:
-        import ctypes
-        buffer = ctypes.create_unicode_buffer(1024)
-        size = ctypes.windll.kernel32.GetShortPathNameW(home, buffer, len(buffer))  # type: ignore[attr-defined]
-        return buffer.value if 0 < size < len(buffer) and buffer.value.lower() != home.lower() else None
-    except Exception:
-        return None
+    return value if NAME.fullmatch(value) else f"<name len={len(value)}>"
 
 
-def home_forms(home: str) -> list[str]:
-    """Every spelling of the home directory worth removing (matched case-insensitively, on decoded text), longest first."""
-    plain = home.rstrip("/\\")
-    forward = plain.replace("\\", "/")
-    if len(forward) < 4:
-        return []
-    forms = {plain, forward, forward.replace("/", "\\")}
-    short = short_home(plain)
-    if short:
-        forms |= {short, short.replace("\\", "/")}
-    for form in list(forms):
-        drive = re.match(r"^([A-Za-z]):/(.*)$", form.replace("\\", "/"))
-        if drive:
-            letter, rest = drive.groups()
-            forms |= {f"/{letter.lower()}/{rest}", f"/{letter.upper()}/{rest}", f"/mnt/{letter.lower()}/{rest}"}
-    for form in list(forms):
-        forms.add(form.replace("\\", "\\\\"))  # a backslash path inside a string that was escaped once more
-        forms.add(form.replace(" ", "+"))  # form-encoded (quote_plus)
-    return sorted(forms, key=len, reverse=True)
-
-
-def short_prefixes(names: list[str]) -> list[str]:
-    """The first 6 characters, upper case, of each name without spaces and dots: the start of its 8.3 form."""
-    return sorted({re.sub(r"[ .]", "", n)[:6].upper() for n in names if len(re.sub(r"[ .]", "", n)) >= 3})
-
-
-def decode_fixed_point(text: str) -> str:
-    """NFKC, `\\uXXXX` escapes and percent encoding undone until the text stops changing (at most 5 rounds)."""
-    for _ in range(5):
-        new = unicodedata.normalize("NFKC", text)
-        new = ESCAPE_U.sub(lambda m: chr(int(m.group(1), 16)), new)
-        new = unquote(new)
-        if new == text:
-            break
-        text = new
-    return text
-
-
-def _token_like(run: str) -> bool:
-    body = run.rstrip("=")
-    if HEX_ONLY.fullmatch(body):
-        return True
-    return any(c.isdigit() for c in body) and any(c.islower() for c in body) and any(c.isupper() for c in body)
-
-
-def _redact_runs(text: str) -> str:
-    text = DOTTED_RUN.sub(lambda m: TOKEN_MARK if m.group(0).startswith("eyJ") else m.group(0), text)
-    text = PREFIXED_TOKEN.sub(TOKEN_MARK, text)
-    return TOKEN_RUN.sub(lambda m: TOKEN_MARK if _token_like(m.group(0)) else m.group(0), text)
-
-
-def _redact_userinfo(text: str) -> str:
-    out, pos = [], 0
-    while True:
-        at = text.find("://", pos)
-        if at < 0:
-            break
-        start, end = at + 3, at + 3
-        limit = min(len(text), start + USERINFO_MAX)
-        while end < limit and text[end] not in "/\\ \t\r\n\"'?#@":
-            end += 1
-        if end < len(text) and text[end] == "@" and end > start:
-            out.append(text[pos:start] + USERINFO_MARK)
-            pos = end
-        else:
-            out.append(text[pos:start])
-            pos = start
-    out.append(text[pos:])
-    return "".join(out)
-
-
-def _redact_bearer(text: str) -> str:
-    lowered, out, pos = text.lower(), [], 0
-    while True:
-        at = lowered.find("bearer", pos)
-        if at < 0:
-            break
-        start = at + 6
-        gap = start
-        while gap < len(text) and gap < start + 8 and text[gap] in " \t":
-            gap += 1
-        end = gap
-        while end < len(text) and end < gap + 4096 and (text[end].isalnum() or text[end] in "._~+/=-"):
-            end += 1
-        if gap > start and end - gap >= 8:
-            out.append(text[pos:gap] + TOKEN_MARK)
-            pos = end
-        else:
-            out.append(text[pos:start])
-            pos = start
-    out.append(text[pos:])
-    return "".join(out)
-
-
-def _redact_emails(text: str) -> str:
-    """Each `@` with a bounded local part before it and a dotted domain after it (letters of any script allowed)."""
-    out, pos, at = [], 0, text.find("@")
-    while at >= 0:
-        left = at
-        while left > pos and at - left < LOCAL_MAX and (text[left - 1].isalnum() or text[left - 1] in "._%+-"):
-            left -= 1
-        right = at + 1
-        while right < len(text) and right - at <= DOMAIN_MAX and (text[right].isalnum() or text[right] in ".-"):
-            right += 1
-        domain = text[at + 1:right].rstrip(".-")
-        tld = domain.rsplit(".", 1)[-1]
-        if left < at and "." in domain and len(tld) >= 2 and tld.isalpha() and domain.split(".", 1)[0] != "":
-            out.append(text[pos:left] + EMAIL_MARK)
-            pos = at + 1 + len(domain)
-            at = text.find("@", pos)
-        else:
-            at = text.find("@", at + 1)
-    out.append(text[pos:])
-    return "".join(out)
-
-
-class Redactor:
-    def __init__(self, home: str, user: str) -> None:
-        names = [n for n in (user, Path(home.replace("\\", "/")).name) if len(n) >= 3]
-        forms = home_forms(home)
-        self.home = re.compile("|".join(re.escape(f) for f in forms), re.IGNORECASE) if forms else None
-        words = [re.escape(n) for n in sorted(set(names), key=len, reverse=True)]
-        self.user = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(words) + r")(?![A-Za-z0-9])", re.IGNORECASE) if words else None
-        prefixes = short_prefixes(names)
-        self.short = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(p) for p in prefixes) + r")~[0-9]+", re.IGNORECASE) if prefixes else None
-
-    def __call__(self, text: str, user: bool = True) -> str:
-        """The text decoded to a fixed point, then redacted. `user=False` leaves the user name (a word) alone."""
-        text = decode_fixed_point(text)
-        if self.home:  # first: a path is also a long run of token characters
-            text = self.home.sub(HOME_MARK, text)
-        if self.short:
-            text = self.short.sub(USER_MARK, text)
-        text = _redact_userinfo(text)
-        text = _redact_bearer(text)
-        text = _redact_runs(text)
-        text = _redact_emails(text)
-        if user and self.user:
-            text = self.user.sub(USER_MARK, text)
-        return text
-
-    def value(self, node: object) -> object:
-        """Redact the string values of a parsed JSON structure; keys and numbers stay."""
-        if isinstance(node, str):
-            return self(node)
-        if isinstance(node, list):
-            return [self.value(item) for item in node]
-        if isinstance(node, dict):
-            return {key: self.value(item) for key, item in node.items()}
-        return node
-
-
-def current_redactor() -> Redactor:
-    home = str(Path.home())
-    try:
-        user = getpass.getuser()
-    except Exception:
-        user = ""
-    return Redactor(home, user)
-
-
-def decode_bytes(raw: bytes) -> str | None:
-    """The text of the payload, or None when no known encoding reads it (BOM first, then the NUL-byte pattern)."""
-    for mark, codec in ((b"\xff\xfe\x00\x00", "utf-32"), (b"\x00\x00\xfe\xff", "utf-32"), (b"\xff\xfe", "utf-16"),
-                        (b"\xfe\xff", "utf-16"), (b"\xef\xbb\xbf", "utf-8-sig")):
-        if raw.startswith(mark):
-            codec_try = codec
-            break
+def string_shape(text: str) -> dict[str, object]:
+    """Length, whether the text reads as a file path (and how), and its first separator: never a character of it."""
+    if text[:2] == "\\\\" or text[:2] == "//":
+        kind = "unc"
+    elif len(text) >= 3 and text[0].isascii() and text[0].isalpha() and text[1] == ":" and text[2] in "\\/":
+        kind = "abs-win"
+    elif text[:1] == "/":
+        kind = "abs-posix"
+    elif ("/" in text or "\\" in text) and "\n" not in text and "\r" not in text:
+        kind = "rel"
     else:
-        codec_try = "utf-8"
-        if b"\x00" in raw[:4]:
-            head = raw[:4].ljust(4, b"\x01")
-            if head[1:4] == b"\x00\x00\x00" and head[0] != 0:
-                codec_try = "utf-32-le"
-            elif head[0:3] == b"\x00\x00\x00" and head[3] != 0:
-                codec_try = "utf-32-be"
-            elif head[1] == 0 and head[0] != 0:
-                codec_try = "utf-16-le"
-            elif head[0] == 0 and head[1] != 0:
-                codec_try = "utf-16-be"
-    try:
-        return raw.decode(codec_try) if codec_try != "utf-8" else raw.decode("utf-8", errors="replace")
-    except (UnicodeDecodeError, ValueError):
-        return None
+        kind = None
+    sep = None
+    if kind:
+        slash, back = text.find("/"), text.find("\\")
+        sep = "/" if back < 0 or 0 <= slash < back else "\\"
+    return {"str": len(text), "path": kind, "sep": sep}
+
+
+class Shaper:
+    """The payload with every value replaced by its shape; visits at most MAX_NODES nodes."""
+
+    def __init__(self) -> None:
+        self.nodes = 0
+        self.truncated = False
+
+    def shape(self, node: object, depth: int = 0) -> object:
+        self.nodes += 1
+        if self.nodes > MAX_NODES or depth > MAX_DEPTH:
+            self.truncated = True
+            return "<cut>"
+        if node is None or isinstance(node, bool):
+            return node
+        if isinstance(node, int):
+            return "int"
+        if isinstance(node, float):
+            return "float"
+        if isinstance(node, str):
+            return string_shape(node)
+        if isinstance(node, list):
+            if len(node) > 3:
+                self.truncated = True
+            return {"array": len(node), "first": [self.shape(item, depth + 1) for item in node[:3]]}
+        if isinstance(node, dict):
+            out: dict[str, object] = {}
+            for position, (key, item) in enumerate(node.items()):
+                if position >= MAX_KEYS:
+                    self.truncated = True
+                    break
+                out[key if KEY.fullmatch(key) else f"<key {position}>"] = self.shape(item, depth + 1)
+            return out
+        return "<other>"
+
+
+def top_keys(payload: object) -> list[str]:
+    if not isinstance(payload, dict):
+        return []
+    return [key if KEY.fullmatch(key) else f"<key {position}>" for position, key in enumerate(list(payload)[:MAX_KEYS])]
 
 
 def key_style(payload: object) -> str:
@@ -299,70 +165,90 @@ def key_style(payload: object) -> str:
     return "hookEventName" if camel and not snake else "hook_event_name" if snake and not camel else "both" if camel else "none"
 
 
-def environment(redact: Redactor, env: dict[str, str]) -> dict[str, object]:
-    seen: dict[str, object] = {name: None for name in ENV_NAMES}
-    for name, value in env.items():
-        if name in ENV_NAMES or name.startswith(ENV_PREFIXES):
-            seen[name] = "<set, value withheld>" if SECRET_NAME.search(name) else redact(value)
-    return seen
+def first_value(payload: object, keys: tuple[str, ...]) -> object:
+    if isinstance(payload, dict):
+        for key in keys:
+            if key in payload:
+                return name_or_length(payload[key])
+    return None
 
 
-def record(redact: Redactor, source: str, event: str, raw: bytes, env: dict[str, str], cwd: str, complete: bool = True) -> str:
-    """The finished log line. The source and the event are the hook's own arguments and are not redacted."""
-    entry: dict[str, object] = {"source": source, "event": event}
-    text = decode_bytes(raw[:MAX_STDIN])
-    if text is None:
-        entry["undecodable"] = len(raw)
-        return json.dumps(entry, ensure_ascii=True)
+def decode_bytes(raw: bytes) -> tuple[str, str | None]:
+    """(encoding, text); the text is None when the bytes are not valid in the encoding their mark names or in UTF-8."""
+    for mark, codec in BOMS:
+        if raw.startswith(mark):
+            try:
+                return codec, raw[len(mark):].decode("utf-8" if codec == "utf-8-sig" else codec)
+            except ValueError:
+                return "undecodable", None
     try:
-        payload = json.loads(text.lstrip("\ufeff"))
+        return "utf-8", raw.decode("utf-8")
     except ValueError:
-        payload = None
-    if isinstance(payload, (dict, list)):
-        shown = json.dumps(redact.value(payload), ensure_ascii=True)
-        keys = sorted(payload) if isinstance(payload, dict) else []
-    else:
-        shown, keys = redact(text), []
-    entry.update({
-        "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "platform": sys.platform,
-        "cwd": redact(cwd),
-        "stdin_bytes": len(raw),
-        "stdin_complete": complete,
-        "key_style": key_style(payload),
-        "top_keys": keys,
-        "stdin": shown,
-        "env": environment(redact, env),
-        "shell_env": {name: name in env for name in SHELL_NAMES},
-    })
-    line = json.dumps(entry, ensure_ascii=True)
-    return redact(line, user=False)  # a second pass for what a key or a name might carry; the user name is a word and stays
+        return "undecodable", None
 
 
-def read_stdin(seconds: float) -> tuple[bytes, bool]:
-    """Everything stdin gives within `seconds` and whether it reached the end (a reader thread: works on Windows pipes)."""
+def environment(env: dict[str, str]) -> dict[str, object]:
+    names = sorted(name for name in env if name.startswith(("GROK_", "CURSOR_", "CLAUDE_")))
+    shown = [name if ENV_NAME.fullmatch(name) else f"<name len={len(name)}>" for name in names[:MAX_ENV]]
+    return {"names": shown, "truncated": len(names) > MAX_ENV}
+
+
+def record(source: str, event: str, raw: bytes, env: dict[str, str], cwd: str, complete: bool = True, total: int | None = None) -> str:
+    """The finished log line: ASCII, one line, no value. `raw` is what was kept, `total` the true byte count."""
+    total = len(raw) if total is None else total
+    entry: dict[str, object] = {
+        "source": name_or_length(source), "event": name_or_length(event),
+        "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "platform": sys.platform,
+        "stdin_bytes": total, "stdin_complete": complete, "stdin_capped": total > len(raw),
+    }
+    encoding, text = decode_bytes(raw)
+    entry["encoding"] = encoding
+    if text is not None:
+        try:
+            payload = json.loads(text)
+        except (ValueError, RecursionError):
+            entry["shape"] = {"not_json": len(text)}
+        else:
+            shaper = Shaper()
+            entry.update({"payload_event": first_value(payload, EVENT_KEYS), "payload_tool": first_value(payload, TOOL_KEYS),
+                          "key_style": key_style(payload), "top_keys": top_keys(payload), "shape": shaper.shape(payload),
+                          "truncated": shaper.truncated})
+        entry["cwd"] = string_shape(cwd)
+        entry["env"] = environment(env)
+        entry["shell_env"] = {name: name in env for name in SHELL_NAMES}
+    return json.dumps(entry, ensure_ascii=True)
+
+
+def read_stdin(seconds: float) -> tuple[bytes, int, bool]:
+    """(the first MAX_STDIN bytes, the true byte count, whether stdin reached its end within `seconds`).
+
+    A reader thread, so it works on Windows pipes; bytes beyond the cap are counted and dropped."""
     if sys.stdin is None:
-        return b"", True
-    chunks: list[bytes] = []
+        return b"", 0, True
+    state: dict[str, object] = {"chunks": [], "kept": 0, "total": 0, "eof": False}
     done = threading.Event()
 
     def reader() -> None:
         try:
             fd = sys.stdin.fileno()
-            total = 0
-            while total <= MAX_STDIN:
+            while True:
                 chunk = os.read(fd, 65536)
                 if not chunk:
+                    state["eof"] = True
                     break
-                chunks.append(chunk)
-                total += len(chunk)
+                state["total"] += len(chunk)  # type: ignore[operator]
+                room = MAX_STDIN - state["kept"]  # type: ignore[operator]
+                if room > 0:
+                    state["chunks"].append(chunk[:room])  # type: ignore[attr-defined]
+                    state["kept"] += min(room, len(chunk))  # type: ignore[operator]
         except Exception:
             pass
         done.set()
 
     threading.Thread(target=reader, daemon=True).start()
-    finished = done.wait(seconds)
-    return b"".join(list(chunks)), finished
+    done.wait(seconds)
+    chunks = list(state["chunks"])  # type: ignore[call-overload]
+    return b"".join(chunks), int(state["total"]), bool(state["eof"])  # type: ignore[call-overload]
 
 
 def parse_log_args(args: list[str]) -> dict[str, str]:
@@ -381,22 +267,23 @@ def parse_log_args(args: list[str]) -> dict[str, str]:
 def log_main(args: list[str]) -> int:
     """Always 0. A failure is noted in the log when that is possible, never raised into the session."""
     options = parse_log_args(args)
-    redact = None
     complete = True
     try:
-        redact = current_redactor()
-        raw, complete = read_stdin(STDIN_SECONDS)
-        line = record(redact, options["--source"], options["--event"], raw, dict(os.environ), os.getcwd(), complete)
+        raw, total, complete = read_stdin(STDIN_SECONDS)
+        line = record(options["--source"], options["--event"], raw, os.environ, os.getcwd(), complete, total)  # type: ignore[arg-type]
     except Exception as error:
-        text = f"probe error: {type(error).__name__}: {error}"
-        line = json.dumps({"source": options["--source"], "event": options["--event"], "error": redact(text) if redact else "probe error"})
+        line = json.dumps({"source": name_or_length(options["--source"]), "event": name_or_length(options["--event"]),
+                           "error": name_or_length(type(error).__name__)})
     try:
-        with open(options["--log"], "a", encoding="utf-8", newline="\n") as handle:
+        with open(options["--log"], "a", encoding="ascii", newline="\n") as handle:
             handle.write(line + "\n")
     except Exception:
         pass
     if not complete:  # the reader thread is still blocked on stdin: leave without waiting for it
-        sys.stdout.flush()
+        try:
+            sys.stdout.flush()
+        except Exception:
+            pass
         os._exit(0)
     return 0
 
@@ -449,6 +336,10 @@ def setup_main(args: list[str]) -> int:
         if clash and not force:
             print(f"refused: {clash[0]} exists; pass --force to overwrite it", file=sys.stderr)
             return 2
+        for path in targets.values():  # a write through a hard link would change the file at its other name too
+            if path.exists() and not path.is_symlink() and path.lstat().st_nlink > 1:
+                print(f"refused: {path} has more than one hard link; remove the other links first", file=sys.stderr)
+                return 2
         for source, path in targets.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             why = _unsafe_folder(path.parent, project)
@@ -460,7 +351,7 @@ def setup_main(args: list[str]) -> int:
     except OSError as error:
         print(f"setup failed: {error}", file=sys.stderr)
         return 2
-    print(f"each hook call appends one redacted line to {log}")
+    print(f"each hook call appends one line (shapes, no values) to {log}")
     print("TUI: run /hooks-trust in the project before the first prompt (https://docs.grok.com/build/features/hooks, section Configuration).")
     return 0
 
