@@ -2,6 +2,8 @@
 # No third-party binary runs here.
 name: grok-smoke
 on:
+  push:  # temporary: the PR conflicts with main, so pull_request does not fire
+    branches: [grok/build-support]
   pull_request:
     paths:
       - .github/workflows/grok-smoke.yml
