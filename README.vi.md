@@ -147,3 +147,65 @@ Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái
 - Không agent nào tự chạy: Claude giao việc cho agent khi yêu cầu khớp với description của nó, khi bạn gọi tên agent, hoặc khi bạn chạy cả session dưới dạng coordinator. "Use proactively" ở critic, adversarial-reviewer và security-auditor chỉ là gợi ý.
 - Muốn tự động trong một repo thì `kit:guardrails-bootstrap` (có chế độ local, không commit gì) có thể đặt `"agent": "kit:coordinator"` (chế độ local) để mọi session mở ở thư mục gốc của repo là coordinator, và thêm hook `Stop` (tuỳ chọn, phải bật) giữ session làm tiếp khi branch còn commit chưa có biên bản review.
 - Session giao việc làm theo `kit:orchestrate`.
+
+## Grok Build (thử nghiệm)
+
+Hỗ trợ Grok Build còn ở mức thử nghiệm: bạn cài từ một nhánh riêng, sẽ còn chỗ hở, và hãy báo lại những gì thấy được. Plugin có thêm một manifest cho Grok Build, và skill `platforms` đổi tên tool, đường dẫn và trường agent của Claude Code mà các file kit dùng sang tên tương ứng trong Grok Build. Bản port đầu tiên do [phgg-trann](https://github.com/phgg-trann) làm trong pull request #16.
+
+### Đã hỗ trợ đến đâu
+
+Ngày 2026-12-23 dự án đã chạy kit trên Grok Build CLI 2.0.25 bằng GitHub Actions, trên ubuntu và windows ([lần chạy 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [lần chạy 2](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [lần chạy 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). Các lần chạy dùng một model giả thay cho model thật, bị chặn kết nối trực tiếp ra ngoài (việc phân giải tên miền không bị chặn) và không đăng nhập tài khoản nào. Nhờ đó biết được Grok Build nạp và chạy plugin ra sao. Model thật làm gì với nội dung của kit thì vẫn chưa biết, và chưa ai thử TUI tương tác hay ứng dụng desktop. Các điều ghi nhận được nằm ở [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
+
+| Phần | CLI 2.0.25 (`grok -p`) | TUI tương tác | Desktop (Agents Window) |
+|---|---|---|---|
+| Cài đặt, liệt kê skill và agent | chạy được: 46 skill, 14 agent | chưa thử | chưa thử |
+| Agent giao việc cho nhau | phiên chính gọi được bốn agent theo tên `kit:<name>`; mười agent không khởi động (xem bên dưới) | chưa thử | chưa thử |
+| Giới hạn tool của agent | dòng `tools` của agent con có hiệu lực; tool MCP vẫn còn | chưa thử | chưa thử |
+| Bản làm việc riêng (worktree) cho agent review | bị bỏ qua | chưa thử | chưa thử |
+| Hook chặn sửa file được bảo vệ | chặn được trên Linux và Windows từ kit 0.9.4 | chưa thử | chưa thử |
+| Hook Stop và hook sau khi sửa file | không hỗ trợ, chưa thử | không hỗ trợ | không hỗ trợ |
+| Model thật làm theo các skill | chưa thử | chưa thử | chưa thử |
+
+### Những chỗ hỏng mà không báo
+
+Hook của dự án không làm gì cho đến khi bạn tin cậy (trust) dự án, bằng `grok -p --trust` hoặc qua hộp hỏi tin cậy (mới thử cờ này). Chúng tôi không thấy cảnh báo nào về việc bỏ qua hook. Khi dự án đã được tin cậy, hook chặn được việc sửa file được bảo vệ trên cả Linux và Windows ([lần chạy](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51261443300)). Các hook lint, review và ghi log chưa được thử trên Grok Build.
+
+Agent review không có bản làm việc riêng: `adversarial-reviewer` chạy ngay trong thư mục của bạn và thấy cả thay đổi chưa commit. Hãy commit trước khi nhờ review. Agent này và các agent phụ nó gọi qua `kit:interrogate` được dặn tự thêm một worktree riêng trong trường hợp đó, nhưng chưa thấy model thật nào làm vậy.
+
+Hook Stop và hook sau khi sửa file không được hỗ trợ, nên cổng review, kiểm văn phong và lint sau khi sửa có thể không làm gì hoặc chạy sai. Theo tài liệu bản 1.x: hook trước khi sửa file mà chạy quá thời hạn, mặc định 5 giây, thì việc sửa vẫn diễn ra. Hook trong dự án là bản chép tại lúc cài, nên kit sửa sau này không làm nó thay đổi.
+
+Người khác báo rằng Grok cắt mô tả skill dài (trên bản 1.x), như vậy sẽ trúng `orchestrate`, `guardrails-bootstrap`, `layer-audit`, `code-review` và `kickoff`, và một số hook của plugin không chạy trên desktop.
+
+### Chỗ hỏng có báo lỗi
+
+Với cấu hình model tự đặt, mười agent khai `model: sonnet` không khởi động được, và thông báo lỗi nói `sonnet` không có trong danh mục model. Bốn agent còn lại (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) khởi động được. Chưa biết mười agent kia có chạy khi đăng nhập tài khoản xAI hay không. Nếu bạn có tài khoản, xin báo lại kết quả.
+
+### Cài từ nhánh
+
+Các file cho Grok Build mới chỉ có trên nhánh `grok/build-support`: `main` và marketplace của Claude Code chưa có, nên hãy cài từ một bản clone của nhánh đó. Ba lệnh `grok plugin` ở bước 3 đã chạy trên CLI 2.0.25; các bước khác chưa thử.
+
+1. Xoá các agent và skill của kit đã chép tay, để Grok Build không nạp hai bản của mỗi thứ. Agent có thể nằm trong `.claude/agents/`, `.grok/agents/` và `.cursor/agents/`, skill trong `.claude/skills/`, `.agents/skills/`, `.grok/skills/` và `.cursor/skills/`, ở cả thư mục dự án lẫn dưới `~`. Ghi lại những gì tìm thấy trước khi xoá.
+2. Clone nhánh: `git clone -b grok/build-support https://github.com/lou1sxluv2302/trust-the-exit-code.git`. Ở dưới, `<clone>` là đường dẫn tuyệt đối của thư mục đó.
+3. Grok Build CLI (`grok`): plugin chỉ chạy khi đã cài và bật.
+
+   ```sh
+   grok plugin install <clone>/plugins/kit --trust
+   grok plugin enable kit
+   grok plugin list
+   ```
+
+   Theo tài liệu, CLI cũng nạp plugin của Claude Code. Nếu máy có cài kit cho Claude Code, tắt bản đó trong lúc dùng Grok Build (`claude plugin disable kit@claude-agent-kit`). Sau mỗi lần `git pull`, chạy `grok plugin uninstall kit --confirm` rồi cài lại, đừng trông vào `grok plugin update`.
+4. Grok Build desktop (Agents Window): chép thư mục `<clone>/plugins/kit` vào `~/.cursor/plugins/local/kit`, rồi khởi động lại Grok Build hoặc chạy Developer: Reload Window. Mục Customize phải liệt kê skill và agent của kit đúng một lần. Sau mỗi lần `git pull`, chép lại thư mục.
+5. `kit:coordinator` gọi `kit:adversarial-reviewer`, và agent này lại gọi subagent của nó: tổng cộng hai tầng, trong khi hướng dẫn bản 1.x ghi mặc định là một. Muốn cho phép hai tầng, thêm vào `~/.grok/config.toml`:
+
+   ```toml
+   [subagents]
+   max_depth = 2
+   ```
+
+6. Dự án nào cài hook từ kit cũ hơn 0.9.4 thì chạy lại `kit:guardrails-bootstrap` ở đó. Trên Windows, hook cũ trông như đã cài nhưng không chặn gì trong Grok Build.
+7. Mỗi agent của kit mở đầu bằng lời dặn Grok Build nạp `kit:platforms`, skill đổi tên công cụ Claude Code sang tên bên Grok. Nếu câu trả lời dùng tên tool Claude Code mà Grok Build không có, hãy bảo nó nạp skill đó.
+
+### Báo lỗi
+
+Mở một [issue trên GitHub](https://github.com/lou1sxluv2302/trust-the-exit-code/issues/new) hoặc một pull request. Các câu hỏi nằm trong [mẫu issue cho Grok Build](.github/ISSUE_TEMPLATE/grok-build.yml); GitHub chỉ hiện mẫu này khi file đã có trên `main`, nên trước lúc đó bạn chép câu hỏi vào một issue trống. Ghi `grok --version`, dùng TUI hay desktop, hệ điều hành, đã chạy gì, mong đợi gì, thấy gì, kèm kết quả của `grok plugin list` và `grok inspect --json`. Issue là công khai: hãy xoá đường dẫn thư mục cá nhân, tên người dùng, tên máy và token trước khi gửi.

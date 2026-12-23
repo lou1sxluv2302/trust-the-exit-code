@@ -416,6 +416,8 @@ NOT_CODE: tuple[NotCode, ...] = (
     NotCode("3 no Findings but a broken Accepted finding", "an exit code of the scan script (3), not a count"),
     NotCode("2 could not run when nothing else refused", "an exit code of the merge script (2), not a count"),
     NotCode("after round 2 cannot rewrite round 2", "two round numbers of the review ledger's example (round 2), not counts"),
+    NotCode("09-plugins.md", "a file name of the Grok Build user guide, not a count"),
+    NotCode("2 could not run; nothing printed", "an exit code of the Grok smoke script (2), not a count"),
     NotCode("a 5 MB line prints", "the size of an input one test builds"),
     NotCode("60-day note", "GitHub's rule for scheduled workflows (disabled after 60 days without activity), an external policy"),
     NotCode("ratio 51 to 55 across runs", "the ratios measured against 334d31e on one machine (a dated observation)"),

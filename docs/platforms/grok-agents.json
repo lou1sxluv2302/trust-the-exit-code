@@ -1,0 +1,44 @@
+{
+  "adversarial-reviewer": {
+    "ship": true
+  },
+  "analyst": {
+    "ship": true
+  },
+  "builder": {
+    "ship": true
+  },
+  "coordinator": {
+    "ship": true
+  },
+  "critic": {
+    "ship": true
+  },
+  "dependency-upgrader": {
+    "ship": true
+  },
+  "guardrail-engineer": {
+    "ship": true
+  },
+  "job-runner": {
+    "ship": true
+  },
+  "maintainer": {
+    "ship": true
+  },
+  "report-writer": {
+    "ship": true
+  },
+  "research-advisor": {
+    "ship": true
+  },
+  "security-auditor": {
+    "ship": true
+  },
+  "test-engineer": {
+    "ship": true
+  },
+  "ui-reviewer": {
+    "ship": true
+  }
+}

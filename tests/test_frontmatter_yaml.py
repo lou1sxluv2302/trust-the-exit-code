@@ -232,7 +232,7 @@ CONSUMED = {
     "name", "description", "tools", "disallowedTools", "skills", "memory", "isolation",
     "disable-model-invocation", "hooks", "mcpServers", "permissionMode", "initialPrompt",
     "effort", "color", "maxTurns", "background", "context", "agent", "user-invocable",
-    "allowed-tools", "disallowed-tools",
+    "allowed-tools", "disallowed-tools", "readonly", "is_background",
 }
 
 

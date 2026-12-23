@@ -161,11 +161,73 @@ Agents read the target repo's CLAUDE.md for its commands, status file and constr
 
 ## Skills
 
-**Kit skills** (new or adapted from pstack): `layer-audit`, `mistakes-to-checks`, `prose-audit`, `guardrails-bootstrap`, `runtime-guards`, `test-audit`, `verify-setup`, `formal-check`, `interrogate`, `orchestrate`, `kickoff`, `prose-lint`, `vuln-scan`, `behaviour-pin`.
+**Kit skills** (new or adapted from pstack): `layer-audit`, `mistakes-to-checks`, `prose-audit`, `guardrails-bootstrap`, `runtime-guards`, `test-audit`, `verify-setup`, `formal-check`, `interrogate`, `orchestrate`, `kickoff`, `prose-lint`, `vuln-scan`, `behaviour-pin`, `platforms`.
 
 **Forked from mattpocock/skills** (30; `setup-pre-commit` stays at the 2026-12-09 copy because upstream removed it): design and code (`codebase-design`, `improve-codebase-architecture`, `domain-modeling`, `prototype`, `diagnosing-bugs`, `tdd`, `code-review`, `implement`), planning (`to-spec`, `to-tickets`, `triage`, `wayfinder`, `implement-spec`, `setup-matt-pocock-skills`, `ask-matt`), environment (`writing-for-agents`, `software-factory`, `git-guardrails-claude-code`, `setup-pre-commit`, `setup-ts-deep-modules`), conversation (`grilling`, `grill-me`, `grill-with-docs`, `wait-what`, `handoff`, `claude-handoff`, `research`, `teach`, `to-questionnaire`, `pr`).
 
 Some forked skills are **user-invoked** flows that need you in the loop (`grill-me`, `grill-with-docs`, `to-spec`, `to-tickets`, `implement`, `implement-spec`, `triage`, `wayfinder`, `handoff`, `software-factory`, `improve-codebase-architecture`, `setup-ts-deep-modules`, ...). Agents cannot call them; they tell you which `/kit:` command to type.
+
+## Grok Build (experimental)
+
+Grok Build support is experimental: install it from a branch, expect gaps, and report what you see. The plugin ships a second manifest for Grok Build, and the skill `platforms` maps the Claude Code tool names, paths and agent fields that kit files use to their Grok Build counterparts. The first port was done by [phgg-trann](https://github.com/phgg-trann) in pull request #16.
+
+### What is supported
+
+On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Actions, on ubuntu and windows ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). The runs used a stub in place of the model, had direct connections blocked (name lookups were not) and had no signed-in account. So we know how Grok Build loads and runs the plugin. How a real model handles the kit's text is still unknown, and nobody has tried the interactive TUI or the desktop app. The recorded facts are in [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
+
+| Part | CLI 2.0.25 (`grok -p`) | Interactive TUI | Desktop (Agents Window) |
+|---|---|---|---|
+| Install, skills and agents listed | worked: 46 skills, 14 agents | not tested | not tested |
+| Hand-offs between agents | the main session started four agents as `kit:<name>`; ten did not start (see below) | not tested | not tested |
+| Tool limits of agents | a child agent's `tools` line applied; MCP tools stayed | not tested | not tested |
+| Separate working copy (worktree) for a reviewer | ignored | not tested | not tested |
+| Hook that blocks edits of protected files | blocks on Linux and Windows since kit 0.9.4 | not tested | not tested |
+| Stop and post-edit hooks | not supported, not tested | not supported | not supported |
+| A real model following the skills | not tested | not tested | not tested |
+
+### What goes wrong quietly
+
+Project hooks do nothing until you trust the project, with `grok -p --trust` or the trust prompt (only the flag was tested). We saw no warning about the skipped hooks. In a trusted project the hook blocks edits of protected files on Linux and Windows ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51261443300)). The lint, review and usage hooks have not been tried in Grok Build.
+
+A reviewer gets no separate working copy: `adversarial-reviewer` runs in your folder and sees your uncommitted changes. Commit before you ask for a review. The agent and the helpers it starts through `kit:interrogate` are told to add their own worktree in that case, but no real model has been seen doing it.
+
+The Stop and post-edit hooks are not supported, so the review gate, the prose check and lint after an edit may do nothing or misbehave. From the 1.x documentation: a hook before an edit lets the edit through if it runs longer than its timeout, 5 seconds by default. The hooks in a project are a copy made at setup time, so a later fix in the kit does not change them.
+
+One more thing to watch. Others report that Grok cuts long skill descriptions (on 1.x), which would hit `orchestrate`, `guardrails-bootstrap`, `layer-audit`, `code-review` and `kickoff`, and that some plugin hooks do not run on the desktop.
+
+### What fails with an error
+
+With a custom model setup, the ten agents that set `model: sonnet` do not start, and the error says that `sonnet` is not in the catalog. The other four (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) start. Whether the ten start with a signed-in xAI account is not known. If you have one, please report it.
+
+### Install from the branch
+
+The Grok Build files are only on the branch `grok/build-support`: `main` and the Claude Code marketplace do not have them yet, so install from a clone of that branch. The three `grok plugin` commands of step 3 were run on the 2.0.25 CLI; the other steps were not tested.
+
+1. Remove kit agents and skills you copied by hand, so Grok Build does not load two copies of each. Agents can sit in `.claude/agents/`, `.grok/agents/` and `.cursor/agents/`, skills in `.claude/skills/`, `.agents/skills/`, `.grok/skills/` and `.cursor/skills/`, each in the project and under `~`. List what you find before deleting it.
+2. Clone the branch: `git clone -b grok/build-support https://github.com/lou1sxluv2302/trust-the-exit-code.git`. Below, `<clone>` is the absolute path of that folder.
+3. Grok Build CLI (`grok`): plugins are off until installed and enabled.
+
+   ```sh
+   grok plugin install <clone>/plugins/kit --trust
+   grok plugin enable kit
+   grok plugin list
+   ```
+
+   The CLI also loads Claude Code plugins, according to its documentation. If the kit is installed for Claude Code too, disable that copy while you use Grok Build (`claude plugin disable kit@claude-agent-kit`). After a `git pull`, run `grok plugin uninstall kit --confirm` and install again, and do not rely on `grok plugin update`.
+4. Grok Build desktop (Agents Window): copy the folder `<clone>/plugins/kit` to `~/.cursor/plugins/local/kit`, then restart Grok Build or run Developer: Reload Window. Customize should list the kit's skills and agents once. After a `git pull`, copy the folder again.
+5. `kit:coordinator` starts `kit:adversarial-reviewer`, which starts its own subagents: two levels, and the 1.x guide says the default is one. To allow two, add this to `~/.grok/config.toml`:
+
+   ```toml
+   [subagents]
+   max_depth = 2
+   ```
+
+6. If a project got its hooks from a kit older than 0.9.4, run `kit:guardrails-bootstrap` there again. The old entries block nothing in Grok Build on Windows while looking installed.
+7. Each kit agent starts by telling Grok Build to load `kit:platforms`, which maps Claude Code names to Grok's. If an answer uses Claude Code tool names that Grok Build lacks, ask it to load that skill.
+
+### Report a problem
+
+Open a [GitHub issue](https://github.com/lou1sxluv2302/trust-the-exit-code/issues/new) or a pull request. The questions are in [the Grok Build issue form](.github/ISSUE_TEMPLATE/grok-build.yml); GitHub offers the form only once it is on `main`, so until then copy the questions into a blank issue. Give `grok --version`, TUI or desktop, your operating system, what you ran, what you expected, what you saw, and the output of `grok plugin list` and `grok inspect --json`. Issues are public: first remove home folder paths, user names, machine names and tokens.
 
 ## Developing the kit
 

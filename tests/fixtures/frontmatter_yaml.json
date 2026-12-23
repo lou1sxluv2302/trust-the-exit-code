@@ -71245,6 +71245,6624 @@
     }
    }
   },
+  "gen_readonly_value_at": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: @x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_at": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - @x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_backtick": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: `x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_backtick": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - `x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_percent": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: %x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_percent": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - %x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_close_square": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: ]x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_item_close_square": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - ]x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_value_close_curly": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: }x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_item_close_curly": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - }x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_value_comma": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: ,x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_item_comma": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - ,x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_value_pipe_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_pipe_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - |x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_gt_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: >x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_gt_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - >x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_gt_space_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: > text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_gt_space_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - > text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_pipe_space_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: | text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_pipe_space_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - | text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_pipe": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": ""
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": ""
+    }
+   }
+  },
+  "gen_readonly_item_pipe": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - |\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      ""
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      ""
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_gt": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: >\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": ""
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": ""
+    }
+   }
+  },
+  "gen_readonly_item_gt": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - >\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      ""
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      ""
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_question_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: ? x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_question_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - ? x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      {
+       "__mapping__": {
+        "x": null
+       }
+      }
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      {
+       "__mapping__": {
+        "x": null
+       }
+      }
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_question_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: ?x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "?x"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "?x"
+    }
+   }
+  },
+  "gen_readonly_item_question_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - ?x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "?x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "?x"
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_dash": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: -\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_dash": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - -\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      [
+       null
+      ]
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      [
+       null
+      ]
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_dash_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: - \n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_dash_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - - \n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      [
+       null
+      ]
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      [
+       null
+      ]
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_dash_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: -x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "-x"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "-x"
+    }
+   }
+  },
+  "gen_readonly_item_dash_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - -x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "-x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "-x"
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_colon_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: : x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_colon_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - : x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_value_colon_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: :x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": ":x"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": ":x"
+    }
+   }
+  },
+  "gen_readonly_item_colon_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - :x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      ":x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      ":x"
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_open_square": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: [x]\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "x"
+     ]
+    }
+   }
+  },
+  "gen_readonly_item_open_square": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - [x]\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      [
+       "x"
+      ]
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      [
+       "x"
+      ]
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_open_curly": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: {a: b}\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": {
+      "__mapping__": {
+       "a": "b"
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": {
+      "__mapping__": {
+       "a": "b"
+      }
+     }
+    }
+   }
+  },
+  "gen_readonly_item_open_curly": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - {a: b}\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      {
+       "__mapping__": {
+        "a": "b"
+       }
+      }
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      {
+       "__mapping__": {
+        "a": "b"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_anchor": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: &a x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "x"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "x"
+    }
+   }
+  },
+  "gen_readonly_item_anchor": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - &a x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "x"
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_alias": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: *a\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ComposerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ComposerError"
+   }
+  },
+  "gen_readonly_item_alias": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - *a\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ComposerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ComposerError"
+   }
+  },
+  "gen_readonly_value_tag": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: !t x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ConstructorError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ConstructorError"
+   }
+  },
+  "gen_readonly_item_tag": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - !t x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ConstructorError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ConstructorError"
+   }
+  },
+  "gen_readonly_value_quote_single": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: 'q'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "q"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "q"
+    }
+   }
+  },
+  "gen_readonly_item_quote_single": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - 'q'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "q"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "q"
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_quote_double": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: \"q\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "q"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "q"
+    }
+   }
+  },
+  "gen_readonly_item_quote_double": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - \"q\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "q"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "q"
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: # note\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   }
+  },
+  "gen_readonly_item_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - # note\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      null
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      null
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_plain": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: word\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "word"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "word"
+    }
+   }
+  },
+  "gen_readonly_item_plain": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - word\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "word"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "word"
+     ]
+    }
+   }
+  },
+  "gen_readonly_value_tab_separated": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: \tword\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "word"
+    }
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_tab_separated": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - \tword\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_dash_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: -\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_dash_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - -\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_question_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: ?\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_question_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - ?\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_value_colon_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: :\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_item_colon_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - :\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_null_null": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: null\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   }
+  },
+  "gen_readonly_null_tilde": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: ~\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   }
+  },
+  "gen_readonly_null_Null": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Null\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   }
+  },
+  "gen_readonly_null_NULL": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: NULL\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   }
+  },
+  "gen_readonly_null_mixed_case_string": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: nuLL\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "nuLL"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "nuLL"
+    }
+   }
+  },
+  "gen_readonly_null_null_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: null # c\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   }
+  },
+  "gen_readonly_null_null_trailing_blank": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: null \n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   }
+  },
+  "gen_readonly_null_null_then_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: null more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "null more"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "null more"
+    }
+   }
+  },
+  "gen_readonly_map_valid": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  a: b\n  c:\n    d: e\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": {
+      "__mapping__": {
+       "a": "b",
+       "c": {
+        "__mapping__": {
+         "d": "e"
+        }
+       }
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": {
+      "__mapping__": {
+       "a": "b",
+       "c": {
+        "__mapping__": {
+         "d": "e"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "gen_readonly_map_broken_double_colon": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  a: b\n  c: d: e\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_map_broken_item_after_mapping": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  a: b\n  - c\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_map_broken_bare_line": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  a: b\n bad\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_map_broken_bare_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  a: b\n  bare text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_map_broken_unclosed_quote": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  a: 'b\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_map_broken_indicator_value": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  a: @b\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_map_deeper_is_continuation": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  a: b\n    deeper\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": {
+      "__mapping__": {
+       "a": "b deeper"
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": {
+      "__mapping__": {
+       "a": "b deeper"
+      }
+     }
+    }
+   }
+  },
+  "gen_readonly_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_readonly_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_readonly_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_readonly_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_readonly_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_readonly_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_readonly_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_readonly_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_readonly_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_readonly_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_readonly_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_readonly_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_readonly_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_readonly_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_readonly_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_readonly_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_readonly_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_readonly_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "  \n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_readonly_nextline_plain": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  Read, Glob\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read, Glob"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read, Glob"
+    }
+   }
+  },
+  "gen_readonly_nextline_single": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  'Read, Glob'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read, Glob"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read, Glob"
+    }
+   }
+  },
+  "gen_readonly_nextline_double": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  \"Read, Glob\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read, Glob"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read, Glob"
+    }
+   }
+  },
+  "gen_readonly_nextline_null": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  null\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   }
+  },
+  "gen_readonly_nextline_tilde": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  ~\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": null
+    }
+   }
+  },
+  "gen_readonly_nextline_bool": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_nextline_plain_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  Read # c\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read"
+    }
+   }
+  },
+  "gen_readonly_plain_then_zero_indent_items": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\n- Bash\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_empty_then_text_then_items": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  Read\n- Bash\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_readonly_bool_0": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_boolitem_0": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_1": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_boolitem_1": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: YES\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_boolitem_2": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - YES\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: no\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   }
+  },
+  "gen_readonly_boolitem_3": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - no\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_4": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: No\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   }
+  },
+  "gen_readonly_boolitem_4": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - No\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_5": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: NO\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   }
+  },
+  "gen_readonly_boolitem_5": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - NO\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_6": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: on\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_boolitem_6": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - on\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_7": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: On\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_boolitem_7": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - On\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_8": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: ON\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_boolitem_8": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - ON\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_9": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: off\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   }
+  },
+  "gen_readonly_boolitem_9": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - off\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_10": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Off\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   }
+  },
+  "gen_readonly_boolitem_10": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Off\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_11": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: OFF\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   }
+  },
+  "gen_readonly_boolitem_11": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - OFF\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_12": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: true\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_boolitem_12": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - true\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_13": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: True\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_boolitem_13": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - True\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_14": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: TRUE\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": true
+    }
+   }
+  },
+  "gen_readonly_boolitem_14": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - TRUE\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_15": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: false\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   }
+  },
+  "gen_readonly_boolitem_15": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - false\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_16": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: False\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   }
+  },
+  "gen_readonly_boolitem_16": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - False\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_17": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: FALSE\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": false
+    }
+   }
+  },
+  "gen_readonly_boolitem_17": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - FALSE\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_18": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: y\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "y"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "y"
+    }
+   }
+  },
+  "gen_readonly_boolitem_18": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - y\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "y"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "y"
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_19": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Y\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Y"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Y"
+    }
+   }
+  },
+  "gen_readonly_boolitem_19": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Y\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "Y"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "Y"
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_20": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: n\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "n"
+    }
+   }
+  },
+  "gen_readonly_boolitem_20": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - n\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "n"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "n"
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_21": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: N\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "N"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "N"
+    }
+   }
+  },
+  "gen_readonly_boolitem_21": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - N\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "N"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "N"
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_22": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: yEs\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "yEs"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "yEs"
+    }
+   }
+  },
+  "gen_readonly_boolitem_22": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - yEs\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "yEs"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "yEs"
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_23": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: oN\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "oN"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "oN"
+    }
+   }
+  },
+  "gen_readonly_boolitem_23": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - oN\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "oN"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "oN"
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_24": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: yes please\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "yes please"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "yes please"
+    }
+   }
+  },
+  "gen_readonly_boolitem_24": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - yes please\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "yes please"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "yes please"
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_25": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: 'yes'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "yes"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "yes"
+    }
+   }
+  },
+  "gen_readonly_boolitem_25": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - 'yes'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "yes"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "yes"
+     ]
+    }
+   }
+  },
+  "gen_readonly_bool_26": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: \"off\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "off"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "off"
+    }
+   }
+  },
+  "gen_readonly_boolitem_26": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - \"off\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "off"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "off"
+     ]
+    }
+   }
+  },
+  "gen_readonly_ctrl_x01": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u0001Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrlitem_x01": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u0001Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrl_x08": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrlitem_x08": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrl_x0b": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u000bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrlitem_x0b": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u000bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrl_x0c": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrlitem_x0c": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrl_x1b": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u001bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrlitem_x1b": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u001bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrl_x1f": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u001fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrlitem_x1f": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u001fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrl_x7f": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u007fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrlitem_x7f": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u007fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrl_x80": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u0080Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrlitem_x80": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u0080Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrl_x85": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u0085Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_ctrlitem_x85": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u0085Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_ctrl_x9f": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u009fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrlitem_x9f": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u009fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_readonly_ctrl_u2028": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u2028Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_ctrlitem_u2028": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u2028Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_ctrl_u2029": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\u2029Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_ctrlitem_u2029": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\u2029Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_readonly_ctrl_ufeff": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly: Read\ufeffGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read\ufeffGrep"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": "Read\ufeffGrep"
+    }
+   }
+  },
+  "gen_readonly_ctrlitem_ufeff": {
+   "text": "---\nname: probe\ndescription: An agent.\nreadonly:\n  - Read\ufeffGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "Read\ufeffGrep"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "readonly": [
+      "Read\ufeffGrep"
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_at": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: @x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_at": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - @x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_backtick": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: `x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_backtick": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - `x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_percent": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: %x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_percent": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - %x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_close_square": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: ]x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_item_close_square": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - ]x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_value_close_curly": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: }x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_item_close_curly": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - }x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_value_comma": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: ,x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_item_comma": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - ,x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_value_pipe_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_pipe_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - |x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_gt_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: >x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_gt_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - >x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_gt_space_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: > text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_gt_space_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - > text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_pipe_space_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: | text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_pipe_space_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - | text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_pipe": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": ""
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": ""
+    }
+   }
+  },
+  "gen_is_background_item_pipe": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - |\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      ""
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      ""
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_gt": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: >\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": ""
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": ""
+    }
+   }
+  },
+  "gen_is_background_item_gt": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - >\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      ""
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      ""
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_question_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: ? x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_question_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - ? x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      {
+       "__mapping__": {
+        "x": null
+       }
+      }
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      {
+       "__mapping__": {
+        "x": null
+       }
+      }
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_question_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: ?x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "?x"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "?x"
+    }
+   }
+  },
+  "gen_is_background_item_question_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - ?x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "?x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "?x"
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_dash": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: -\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_dash": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - -\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      [
+       null
+      ]
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      [
+       null
+      ]
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_dash_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: - \n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_dash_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - - \n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      [
+       null
+      ]
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      [
+       null
+      ]
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_dash_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: -x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "-x"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "-x"
+    }
+   }
+  },
+  "gen_is_background_item_dash_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - -x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "-x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "-x"
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_colon_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: : x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_colon_space": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - : x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_value_colon_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: :x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": ":x"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": ":x"
+    }
+   }
+  },
+  "gen_is_background_item_colon_word": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - :x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      ":x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      ":x"
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_open_square": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: [x]\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "x"
+     ]
+    }
+   }
+  },
+  "gen_is_background_item_open_square": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - [x]\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      [
+       "x"
+      ]
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      [
+       "x"
+      ]
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_open_curly": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: {a: b}\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": {
+      "__mapping__": {
+       "a": "b"
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": {
+      "__mapping__": {
+       "a": "b"
+      }
+     }
+    }
+   }
+  },
+  "gen_is_background_item_open_curly": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - {a: b}\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      {
+       "__mapping__": {
+        "a": "b"
+       }
+      }
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      {
+       "__mapping__": {
+        "a": "b"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_anchor": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: &a x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "x"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "x"
+    }
+   }
+  },
+  "gen_is_background_item_anchor": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - &a x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "x"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "x"
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_alias": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: *a\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ComposerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ComposerError"
+   }
+  },
+  "gen_is_background_item_alias": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - *a\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ComposerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ComposerError"
+   }
+  },
+  "gen_is_background_value_tag": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: !t x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ConstructorError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ConstructorError"
+   }
+  },
+  "gen_is_background_item_tag": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - !t x\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ConstructorError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ConstructorError"
+   }
+  },
+  "gen_is_background_value_quote_single": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: 'q'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "q"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "q"
+    }
+   }
+  },
+  "gen_is_background_item_quote_single": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - 'q'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "q"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "q"
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_quote_double": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: \"q\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "q"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "q"
+    }
+   }
+  },
+  "gen_is_background_item_quote_double": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - \"q\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "q"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "q"
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: # note\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   }
+  },
+  "gen_is_background_item_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - # note\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      null
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      null
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_plain": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: word\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "word"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "word"
+    }
+   }
+  },
+  "gen_is_background_item_plain": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - word\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "word"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "word"
+     ]
+    }
+   }
+  },
+  "gen_is_background_value_tab_separated": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: \tword\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "word"
+    }
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_tab_separated": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - \tword\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_dash_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: -\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_dash_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - -\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_question_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: ?\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_question_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - ?\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_value_colon_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: :\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_item_colon_tab": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - :\tx\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_null_null": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: null\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   }
+  },
+  "gen_is_background_null_tilde": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: ~\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   }
+  },
+  "gen_is_background_null_Null": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Null\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   }
+  },
+  "gen_is_background_null_NULL": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: NULL\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   }
+  },
+  "gen_is_background_null_mixed_case_string": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: nuLL\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "nuLL"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "nuLL"
+    }
+   }
+  },
+  "gen_is_background_null_null_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: null # c\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   }
+  },
+  "gen_is_background_null_null_trailing_blank": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: null \n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   }
+  },
+  "gen_is_background_null_null_then_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: null more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "null more"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "null more"
+    }
+   }
+  },
+  "gen_is_background_map_valid": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  a: b\n  c:\n    d: e\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": {
+      "__mapping__": {
+       "a": "b",
+       "c": {
+        "__mapping__": {
+         "d": "e"
+        }
+       }
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": {
+      "__mapping__": {
+       "a": "b",
+       "c": {
+        "__mapping__": {
+         "d": "e"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "gen_is_background_map_broken_double_colon": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  a: b\n  c: d: e\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_map_broken_item_after_mapping": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  a: b\n  - c\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_map_broken_bare_line": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  a: b\n bad\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_map_broken_bare_text": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  a: b\n  bare text\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_map_broken_unclosed_quote": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  a: 'b\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_map_broken_indicator_value": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  a: @b\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_map_deeper_is_continuation": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  a: b\n    deeper\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": {
+      "__mapping__": {
+       "a": "b deeper"
+      }
+     }
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": {
+      "__mapping__": {
+       "a": "b deeper"
+      }
+     }
+    }
+   }
+  },
+  "gen_is_background_block_pipe_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_is_background_block_pipe_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_is_background_block_pipe_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_is_background_block_pipe_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_is_background_block_pipe_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_block_pipe_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_block_gt_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: >\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_is_background_block_gt_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: >\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_is_background_block_gt_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: >\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_is_background_block_gt_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: >\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob more\n"
+    }
+   }
+  },
+  "gen_is_background_block_gt_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: >\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_block_gt_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: >\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_block_pipestrip_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |-\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_is_background_block_pipestrip_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |-\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_is_background_block_pipestrip_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |-\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_is_background_block_pipestrip_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |-\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore"
+    }
+   }
+  },
+  "gen_is_background_block_pipestrip_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |-\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_block_pipestrip_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |-\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_block_pipe2_b0_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |2\n\n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_is_background_block_pipe2_b0_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |2\n\n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_is_background_block_pipe2_b2_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |2\n  \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_is_background_block_pipe2_b2_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |2\n  \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "\n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_is_background_block_pipe2_b4_i2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |2\n    \n  Read, Glob\n  more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "  \nRead, Glob\nmore\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "  \nRead, Glob\nmore\n"
+    }
+   }
+  },
+  "gen_is_background_block_pipe2_b4_i3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: |2\n    \n   Read, Glob\n   more\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "  \n Read, Glob\n more\n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "  \n Read, Glob\n more\n"
+    }
+   }
+  },
+  "gen_is_background_nextline_plain": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  Read, Glob\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read, Glob"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read, Glob"
+    }
+   }
+  },
+  "gen_is_background_nextline_single": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  'Read, Glob'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read, Glob"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read, Glob"
+    }
+   }
+  },
+  "gen_is_background_nextline_double": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  \"Read, Glob\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read, Glob"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read, Glob"
+    }
+   }
+  },
+  "gen_is_background_nextline_null": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  null\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   }
+  },
+  "gen_is_background_nextline_tilde": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  ~\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": null
+    }
+   }
+  },
+  "gen_is_background_nextline_bool": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_nextline_plain_comment": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  Read # c\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read"
+    }
+   }
+  },
+  "gen_is_background_plain_then_zero_indent_items": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\n- Bash\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_empty_then_text_then_items": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  Read\n- Bash\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ParserError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ParserError"
+   }
+  },
+  "gen_is_background_bool_0": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_boolitem_0": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_1": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_boolitem_1": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Yes\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: YES\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_boolitem_2": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - YES\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: no\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   }
+  },
+  "gen_is_background_boolitem_3": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - no\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_4": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: No\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   }
+  },
+  "gen_is_background_boolitem_4": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - No\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_5": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: NO\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   }
+  },
+  "gen_is_background_boolitem_5": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - NO\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_6": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: on\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_boolitem_6": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - on\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_7": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: On\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_boolitem_7": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - On\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_8": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: ON\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_boolitem_8": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - ON\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_9": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: off\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   }
+  },
+  "gen_is_background_boolitem_9": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - off\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_10": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Off\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   }
+  },
+  "gen_is_background_boolitem_10": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Off\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_11": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: OFF\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   }
+  },
+  "gen_is_background_boolitem_11": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - OFF\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_12": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: true\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_boolitem_12": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - true\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_13": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: True\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_boolitem_13": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - True\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_14": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: TRUE\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": true
+    }
+   }
+  },
+  "gen_is_background_boolitem_14": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - TRUE\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      true
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_15": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: false\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   }
+  },
+  "gen_is_background_boolitem_15": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - false\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_16": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: False\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   }
+  },
+  "gen_is_background_boolitem_16": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - False\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_17": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: FALSE\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": false
+    }
+   }
+  },
+  "gen_is_background_boolitem_17": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - FALSE\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      false
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_18": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: y\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "y"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "y"
+    }
+   }
+  },
+  "gen_is_background_boolitem_18": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - y\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "y"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "y"
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_19": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Y\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Y"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Y"
+    }
+   }
+  },
+  "gen_is_background_boolitem_19": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Y\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "Y"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "Y"
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_20": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: n\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "n"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "n"
+    }
+   }
+  },
+  "gen_is_background_boolitem_20": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - n\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "n"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "n"
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_21": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: N\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "N"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "N"
+    }
+   }
+  },
+  "gen_is_background_boolitem_21": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - N\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "N"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "N"
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_22": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: yEs\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "yEs"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "yEs"
+    }
+   }
+  },
+  "gen_is_background_boolitem_22": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - yEs\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "yEs"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "yEs"
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_23": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: oN\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "oN"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "oN"
+    }
+   }
+  },
+  "gen_is_background_boolitem_23": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - oN\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "oN"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "oN"
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_24": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: yes please\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "yes please"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "yes please"
+    }
+   }
+  },
+  "gen_is_background_boolitem_24": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - yes please\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "yes please"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "yes please"
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_25": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: 'yes'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "yes"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "yes"
+    }
+   }
+  },
+  "gen_is_background_boolitem_25": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - 'yes'\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "yes"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "yes"
+     ]
+    }
+   }
+  },
+  "gen_is_background_bool_26": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: \"off\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "off"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "off"
+    }
+   }
+  },
+  "gen_is_background_boolitem_26": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - \"off\"\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "off"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "off"
+     ]
+    }
+   }
+  },
+  "gen_is_background_ctrl_x01": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u0001Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrlitem_x01": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u0001Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrl_x08": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrlitem_x08": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrl_x0b": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u000bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrlitem_x0b": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u000bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrl_x0c": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrlitem_x0c": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrl_x1b": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u001bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrlitem_x1b": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u001bGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrl_x1f": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u001fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrlitem_x1f": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u001fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrl_x7f": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u007fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrlitem_x7f": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u007fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrl_x80": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u0080Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrlitem_x80": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u0080Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrl_x85": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u0085Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_ctrlitem_x85": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u0085Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_ctrl_x9f": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u009fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrlitem_x9f": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u009fGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ReaderError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ReaderError"
+   }
+  },
+  "gen_is_background_ctrl_u2028": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u2028Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_ctrlitem_u2028": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u2028Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_ctrl_u2029": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\u2029Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_ctrlitem_u2029": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\u2029Grep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "error",
+    "error": "ScannerError"
+   },
+   "pure": {
+    "status": "error",
+    "error": "ScannerError"
+   }
+  },
+  "gen_is_background_ctrl_ufeff": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background: Read\ufeffGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read\ufeffGrep"
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": "Read\ufeffGrep"
+    }
+   }
+  },
+  "gen_is_background_ctrlitem_ufeff": {
+   "text": "---\nname: probe\ndescription: An agent.\nis_background:\n  - Read\ufeffGrep\n---\n\nBody.\n",
+   "libyaml": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "Read\ufeffGrep"
+     ]
+    }
+   },
+   "pure": {
+    "status": "mapping",
+    "value": {
+     "name": "probe",
+     "description": "An agent.",
+     "is_background": [
+      "Read\ufeffGrep"
+     ]
+    }
+   }
+  },
   "gen_metadata_map_valid": {
    "text": "---\nname: probe\ndescription: An agent.\nmetadata:\n  a: b\n  c:\n    d: e\n---\n\nBody.\n",
    "libyaml": {
