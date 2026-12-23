@@ -110,6 +110,13 @@ class ToolSetTest(unittest.TestCase):
         self.assertIn("did not start", smoke.tools_problem("critic", OPENING, []) or "")
         self.assertIn("instructions", self.problem(CRITIC_TOOLS, system="a general helper") or "")
 
+    def test_every_child_request_is_judged_and_an_agent_without_instructions_is_not_recognised(self) -> None:
+        good = request(*CRITIC_TOOLS, user=smoke.CHILD, system=OPENING)
+        for later, said in ((request(*CRITIC_TOOLS, "Write", user=smoke.CHILD, system=OPENING), "Write"),
+                            (request(*CRITIC_TOOLS, user=smoke.CHILD, system="a general helper"), "instructions")):
+            self.assertIn(said, smoke.tools_problem("critic", OPENING, [good, later]) or "")
+        self.assertIn("instructions", smoke.tools_problem("critic", "", [good]) or "")
+
     def test_shell_agents_may_have_shell_and_no_write_tool(self) -> None:
         shell = ["Await", "CallMcpTool", "GetMcpTools", "Glob", "Grep", "Read", "Shell"]
         self.assertIsNone(self.problem(shell, agent="security-auditor"))

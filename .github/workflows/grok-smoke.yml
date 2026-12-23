@@ -47,11 +47,11 @@ jobs:
           cat > "$RUNNER_TEMP/inside.sh" <<'EOF'
           set -eu
           ip link set lo up
-          echo "temporary: before the mount, resolvectl as nobody: $(setpriv --reuid=nobody --regid=nogroup --clear-groups timeout 10 resolvectl query example.com 2>&1 | head -1)"
+          echo "temporary: before the mount, resolvectl as nobody: $(setpriv --reuid=nobody --regid=nogroup --clear-groups timeout 10 resolvectl query example.com 2>&1 | head -6 | tr '\n' ' ')"
           mount -t tmpfs tmpfs /run
           if timeout 5 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; then echo "network is open, stopping"; exit 2; fi
           if timeout 10 getent hosts example.com; then echo "names still resolve, stopping"; exit 2; fi
-          echo "temporary: after the mount, resolvectl as nobody: $(setpriv --reuid=nobody --regid=nogroup --clear-groups timeout 10 resolvectl query example.com 2>&1 | head -1)"
+          echo "temporary: after the mount, resolvectl as nobody: $(setpriv --reuid=nobody --regid=nogroup --clear-groups timeout 10 resolvectl query example.com 2>&1 | head -6 | tr '\n' ' ')"
           echo "no network: a connection to 1.1.1.1:443 fails and example.com does not resolve"
           exec setpriv --reuid=nobody --regid=nogroup --clear-groups --no-new-privs \
             env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME=/tmp /usr/bin/python3 -I -B "$1/scripts/grok_smoke.py" "$1/grok"

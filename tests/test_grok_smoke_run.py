@@ -2,7 +2,9 @@
 broken once is exit 1 (exit 2 when nothing could be judged). No network, no Grok."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -135,7 +137,9 @@ class NoVerdictTest(unittest.TestCase):
         smoke.World.run = lambda world, *args: smoke.Done(0, "fake", "")
         self.addCleanup(smoke.RUN_CHECK.__setitem__, "S6", original)
         self.addCleanup(setattr, smoke.World, "run", version)
-        self.assertEqual(1, smoke.run_checks("unused", ["S6"]))
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            self.assertEqual(1, smoke.run_checks("unused", ["S6"]))
+        self.assertIn("gave no verdict", printed.getvalue())
 
 
 if __name__ == "__main__":
