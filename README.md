@@ -159,7 +159,7 @@ Grok Build support is experimental: install it from a branch, expect gaps, and r
 
 ### What is supported
 
-On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Actions, on ubuntu and windows ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). The runs used a stub in place of the model and had no network and no signed-in account. So we know how Grok Build loads and runs the plugin. How a real model handles the kit's text is still unknown, and nobody has tried the interactive TUI or the desktop app. The recorded facts are in [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
+On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Actions, on ubuntu and windows ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). The runs used a stub in place of the model, had outbound connections blocked (name lookups on windows were not) and had no signed-in account. So we know how Grok Build loads and runs the plugin. How a real model handles the kit's text is still unknown, and nobody has tried the interactive TUI or the desktop app. The recorded facts are in [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
 
 | Part | CLI 2.0.25 (`grok -p`) | Interactive TUI | Desktop (Agents Window) |
 |---|---|---|---|

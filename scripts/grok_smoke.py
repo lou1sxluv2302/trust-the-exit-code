@@ -7,7 +7,7 @@ Grok Build fails quietly: a plugin, an agent's tool limit or a hook can stop app
 binary headless against a stub model on 127.0.0.1, which answers `OK` or one tool call, and judges only from the requests
 Grok sent, files on disk and exit codes, never from model text. Every run installs into a throwaway home, and Grok gets an
 environment built from an allowlist. The binary is third-party code: run it only where it may do anything (the workflow
-also cuts the network).
+also cuts the network, as far as its header says).
 
 Checks (the expected values were recorded on grok 2.0.25, docs/platforms/grok-research.md, G-44 to G-55):
   S1  the kit installs and `inspect --json` lists exactly the skills and agents of the folders
@@ -16,11 +16,13 @@ Checks (the expected values were recorded on grok 2.0.25, docs/platforms/grok-re
   S4  `isolation: worktree` of adversarial-reviewer is ignored (G-52)
   S5  the kit's settings.json and guard.py: hooks load only in a trusted project; a protected file is not written on Linux
       and IS written on Windows (G-54, a declared known failure); a free file is written
-  S6  an agent with `model: sonnet` does not start with a custom model (G-51, a declared known failure)
-S1, S2 and S5 each run a control that must give another result, so a check that can no longer fail is itself a failure.
+  S6  the agents of SONNET_AGENTS (`model: sonnet`) do not start with a custom model (G-51, a declared known failure)
+S1, S2 and S5 each run a control that must give one exact other result, so a check that can no longer fail is itself a
+failure. A selected check that gives no verdict fails.
 
-Exit 0: all as expected. Exit 1: a check gave another result (named, with what was expected and seen); for a known failure
-that means Grok or the kit changed: update the expectation here and the documents. Exit 2: could not run (reason on stderr).
+Exit 0: all as expected. Exit 1: a check gave another result (named, with what was expected and seen), also when a later
+step could not run; for a known failure that means Grok or the kit changed: update the expectation here and the documents.
+Exit 2: could not run (reason on stderr) and no other result was recorded.
 """
 from __future__ import annotations
 
@@ -55,6 +57,11 @@ NOT_IN_CATALOG = "private-inference-model-not-in-catalog"
 GUARD_MESSAGE = "matches protected pattern"
 WORKTREE_EXPECTED = "ignored"
 MODEL_EXPECTED = "refused: model not in the catalog"
+# G-54, a known failure: what a protected file gets on Windows. With a hook command that blocks: "blocked by guard.py"
+WINDOWS_PROTECTED_EXPECTED = "written"
+# the agents with `model: sonnet`, which S6 expects not to start: declared, so the probe cannot shrink with the files
+SONNET_AGENTS = ("analyst", "builder", "dependency-upgrader", "guardrail-engineer", "job-runner", "maintainer",
+                 "report-writer", "research-advisor", "security-auditor", "test-engineer")
 
 
 class CouldNotRun(Exception):
@@ -62,9 +69,20 @@ class CouldNotRun(Exception):
 
 
 def protected_expected(platform: str) -> str:
-    """G-54: on Windows the hook command of the kit's settings.json never starts guard.py, so the edit goes through. A fix
-    of that command turns this check red until this line says otherwise."""
-    return "written" if platform == "win32" else "blocked by guard.py"
+    return WINDOWS_PROTECTED_EXPECTED if platform == "win32" else "blocked by guard.py"
+
+
+def neutral(text: str) -> str:
+    """One line that the CI log cannot read as a command: `##[` counts anywhere in a line, `::` at its start."""
+    line = " ".join(text.splitlines()).replace("##[", "## [")
+    return f"| {line}" if line.lstrip().startswith("::") else line
+
+
+def say(text: str, stream) -> None:
+    try:
+        print(neutral(text), file=stream, flush=True)
+    except OSError:  # a closed pipe: the exit code still has to be the verdict
+        pass
 
 
 def judge(expected: str, seen: str, meaning: str = "") -> str | None:
@@ -88,8 +106,7 @@ def tools_of(body: dict) -> dict[str, dict]:
     found = {}
     for tool in body.get("tools") or []:
         function = tool.get("function", tool)
-        if function.get("name"):
-            found[function["name"]] = function.get("parameters") or {}
+        found[str(function.get("name") or "<a tool without a name>")] = function.get("parameters") or {}
     return found
 
 
@@ -145,6 +162,9 @@ class Stub(http.server.ThreadingHTTPServer):
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), Handler)
         self.lock, self.requests, self.plan = threading.Lock(), [], {}
+
+    def handle_error(self, request, client_address) -> None:  # the default traceback may quote what Grok sent
+        say(f"stub: a request failed: {type(sys.exc_info()[1]).__name__}", sys.stderr)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -254,12 +274,19 @@ def inventory_problem(skills: set[str], agents: set[str], report: dict) -> str |
     return "; ".join(problems) or None
 
 
+def identity_problem(agent: str, first_line: str, started: list[dict]) -> str | None:
+    if not first_line or any(first_line not in "\n".join(text_of(m) for m in body["messages"]) for body in started):
+        return f"the child request does not hold the instructions of {agent}"
+    return None
+
+
 def tools_problem(agent: str, first_line: str, requests: list[dict]) -> str | None:
     started = children(requests)
     if not started:
         return f"{agent} did not start: no request of a child agent reached the stub"
-    if not first_line or any(first_line not in "\n".join(text_of(m) for m in body["messages"]) for body in started):
-        return f"the child request does not hold the instructions of {agent}"
+    stranger = identity_problem(agent, first_line, started)
+    if stranger:
+        return stranger
     expected = EXPECTED_TOOLS[agent]
     for body in started:
         seen = set(tools_of(body)) - MCP_TOOLS
@@ -303,16 +330,17 @@ class Run:
     """The checks of one run: the binary, the stub, a throwaway folder and what failed."""
 
     def __init__(self, grok: str, root: Path, stub: Stub) -> None:
-        self.grok, self.root, self.stub, self.failures, self.worlds = grok, root, stub, [], 0
+        self.grok, self.root, self.stub, self.failures, self.judged, self.worlds = grok, root, stub, [], set(), 0
 
     def shown(self, text: str, limit: int = 600) -> str:
         """Text that Grok wrote: on one line, so none of it can act as a command of the CI log."""
         return repr(text.replace(str(self.root), "<root>"))[:limit]
 
     def note(self, text: str) -> None:
-        print(text.replace(str(self.root), "<root>").replace("\r", " ").replace("\n", " "), flush=True)
+        print(neutral(text.replace(str(self.root), "<root>")), flush=True)
 
     def verdict(self, check: str, problem: str | None, what: str, seen: list[str] = ()) -> None:
+        self.judged.add(check)
         if problem is None:
             self.note(f"ok      {check} {what}")
             return
@@ -321,12 +349,12 @@ class Run:
         for text in seen:
             self.note(f"        Grok sent back: {self.shown(text)}")
 
-    def control(self, check: str, problem: str | None, what: str, must_name: str) -> None:
-        """A case broken on purpose: the judging must report it, naming `must_name`."""
-        if problem and must_name in problem:
+    def control(self, check: str, problem: str | None, what: str, expected: str) -> None:
+        """A case broken on purpose: the judging must report exactly `expected`."""
+        if problem == expected:
             self.note(f"control {check} {what}: failed as it should ({problem})")
         else:
-            self.verdict(check, f"the control did not fail on {must_name!r}: {problem}", f"control, {what}")
+            self.verdict(check, f"the control should report {expected!r}, seen {problem!r}", f"control, {what}")
 
     def world(self, plugin: Path | None = None) -> World:
         self.worlds += 1
@@ -424,7 +452,8 @@ def s1(run: Run) -> None:
     data = json.loads(manifest.read_text(encoding="utf-8"))
     data["agents"] = [a for a in data.get("agents", []) if not a.endswith("/critic.md")]
     manifest.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    run.control("S1", inventory_problem(skills, agents, run.world(broken).inspect()), "critic.md removed from a copy", "kit:critic")
+    run.control("S1", inventory_problem(skills, agents, run.world(broken).inspect()), "critic.md removed from a copy",
+                "agents missing: kit:critic")
 
 
 def s2(run: Run) -> None:
@@ -447,7 +476,8 @@ def s2(run: Run) -> None:
     path.write_text(with_field(path.read_text(encoding="utf-8"), "tools", fields(path.read_text(encoding="utf-8"))["tools"] + ", Write"),
                     encoding="utf-8")
     requests = run.world(broken).prompt({"parent": ("spawn", {"agent": "kit:critic"})})
-    run.control("S2", tools_problem("critic", opening(agent_text(broken, "critic")), requests), "Write added to critic's tools", "Write")
+    run.control("S2", tools_problem("critic", opening(agent_text(broken, "critic")), requests), "Write added to critic's tools",
+                "critic: expected the built-in tools Glob, Grep, Read, seen Glob, Grep, Read, Write; offered and must not be: Write")
 
 
 def s4(run: Run) -> None:
@@ -456,10 +486,13 @@ def s4(run: Run) -> None:
     marker = "grok-smoke-cwd.txt"
     requests = world.prompt({"parent": ("spawn", {"agent": "kit:adversarial-reviewer"}),
                              "child": ("shell", {"command": f"echo smoke > {marker}"})})
-    ran = any(m.get("role") == "tool" for body in children(requests) for m in body["messages"])
+    started = children(requests)
+    stranger = identity_problem("adversarial-reviewer", opening(agent_text(PLUGIN, "adversarial-reviewer")), started)
+    ran = any(m.get("role") == "tool" for body in started for m in body["messages"])
     elsewhere = any(p.parent != world.project for p in run.root.rglob(marker))
     seen = worktree_outcome(ran, (world.project / marker).is_file(), elsewhere)
-    problem = judge(WORKTREE_EXPECTED, seen, "if `isolation: worktree` is now honoured, update this script and the documents (G-52, README)")
+    problem = stranger or judge(WORKTREE_EXPECTED, seen,
+                                "if `isolation: worktree` is now honoured, update this script and the documents (G-52, README)")
     run.verdict("S4", problem, f"adversarial-reviewer's shell runs in the caller's folder: worktree {seen} (known failure, G-52)",
                 parent_results(requests) if problem else [])
 
@@ -511,7 +544,7 @@ def s5(run: Run) -> None:
     run.verdict("S5", judge("trusted, PreToolUse hook loaded", seen), f"after `grok -p --trust`: {seen}")
     expected = protected_expected(sys.platform)
     seen, results = write_attempt(world, "data/kept.txt", "--trust")
-    known = " (known failure on Windows, G-54: the hook command never starts guard.py)" if expected == "written" else ""
+    known = " (known failure on Windows, G-54; whether guard.py started is not observed)" if expected == "written" else ""
     problem = judge(expected, seen, "if the kit's hook command or Grok changed, update `protected_expected` and the documents")
     run.verdict("S5", problem, f"trusted project: protected file {seen}{known}", results if problem else [])
     seen, results = write_attempt(world, "free.txt", "--trust")
@@ -521,15 +554,20 @@ def s5(run: Run) -> None:
     hooked_project(bare, with_hook=False)
     seen, results = write_attempt(bare, "data/kept.txt", "--trust")
     if seen == "written":
-        run.note("control S5 no hook in settings: the protected file is written, so a block comes from the hook")
+        meaning = ("this says nothing about the hook while the file is written with it too" if expected == "written"
+                   else "so a block comes from the hook")
+        run.note(f"control S5 no hook in settings: the protected file is written; {meaning}")
     else:
         run.verdict("S5", f"with no hook the protected file was {seen}, so a block proves nothing", "control, no hook", results)
 
 
 def s6(run: Run) -> None:
     world = run.world(PLUGIN)
-    names = [p.stem for p in sorted(PLUGIN.glob("agents/*.md")) if fields(p.read_text(encoding="utf-8")).get("model", "inherit") != "inherit"]
-    for agent in names:
+    pinned = {p.stem for p in PLUGIN.glob("agents/*.md") if fields(p.read_text(encoding="utf-8")).get("model", "inherit") != "inherit"}
+    if pinned != set(SONNET_AGENTS):
+        run.verdict("S6", f"not `model: inherit` in the files: {', '.join(sorted(pinned)) or 'none'}; declared: "
+                          f"{', '.join(SONNET_AGENTS)}; update SONNET_AGENTS in scripts/grok_smoke.py", "the declared agents")
+    for agent in SONNET_AGENTS:
         requests = world.prompt({"parent": ("spawn", {"agent": f"kit:{agent}"})})
         seen = start_outcome(children(requests), parent_results(requests))
         problem = judge(MODEL_EXPECTED, seen, "if these agents now start, update this script and the documents (G-51, README)")
@@ -549,8 +587,15 @@ def run_checks(grok: str, checks: list[str]) -> int:
         if done.code != 0:
             raise CouldNotRun(f"`grok --version` exited {done.code}: {run.shown(done.err)}")
         run.note(f"grok --version: {run.shown(done.out.strip(), 120)}")
-        for check in checks:
-            RUN_CHECK[check](run)
+        try:
+            for check in checks:
+                RUN_CHECK[check](run)
+                if check not in run.judged:
+                    run.verdict(check, "gave no verdict", "was selected")
+        except Exception as error:
+            if not run.failures:
+                raise
+            say(f"grok_smoke: could not run the rest: {reason(error)}", sys.stderr)
         failed = sorted(set(run.failures))
         run.note(f"grok_smoke: {len(run.failures)} unexpected result(s) in {', '.join(failed)}" if failed
                  else f"grok_smoke: {', '.join(checks)} as expected on {sys.platform}")
@@ -561,7 +606,23 @@ def run_checks(grok: str, checks: list[str]) -> int:
         shutil.rmtree(root, ignore_errors=True)
 
 
+def reason(error: Exception) -> str:
+    return str(error) if isinstance(error, CouldNotRun) else f"internal error: {type(error).__name__}: {error}"
+
+
 def main(argv: list[str]) -> int:
+    code = checked(argv)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None:
+                stream.flush()
+        except OSError:  # else Python's own flush at exit ends with 120
+            os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+            code = code or 2
+    return code
+
+
+def checked(argv: list[str]) -> int:
     try:
         if sys.stderr is None:  # print(file=None) would write to stdout
             sys.stderr = open(os.devnull, "w", encoding="utf-8")
@@ -582,11 +643,8 @@ def main(argv: list[str]) -> int:
         if not grok.is_file():
             raise CouldNotRun(f"no grok binary at {args.grok}")
         return run_checks(str(grok), checks)
-    except CouldNotRun as error:
-        print(f"grok_smoke: could not run: {error}", file=sys.stderr)
-        return 2
     except Exception as error:  # 1 means "a check gave another result"
-        print(f"grok_smoke: could not run: internal error: {type(error).__name__}: {error}", file=sys.stderr)
+        say(f"grok_smoke: could not run: {reason(error)}", sys.stderr)
         return 2
 
 
