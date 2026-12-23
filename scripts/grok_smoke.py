@@ -51,7 +51,7 @@ WITH_SHELL = READERS | {"Shell", "Await"}
 EXPECTED_TOOLS = {"critic": READERS, "security-auditor": WITH_SHELL, "ui-reviewer": WITH_SHELL,
                   "adversarial-reviewer": WITH_SHELL | {"Task"}}
 
-IN_CATALOG_MESSAGE = "is not in the private inference catalog"
+NOT_IN_CATALOG = "private-inference-model-not-in-catalog"
 GUARD_MESSAGE = "matches protected pattern"
 WORKTREE_EXPECTED = "ignored"
 MODEL_EXPECTED = "refused: model not in the catalog"
@@ -290,7 +290,7 @@ def hook_outcome(written: bool, results: list[str]) -> str:
 def start_outcome(started: list[dict], results: list[str]) -> str:
     if started:
         return "started"
-    return MODEL_EXPECTED if any(IN_CATALOG_MESSAGE in r for r in results) else "not started for another reason"
+    return MODEL_EXPECTED if any(NOT_IN_CATALOG in r for r in results) else "not started for another reason"
 
 
 # ---- running Grok --------------------------------------------------------------------------------------------------------

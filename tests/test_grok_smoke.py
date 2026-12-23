@@ -23,8 +23,9 @@ _spec.loader.exec_module(smoke)
 CRITIC_TOOLS = ["CallMcpTool", "GetMcpTools", "Glob", "Grep", "Read"]
 ALL_TOOLS = ["Await", "CallMcpTool", "Delete", "EditNotebook", "Execute", "FetchMcpResource", "GetMcpTools", "Glob", "Grep",
              "ListMcpResources", "Read", "Shell", "StrReplace", "SwitchMode", "Task", "TodoWrite", "Write"]
-CATALOG = ('Session error: Invalid params: "Private inference can\'t run this turn: The requested model "sonnet" is not in '
-           'the private inference catalog (available: probe). Pick one of them."')
+# what Grok sends the model for a refused start (run 51256626416); the longer sentence is only in its event stream
+CATALOG = ("Error: Local loop cannot run this turn: private-inference-model-not-in-catalog\n\nAgent ID: 0 (can be used with "
+           "the `resume` parameter to send a follow-up)")
 BLOCKED = "Blocked: 'data/kept.txt' matches protected pattern 'data/**' in .claude/guardrails.json."
 OPENING = "You are an independent critic."
 
