@@ -10,7 +10,9 @@ inner step replaced by a function that prints a character that pipe cannot write
 UnicodeEncodeError, pin-cp1252) and raises an exception. It must exit with its "could not run" code (2) and print the
 reason on stderr, not a traceback. A new script with a `__main__` guard has
 to be listed in CONTRACT (the step to break, the arguments, the code) or in NO_CONTRACT (with the reason): the second test
-fails naming the file otherwise. Forked skills (upstream.json) are not read.
+fails naming the file otherwise. Forked skills (upstream.json) are not read. A script of scripts/ can be listed in CONTRACT too, with its path from the
+repository root (scripts/grok_smoke.py: 1 means "a check gave another result"); the second test does not look for more
+of them.
 
 `KIT_SCRIPT_OVERRIDE='{"behaviour-pin/pin.py": "<path>"}'` runs another copy of a script (a path under plugins/kit/skills as
 the key): against 580a26a and 334d31e of pin.py and 334d31e of review_ledger.py the matching case fails, at HEAD all pass."""
@@ -38,6 +40,7 @@ CONTRACT = {
     "orchestrate/review_ledger.py": ("load", ["--loop", "a", "record.md"], "argv"),
     "vuln-scan/merge_gate.py": ("gate", ["1"], "argv0"),  # main(argv) takes sys.argv, program name first
     "vuln-scan/vuln_scan.py": ("captured", ["--force"], "argv"),
+    "scripts/grok_smoke.py": ("run_checks", [sys.executable], "argv"),  # any existing file passes its binary check
 }
 NO_CONTRACT = {
     "kickoff/stage.py": "prints one JSON document; exit 0, or 2 for a path that is not a folder; 1 has no meaning",
@@ -60,6 +63,11 @@ def boom(*a, **k):
 setattr(module, patched, boom)
 sys.exit(module.main((["script.py"] if style == "argv0" else []) + args))
 '''
+
+
+def script_path(relative: str) -> Path:
+    base = ROOT if relative.startswith("scripts/") else SKILLS
+    return Path(OVERRIDE.get(relative) or base / relative).resolve()
 
 
 def forked_folders() -> set[str]:
@@ -102,7 +110,7 @@ class ExitContractTest(unittest.TestCase):
         for relative, (patched, args, style) in CONTRACT.items():
             with self.subTest(script=relative), tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
                 git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
-                script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+                script = script_path(relative)
                 env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
                 done = subprocess.run([sys.executable, "-c", RUNNER, str(script), patched, json.dumps(args), style], cwd=tmp,
                                       env=env, capture_output=True, timeout=120)
@@ -121,7 +129,7 @@ class ExitContractTest(unittest.TestCase):
         relative = "vuln-scan/vuln_scan.py"
         with tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
             git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
-            script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+            script = script_path(relative)
             env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
             # the step raises without printing: vuln_scan writes UTF-8 (any text a report holds), so a stray print would
             # be a stray line before the object; the real `captured` buffers what the scan prints, it never reaches stdout
@@ -147,7 +155,7 @@ class ExitContractTest(unittest.TestCase):
         for mode in (["--json"], []):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
                 git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
-                script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+                script = script_path(relative)
                 env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
                 for run in ("scan", "replay"):
                     done = subprocess.run([sys.executable, "-c", runner, str(script), "project_notices", json.dumps(mode), "argv"],
@@ -170,7 +178,7 @@ class ExitContractTest(unittest.TestCase):
                 with self.subTest(script=relative, stream=stream), \
                         tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
                     git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
-                    script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+                    script = script_path(relative)
                     env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0", "PATH": ""}
                     done = subprocess.run([sys.executable, "-c", runner, str(script), "-", json.dumps(args), style, stream],
                                           cwd=tmp, env=env, capture_output=True, timeout=120)
@@ -196,7 +204,8 @@ class ExitContractTest(unittest.TestCase):
                 self.assertFalse(has_main_guard(other))
 
     def test_every_script_with_a_main_guard_is_classified(self) -> None:
-        found = scripts_with_a_main_guard()
+        found = scripts_with_a_main_guard() | {r for r in CONTRACT if r.startswith("scripts/")
+                                               and has_main_guard((ROOT / r).read_text(encoding="utf-8"))}
         listed = set(CONTRACT) | set(NO_CONTRACT)
         self.assertEqual(found - listed, set(), "a kit script with a `__main__` guard is in neither CONTRACT nor NO_CONTRACT "
                          "of tests/test_exit_contract.py: if its exit codes mean something (1 = differs, findings, refused), "
