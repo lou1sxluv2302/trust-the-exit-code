@@ -1,15 +1,35 @@
 # What is known about Grok Build (read on 2026-12-23)
 
-This developer document stays in the repository and is left out of the plugin. Read on 2026-12-23: the terminal client's source (xai-org/grok-build at commit 2bdd1d6, version 1.0.45), about 32 public repositories in depth, and the vendor's pages. Only findings that matter to the kit are listed. Nothing here was run by this project on Grok Build.
+This developer document stays in the repository and is left out of the plugin. Read on 2026-12-23: the terminal client's source (xai-org/grok-build at commit 2bdd1d6, version 1.0.45), about 32 public repositories in depth, and the vendor's pages. Only findings that matter to the kit are listed. G-44 to G-55 were recorded by this project on the 2.0.25 CLI; nothing else here was run by it.
 
-**2.x changed how agents run underneath (G-01).** The user who is trying the kit is on 2.0.25. So every fact below that comes from 1.x is a hypothesis on 2.x until someone records it there.
+**2.x changed how agents run underneath (G-01).** The user who is trying the kit is on 2.0.25. So every fact below that comes from 1.x is a hypothesis on 2.x until someone records it there. Where a recording (G-44 to G-55) settles or contradicts one, the recording wins.
 
 | Standing | Meaning |
 |---|---|
+| recorded on 2.x by this project | this project ran it on 2.0.25; the link is the public run that printed it |
 | recorded on 2.x | another project published an observation made on a 2.x build |
 | tested by others on 1.x | another project published an observation made on a 1.x build |
 | source 1.x | read in the 1.0.45 source or its bundled user guide, not run |
 | claimed | a page or report says it, with no terminal version run that we can point to |
+
+## Recorded by this project on 2.0.25 (2026-12-23)
+
+The terminal client ran headless (`grok -p`) in GitHub Actions on ubuntu and windows runners, with the network cut, no signed-in account and a stub in place of the model ("private inference"). The stub chose each tool call, so nothing here shows what a real model does with the kit's text. The desktop app and the interactive TUI were not run. The [script](https://github.com/lou1sxluv2302/trust-the-exit-code/blob/1e45ffa3ca629b99ca80dd4eb458abb26219d849/spike/grok_spike.py) is on the branch `grok/spike`; the facts are the `MEASURE` lines and the printed requests of the logs, which GitHub keeps for a limited time.
+
+| Id | Finding | Standing | Link |
+|---|---|---|---|
+| G-44 | `grok 2.0.25 (d45bc0d81417, public 1.0.116) [unified]` on an ubuntu and a windows runner: `plugin install <folder> --trust`, `plugin enable kit`, `plugin list`, `inspect --json` and `grok -p` with `streaming-json` output all work | recorded on 2.x by this project | [run 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772) |
+| G-45 | `inspect` lists one plugin, 46 skills by bare name (no `kit:` prefix) and 14 agents as `kit:<name>`, beside `general-purpose`, `explore` and `plan` | recorded on 2.x by this project | [run 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772) |
+| G-46 | The main session's model is offered `AskQuestion`, `Await`, `CallMcpTool`, `CreateGoal`, `Delete`, `EditNotebook`, `Execute`, `FetchMcpResource`, `GetMcpTools`, `Glob`, `Grep`, `ListMcpResources`, `Read`, `SendFeedback`, `Shell`, `StrReplace`, `SwitchMode`, `Task`, `TodoWrite`, `UpdateGoal`, `Write`. No `Skill` tool, no web search or fetch tool. The stub called only `Write`, `Shell` and `Task` | recorded on 2.x by this project | [run 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772) |
+| G-47 | The event stream names the same session's tools `run_terminal_command`, `read_file`, `search_replace`, `list_dir`, `grep`, `glob`, `write`, `todo_write`, `spawn_subagent`, `ask_user_question`, `web_search` and others; a hook on a write gets `toolName` `write` | recorded on 2.x by this project | [run 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032) |
+| G-48 | `Task` with `subagent_type: kit:critic` starts that agent, and its text holds the `kit:platforms` pointer. The call the stub sent carried no `background` key, because the offered schema had none | recorded on 2.x by this project | [run 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772) |
+| G-49 | A child agent's `tools:` line limits it, and the two MCP tools (`CallMcpTool`, `GetMcpTools`) stay. `critic`: `Read`, `Glob`, `Grep`. `ui-reviewer`: those and `Shell`. `adversarial-reviewer`: those, `Shell` and `Task`. `coordinator` started as a child: `Read`, `Glob`, `Grep`, `Shell`, `Write`, `StrReplace`, `EditNotebook`, no `Task`, although its line also names `TaskCreate` and others. No child is offered `AskQuestion`, and none a `Skill` tool | recorded on 2.x by this project | [run 2](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954) |
+| G-50 | Same, for copies whose `model: sonnet` was changed to `inherit`: `security-auditor` gets `Read`, `Glob`, `Grep`, `Shell` and no write tool; `research-advisor` gets write tools and no `Shell`; an agent with no `tools:` line gets `Task`, `Shell` and the write tools | recorded on 2.x by this project | [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032) |
+| G-51 | The ten agents with `model: sonnet` do not start: `The requested model "sonnet" is not in the private inference catalog`. The four with `inherit` start, and a copy of the plugin with only that line changed starts all ten. Not known with a signed-in xAI account | recorded on 2.x by this project | [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032) |
+| G-52 | `isolation: worktree` of `adversarial-reviewer` is ignored: its shell ran in the caller's folder and read the uncommitted change, and `git worktree list` shows the one checkout | recorded on 2.x by this project | [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032) |
+| G-53 | Hooks in a project's `.claude/settings.json` are not loaded while the project is untrusted (`inspect`: `hooks []`, `projectTrusted false`, no warning in the output) and are loaded after one `grok -p --trust`. The interactive trust prompt was not run | recorded on 2.x by this project | [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032) |
+| G-54 | `PreToolUse` protecting `data/**`, a `Write` call, trusted project. Linux: the kit's command `python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py pre`, the whole path quoted and a relative path all block. Windows: the kit's command never starts the script; the other two start it and the edit still goes through; the whole path quoted plus `; exit $LASTEXITCODE` blocks. That suffix also blocks on Linux. An unprotected file is written in every case | recorded on 2.x by this project | [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032) |
+| G-55 | The hook's stdin carries both spellings (`hookEventName` `pre_tool_use` and `hook_event_name` `PreToolUse`, `toolName` and `tool_name` `write`, `toolInput.file_path` and `tool_input.file_path`), the environment has `CLAUDE_PROJECT_DIR` and `GROK_WORKSPACE_ROOT`, and the matcher `Edit\|Write\|MultiEdit\|NotebookEdit` matched the `write` tool | recorded on 2.x by this project | [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032) |
 
 ## Versions
 
@@ -86,8 +106,11 @@ This developer document stays in the repository and is left out of the plugin. R
 
 ## Reproduced by this project, outside Grok
 
+Written before the recording; G-54 has since shown the same result inside Grok Build 2.0.25.
+
+
 The hook command the kit writes, `python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py pre`, was run through Windows PowerShell 5.1 in the rewritten form of G-32, with a stand-in `guard.py` that exits 2. As written it gave two arguments to Python and exited 1. With the whole path quoted it still exited 1, since `-Command` does not pass the script's exit code on. In both cases Grok's rule (G-29) would let the edit through. No Grok Build was involved.
 
 ## Not found
 
-No project showed the kit's kind of use on the desktop, a recorded `Stop` payload from 2.x, or a worktree reviewer on 2.x.
+No project showed the kit's kind of use on the desktop or a recorded `Stop` payload from 2.x, and this project recorded neither.
