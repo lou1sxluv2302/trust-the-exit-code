@@ -4,10 +4,10 @@ Why: round 3 found rows under "Both surfaces" that cited only a TUI page (`doc: 
 shape in other rows (ref-citation-scope, fix-failed). The reader of a row under that heading takes it for both surfaces.
 
 Source labels of the file (its own text defines them): `doc: <key>, "<section>"` where a key starting `d-` is a desktop page
-and one starting `tui-` a TUI page; `repo: <file>:<lines>`, the open-source TUI; `untested mapping`; `probe`.
+and one starting `tui-` a TUI page; `repo: <file>:<lines>`, the open-source TUI; `run: <url>`, this project's recording on the CLI; `untested mapping`; `probe`.
 
 Rule, per row of the table under `## Both surfaces`:
-  * a row that cites a desktop source (a `d-` key) and a TUI source (a `tui-` key or `repo:`) passes;
+  * a row that cites a desktop source (a `d-` key) and a TUI source (a `tui-` key, `repo:` or `run:`) passes;
   * a row that cites neither (only `untested mapping` or `probe`) claims nothing and passes;
   * a row that cites one side marks the other as `desktop: probe`, `desktop: untested mapping`, `TUI: probe` or
     `TUI: untested mapping` in its source cell;
@@ -27,7 +27,7 @@ from git_env import run_git  # noqa: E402
 REFERENCE = ROOT / "plugins/kit/skills/platforms/references/grok-build.md"
 
 DESKTOP_RE = re.compile(r"\bdoc: d-")
-TUI_RE = re.compile(r"\bdoc: tui-|\brepo: ")
+TUI_RE = re.compile(r"\bdoc: tui-|\brepo: |\brun: ")
 OWN_SURFACE_RE = re.compile(r"(?:,|\bon the) (desktop|TUI)\b")
 MARK_RE = re.compile(r"\b(desktop|TUI): (?:probe|untested mapping)\b")
 
@@ -70,6 +70,7 @@ class ReferenceTest(unittest.TestCase):
         cases = {
             'tui only': ('| A | x | doc: tui-plugins, "Skills" |', 1),
             'desktop only': ('| A | x | doc: d-subagents, "FAQ" |', 1),
+            'a recording only': ('| A | x | run: https://example.invalid/1 |', 1),
             'both': ('| A | x | doc: d-subagents, "FAQ"; repo: a.md:1 |', 0),
             'one side marked': ('| A | x | doc: tui-plugins, "Skills"; desktop: probe |', 0),
             'wrong side marked': ('| A | x | doc: tui-plugins, "Skills"; TUI: probe |', 1),
