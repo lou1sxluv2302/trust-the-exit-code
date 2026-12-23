@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import dataclasses
 import io
 import json
 import os
@@ -113,6 +114,10 @@ SLOW_MODULES = {
     "test_none": "import unittest\nclass T(unittest.TestCase):\n    pass\n",
     "test_skip": ("import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('needs a tool that is missing')\n"
                   "    def test_a(self): pass\n    def test_b(self): self.fail('x')\n"),
+    "test_quote": ("import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        \"\"\"A docstring, printed on its own line.\"\"\"\n"
+                   "        self.skipTest(\"can't link here\")\n    def test_b(self): self.fail('x')\n"),
+    "test_two_skips": ("import unittest\nclass T(unittest.TestCase):\n    def test_a(self): self.skipTest('no link')\n"
+                       "    def test_b(self): self.skipTest('no link')\n    def test_c(self): self.fail('x')\n"),
     "test_setup": ("import unittest\nclass T(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls): raise RuntimeError('no fixture')\n"
                    "    def test_a(self): pass\n"),
     "test_hang": ("import os, subprocess, sys, time, unittest\nBEAT = 'import sys, time\\nwhile True:\\n"
@@ -215,8 +220,14 @@ def setUpModule() -> None:
         root=generated)
     jobs["broken"] = lambda: cc.count_tests(generated, "test_broken")
     jobs["loader counts"] = lambda: cc.loader_counts(cc.ROOT, sorted(cc.counted_modules(cc.ROOT)))
-    for name in ("test_noimport", "test_crash", "test_none", "test_skip", "test_setup"):
+    for name in ("test_noimport", "test_crash", "test_none", "test_skip", "test_setup", "test_quote"):
         jobs["rerun " + name] = (lambda module=name: cc.rerun(probe(module), SLOW_REPO))
+    quote, link = "can't link here", "no link"
+    for label, module, skips in (("declared", "test_quote", (("test_a", quote),)), ("other reason", "test_quote", (("test_a", "no link"),)),
+                                 ("other test", "test_quote", (("test_b", quote),)), ("one of two", "test_two_skips", (("test_a", link),)),
+                                 ("both of two", "test_two_skips", (("test_a", link), ("test_b", link)))):
+        repro = dataclasses.replace(probe(module), skips=skips)
+        jobs["skips " + label] = (lambda repro=repro: cc.rerun(repro, SLOW_REPO))
     for name, job in jobs.items():
         RESULTS[name] = POOL.submit(job)
 
@@ -414,6 +425,113 @@ class SiblingFormTest(unittest.TestCase):
         self.assertTrue(any("91 days" in p and "no registry entry covers" in p for p in problems), problems)
 
 
+# (label, the group as written with `{}` per member, the members). The grammar is the comment above `TOKEN_RE`.
+GROUP_SHAPES = (
+    ("one", "{}", (23,)), ("plus", "{}+", (23,)), ("comma and", "{}, {} and {}", (5, 6, 7)), ("serial comma", "{}, {}, and {}", (5, 6, 7)),
+    ("range", "{}-{}", (5, 7)), ("spaced dash", "{} - {}", (5, 7)), ("en dash", "{}\u2013{}", (5, 7)),
+    ("to", "{} to {}", (5, 7)), ("slash", "{}/{}/{}", (21, 16, 10)),
+    ("ampersand", "{} & {}", (5, 6)), ("or", "{} or {}", (5, 6)), ("comma list", "{}, {}", (5, 6)), ("plus in a list", "{}+ and {}+", (5, 6)),
+)
+# what may stand between the group and the noun, and the noun; `{}` is the noun
+BETWEEN = (
+    ("nothing", "{}"), ("a word", "unit {}"), ("two words", "big new {}"), ("hyphens", "end-to-end {}"), ("apostrophe", "owner's {}"),
+    ("curly apostrophe", "owner\u2019s {}"), ("parentheses", "(new) {}"), ("noun in parentheses", "({})"), ("link noun", "[{}](x)"),
+    ("link word", "[new](docs/a.md) {}"), ("linked hyphens", "[end-to-end {}](x)"),
+)
+NOUN_CASES = ("tests", "Tests", "TESTS", "test")
+
+
+class GrammarMatrixTest(unittest.TestCase):
+    """Adding one form at a time to one regex failed twice (review of ba74f4f, review of 2bdff4b): every group shape, times
+    what may stand before the noun, times the case of the noun, times every space of input_variants, gets the three verdicts
+    of the canonical `23 tests`."""
+
+    def verdicts(self, label: str, template: str, values: tuple, space: str = " ") -> None:
+        def text(numbers) -> str:
+            return f"the module ({template.format(*numbers)}) gives\n".replace(" ", space)
+
+        said = text(values)
+        phrase = f"the module ({template.format(*['{n}'] * len(values))}) gives"
+        unregistered = problems_of(said)
+        self.assertEqual(len(values), len(unregistered), f"{label}: unregistered {said!r}: {unregistered}")
+        for value, problem in zip(values, unregistered):
+            self.assertIn(f"`{value}`", problem, label)
+            self.assertIn("no registry entry covers", problem, label)
+        self.assertEqual([], problems_of(said, (stand_in(values, phrase),)), f"{label}: registered and correct {said!r}")
+        for index in range(len(values)):
+            wrong = tuple(v + (i == index) for i, v in enumerate(values))
+            stale = problems_of(said, (stand_in(wrong, phrase),))
+            self.assertEqual(1, len(stale), f"{label}: registered and stale {said!r}: {stale}")
+            self.assertIn(f"states {values[index]} (slot {index + 1})", stale[0], label)
+
+    def test_every_group_shape_before_every_noun_form(self) -> None:
+        for (shape, group, values) in GROUP_SHAPES:
+            for between, noun_form in BETWEEN:
+                for noun in NOUN_CASES:
+                    with self.subTest(shape=shape, between=between, noun=noun):
+                        self.verdicts(f"{shape}, {between}, {noun}", f"{group} {noun_form.format(noun)}", values)
+
+    def test_every_space_and_line_break_is_read_like_a_space(self) -> None:
+        shapes = [shape for shape in GROUP_SHAPES if shape[0] in ("one", "comma and", "to", "spaced dash", "ampersand")]
+        for space in [*input_variants.SPACES, *input_variants.LINE_BREAKS.values(), "\r\n", "  "]:
+            for shape, group, values in shapes:
+                with self.subTest(space=repr(space), shape=shape):
+                    self.verdicts(f"{shape} with {space!r}", f"{group} big new tests", values, space)
+
+    def test_a_number_against_a_short_sha_is_a_count_without_a_noun(self) -> None:
+        for shape, values in (("{} against 9acca0e", (10,)), ("{} against 0751771", (99,)), ("{} against 2dd6a83^", (21,)),
+                              ("{} against `ce6b0df`", (7,)), ("{} against 9acca0e, {} against 0751771", (10, 99))):
+            with self.subTest(shape=shape):
+                self.verdicts(shape, shape, values)
+
+    def test_every_number_of_n_of_m_counts(self) -> None:
+        self.verdicts("of", "{} of {} cases", (15, 284))
+        self.verdicts("of without a noun", "{} of {}", (10, 12))
+
+    def test_the_forms_the_review_of_2bdff4b_found(self) -> None:
+        sentence = next(c.phrase for c in cc.CLAIMS if "9acca0e" in c.phrase)
+        said = sentence.replace("{n} against 2dd6a83^", "1 against 2dd6a83^").replace("{n}", "1")
+        claim = stand_in((1, 1, 1), sentence)
+        self.assertEqual([], problems_of(said + "\n", (claim,)))
+        for added in ("99 end-to-end tests", "88 symbolic-link layouts", "23 [tests](x)", "23+ tests", "5-7 tests", "23 (new) tests",
+                      "99 against 0751771", "(5, 6 and 7 tests)"):
+            with self.subTest(added=added):
+                problems = problems_of(f"{said}, {added}\n", (claim,))
+                self.assertEqual(len(re.findall(r"(?<![0-9a-f])\d+(?![0-9a-f])", added.replace("0751771", ""))), len(problems), problems)
+
+    def test_what_is_not_a_count(self) -> None:
+        for text in ("on 2026-12-22 tests ran", "Claude Code 2.1.353 runs", "a 1.5 day wait", "commit 7df5763 tests it", "the a1b2c3d rounds",
+                     "v2 tests", "U+0085 lines", "rounds/3 tests", "3rd round", "`--cap 5 rounds`", "`23 tests`", "``Ran 0 tests``",
+                     "the code is `exit(2)` tests", "99 against main", "99 against 0.9.3", "a list (23) of tests",
+                     "23 very much newer tests"):
+            with self.subTest(text=text):
+                self.assertEqual([], problems_of(text + "\n"))
+        self.assertEqual(1, len(problems_of("`23` tests\n")), "a bare number in a code span is a number")
+        self.assertEqual(1, len(problems_of("23 `tests`\n")))
+
+    def test_an_exit_code_is_not_a_count(self) -> None:
+        for text in ("exit 1 when a test fails, exit 2 with one line on stderr", "it exits 2 and the test says so",
+                     "exit code 2 in a test", "exit codes 0, 1 or 2 per run", "exit 0, 1, or 2 per run", "exits 127 or 128 in both runs",
+                     "exit 0/1/2 by case", "it exited 1 in all 4th runs", "exit status 2 per run", "exit 1 and 3 days later",
+                     "`exit 1` on a test"):
+            with self.subTest(text=text):
+                self.assertEqual([], problems_of(text + "\n"))
+        for text, said in (("exit 1, 23 tests", ["23"]), ("exit 2 or 23 tests", ["23"]), ("exit 0, 1 or 2, 23 tests", ["23"]),
+                           ("exit 1 in 23 tests", ["23"]), ("the exit of 23 tests", ["23"])):
+            with self.subTest(text=text):
+                problems = problems_of(text + "\n")
+                self.assertEqual(said, [p.split("`")[1] for p in problems], problems)
+
+    def test_punctuation_a_table_border_and_a_blank_line_end_the_reading(self) -> None:
+        for end in (".", ";", ":", "!", "?", " |", "\n\n", "\r\n\r\n", "\n \t\n", "\r\r", "\u2028\u2028", "\n\n## ",
+                    "\n\n- "):
+            with self.subTest(end=end):
+                self.assertEqual([], problems_of(f"The cap is 5{end} Tests live in tests/\n"))
+        for one in ("\n", "\r\n", "\r", "\u2028"):
+            with self.subTest(one=one):
+                self.assertEqual(1, len(problems_of(f"The cap is 5{one}tests\n")))
+
+
 class MatchCountTest(unittest.TestCase):
     def test_a_phrase_that_stands_twice_fails_unless_its_entry_says_so(self) -> None:
         text = "the module (23 tests) gives a\nthe module (23 tests) gives b\n"
@@ -520,6 +638,42 @@ class MeasuredCommentTest(unittest.TestCase):
         self.assertNotIn("`test_x`", problems[0])
         self.assertEqual([], cc.measured_problems(self.tree('    "test_x": 1.0,  # 3 tests\n\n    # unrelated\n    "test_y": 2.0,')))
 
+    def test_the_comment_is_read_by_the_reader_of_claude_md(self) -> None:
+        for label, form in (("hyphens", "{} end-to-end tests"), ("parentheses", "{} (new) tests"), ("link", "{} [tests](x)"),
+                            ("plus", "{}+ tests"), ("cases", "{} test cases"), ("after test runs", "median of 3 test runs, {} tests"),
+                            ("head noun", "{} tests run at once")):
+            with self.subTest(form=label):
+                self.assertEqual([], cc.measured_problems(self.inline(form.format(3))))
+                problems = cc.measured_problems(self.inline(form.format(20)))
+                self.assertEqual(1, len(problems), problems)
+                self.assertIn("the module has 3 tests", problems[0])
+        self.assertEqual(1, len(cc.measured_problems(self.inline("2 to 3 tests"))), "every member of a group is a count")
+        for none in ("3 test runs", "`2 tests`", "exit 2 in a test", "2. Tests follow"):
+            with self.subTest(none=none):
+                self.assertEqual([], cc.measured_problems(self.inline(none)))
+
+    def test_the_whole_comment_block_above_a_key_is_read_up_to_a_line_that_is_not_a_comment(self) -> None:
+        for gap in ("\n", "\n    # on one machine\n"):
+            with self.subTest(gap=gap):
+                problems = cc.measured_problems(self.tree(f'    # one run, 2 tests{gap}    "test_x": 1.0,'))
+                self.assertEqual(1, len(problems), problems)
+        self.assertEqual([], cc.measured_problems(self.tree('    # about another thing, 2 tests\n\n    "test_x": 1.0,')))
+
+    def test_an_async_case_and_an_unknown_base_are_counted(self) -> None:
+        plain = "class B(unittest.TestCase):\n    def test_b(self): pass\n"
+        for label, source in (
+                ("async", "import unittest\nclass A(unittest.IsolatedAsyncioTestCase):\n    async def test_a(self): pass\n" + plain),
+                ("async by name", "import unittest\nfrom unittest import IsolatedAsyncioTestCase\nclass A(IsolatedAsyncioTestCase):\n"
+                                  "    async def test_a(self): pass\n" + plain),
+                ("alias", "import unittest\nfrom unittest import TestCase as Base\nclass A(Base):\n    def test_a(self): pass\n" + plain),
+                ("assigned", "import unittest\nBase = unittest.TestCase\nclass A(Base):\n    def test_a(self): pass\n" + plain),
+                ("under if", "import unittest\nif True:\n    class A(unittest.TestCase):\n        def test_a(self): pass\n" + plain)):
+            with self.subTest(source=label):
+                base = Path(tempfile.mkdtemp(dir=BASE))
+                (base / "tests").mkdir()
+                (base / "tests" / "test_y.py").write_text(source, encoding="utf-8")
+                self.assertEqual(2, cc.count_tests(base, "test_y"))
+
     def test_inherited_and_mixin_methods_are_counted_once_per_test_case(self) -> None:
         base = Path(tempfile.mkdtemp(dir=BASE))
         (base / "tests").mkdir()
@@ -537,7 +691,7 @@ class CountedModuleTest(unittest.TestCase):
     def test_the_counted_modules_are_derived_from_the_registry_and_the_comments(self) -> None:
         modules = cc.counted_modules(cc.ROOT)
         self.assertTrue({m for claim in cc.CLAIMS for m in claim.modules} <= modules)
-        commented = {m for m, _line, comment in cc.measured_comments(cc.ROOT) if cc.TESTS_IN_COMMENT.search(comment)}
+        commented = {m for m, _line, comment in cc.measured_comments(cc.ROOT) if cc.comment_count(comment)}
         self.assertTrue(commented <= modules)
         self.assertGreater(len(commented), 5)
         extra = cc.tests_claim("generated ({n} tests)", "test_prose_gate_differential")
@@ -721,6 +875,31 @@ class SlowRunnerTest(unittest.TestCase):
     def test_a_module_that_skips_a_test_is_not_run_and_names_the_reason(self) -> None:
         self.assert_not_run("rerun test_skip", "1 test(s) skipped", "needs a tool that is missing")
 
+    def test_a_skip_reason_with_an_apostrophe_is_printed(self) -> None:
+        self.assert_not_run("rerun test_quote", "1 test(s) skipped", "can't link here")
+
+    def test_a_declared_skip_counts_as_run_and_is_printed_with_the_result(self) -> None:
+        number, note = outcome("skips declared")
+        self.assertEqual(1, number, note)
+        self.assertIn("declared skip test_a: can't link here", note)
+        number, note = outcome("skips both of two")
+        self.assertEqual(1, number, note)
+        self.assertIn("declared skip test_b: no link", note)
+
+    def test_a_skip_that_is_not_declared_is_not_run(self) -> None:
+        for name, reason in (("skips other reason", "can't link here"), ("skips other test", "can't link here"),
+                             ("skips one of two", "no link")):
+            with self.subTest(name=name):
+                self.assert_not_run(name, "test(s) skipped", reason)
+
+    def test_only_the_symlink_skip_of_the_layouts_reruns_is_declared_and_it_names_a_real_skip(self) -> None:
+        declared = {(repro.module, repro.commit): repro.skips for claim in cc.CLAIMS for repro in claim.repro if repro and repro.skips}
+        self.assertEqual({(cc.LAYOUTS, commit): (cc.SYMLINK_SKIP,) for commit in ("2dd6a83^", "7df5763", "9acca0e")}, declared)
+        source = cc.read_text(cc.ROOT, cc.test_file(cc.LAYOUTS))
+        test, reason = cc.SYMLINK_SKIP
+        self.assertIn(f"def {test}(self)", source)
+        self.assertIn(f'self.skipTest("{reason}")', source)
+
     def test_a_module_whose_fixture_fails_is_not_run(self) -> None:
         self.assert_not_run("rerun test_setup", "setUpClass")
 
@@ -749,6 +928,17 @@ class SlowRunnerTest(unittest.TestCase):
 
 
 class MetricTest(unittest.TestCase):
+    def test_an_expected_failure_is_not_a_failure(self) -> None:
+        output = "Ran 2 tests in 0.1s\n\nFAILED (failures=1, expected failures=1)\n"
+        self.assertEqual(1, cc.read_metric("failures", output))
+
+    def test_no_tests_ran_is_one_reason_on_every_python(self) -> None:
+        for verdict, code in (("OK", 0), ("NO TESTS RAN", 5)):  # 3.11, and 3.12 on
+            with self.subTest(verdict=verdict):
+                whole, why = cc.complete_result(f"Ran 0 tests in 0.0s\n\n{verdict}\n", code)
+                self.assertFalse(whole)
+                self.assertIn("no tests ran", why)
+
     def test_a_verdict_is_read_from_the_summary_of_unittest(self) -> None:
         output = "test_a (m.T.test_a) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.1s\n\nFAILED (failures=2, errors=1)\n"
         self.assertEqual((True, ""), cc.complete_result(output, 1))

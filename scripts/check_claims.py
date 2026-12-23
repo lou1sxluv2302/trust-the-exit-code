@@ -8,7 +8,7 @@
                                                also rerun every claim that was measured against an old commit (a few minutes);
                                                exit 1 when a rerun gives another number, 2 when one cannot run (named, never counted
                                                as passed, never a "write N"): the module does not import, crashes, runs no test, skips
-                                               a test, prints no complete unittest result or outlives its timeout. Local only: not in
+                                               a test its `Repro` does not declare, prints no complete unittest result or outlives its timeout. Local only: not in
                                                the check command and not in CI.
     KIT_CLAIMS_ROOT=<folder>                   read CLAUDE.md, scripts/run_tests.py, tests/ and plugins/ from another tree (a `git archive` of
                                                an old commit with those four): how the check was proven on the commits that recounted by hand
@@ -28,16 +28,18 @@ Three kinds of number, all in CLAUDE.md prose:
 Any number in CLAUDE.md that sits next to a counted noun (`COUNT_RE`) and is in none of the three fails, so a new count cannot
 be added without saying how it is checked.
 
-The text is read after `normalise`, so the sibling forms of one count give one verdict: Markdown emphasis and code marks around
+What is a count is a small grammar over tokens (the comment above `TOKEN_RE`), not one regex. The text is read after `normalise`, so the sibling forms of one count give one verdict: Markdown emphasis and code marks around
 a number are removed (`**23** tests`, `` `23` tests ``), HTML entities and every Unicode space (NBSP, U+202F, a tab, a line
 break, two spaces) are one space, `23-test` is `23 test`, the noun is read in any case and in the singular, up to two words may
-stand between the number and the noun (`23 unit tests`, `12 new tests`), each number of a slash list counts (`21/16/10 layouts`)
-and `n=23` or `#23` are numbers. A slot is plain ASCII digits with no leading zero (`4,1` and `041` fill nothing). Each entry says
+stand between the number and the noun (`23 unit tests`, `23 end-to-end tests`, `23 (new) tests`, `23 [tests](x)`), each number of
+a group counts (`21/16/10 layouts`, `5, 6 and 7 tests`, `5-7 tests`, `23+ tests`), `n=23` or `#23` are numbers, and `<n> against
+<short sha>` is a count without a noun. A slot is plain ASCII digits with no leading zero (`4,1` and `041` fill nothing). Each entry says
 how many times it matches (`times`, default once), so a phrase that is too generic, or a dead one, fails. Not read: a number
-with no counted noun after it ("All 10 are caught"), and numbers written as words.
+with no counted noun after it ("All 10 are caught"), exit codes, numbers in a code span that is not a bare number, a noun
+more than two words away, a number alone in parentheses, and numbers written as words.
 
 Also checked here: the "N tests" in the `MEASURED_SECONDS` comments of scripts/run_tests.py (`measured_problems`): every comment
-of the entry (from the key to the end of the value, and a comment line directly above the key). A bare count there is the
+of the entry (the block of comment lines directly above the key, and from the key to the end of the value), by the same reader. A bare count there is the
 current count of the module; `N tests then, M now` (or `M tests now`) keeps the older state on purpose and checks M; `at N tests`
 is a measurement of the past and is not checked.
 
@@ -48,6 +50,8 @@ from __future__ import annotations
 
 import argparse
 import ast
+import bisect
+import builtins
 import html
 import io
 import json
@@ -97,13 +101,6 @@ def show(message: str) -> None:
 SLOT = "{n}"
 NOUNS = ("tests?|subtests?|layouts?|spellings?|cases?|mutants?|configs?|failures?|readings?|variants?|findings?|"
          r"vulnerabilit(?:y|ies)|probes?|lines?|days?|rounds?|runs?|commits?|process(?:es)?|cores?|accepted|errors?")
-NUMBER = r"\d+(?:,\d{3})*k?"
-NUMBER_LIST = NUMBER + "(?:/" + NUMBER + ")*"
-WORDS = r"(?:[^\W\d_]+ ){0,2}"  # up to two words between the number and the noun ("23 unit tests", "12 new tests")
-COUNT_RE = re.compile(
-    r"(?<![\w.^/-])(?:(?P<a>" + NUMBER_LIST + r")(?: of (?P<b>" + NUMBER_LIST + r"))? " + WORDS + "(?:" + NOUNS + r")\b"
-    r"|(?P<c>\d+) of (?P<d>\d+)\b)|\bfailures[= ](?P<e>\d+)", re.IGNORECASE)
-NUMBER_RE = re.compile(NUMBER)
 
 
 @dataclass(frozen=True)
@@ -111,13 +108,16 @@ class Repro:
     """How a number measured against an old commit is measured again: the file `path` of `commit` is the script under test
     (named to the test module by `env`; a folder holding it when `folder`), the module runs with `python -m unittest -v` in tests/,
     and `metric` reads the number: "failures" (failures plus errors of the summary line), "test:<name>" (FAIL or ERROR lines of
-    that test, one per failing subtest) or "lines:<regex>" (output lines that match)."""
+    that test, one per failing subtest) or "lines:<regex>" (output lines that match). `skips` declares the skips that are
+    expected on some machine, as (test method, exact reason): such a skip counts as run and is printed with the result; any
+    other skip makes the rerun "not run"."""
     commit: str
     path: str
     env: str
     module: str
     metric: str = "failures"
     folder: bool = False
+    skips: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -150,6 +150,9 @@ def read_text(root: Path, relative: str) -> str:
     return (root / relative).read_bytes().decode("utf-8")
 
 
+CASE_BASES = ("TestCase", "IsolatedAsyncioTestCase")
+
+
 def test_classes(tree: ast.Module) -> dict[str, set[str]]:
     """class name -> its `test*` method names, inherited ones included, for every class of the module that is a
     `unittest.TestCase` (directly, or through a base class of the same module)."""
@@ -157,10 +160,10 @@ def test_classes(tree: ast.Module) -> dict[str, set[str]]:
 
     def is_case(node: ast.ClassDef, seen: tuple = ()) -> bool:
         for base in node.bases:
-            if isinstance(base, ast.Attribute) and base.attr == "TestCase":
+            if isinstance(base, ast.Attribute) and base.attr in CASE_BASES:
                 return True
             if isinstance(base, ast.Name):
-                if base.id == "TestCase":
+                if base.id in CASE_BASES:
                     return True
                 if base.id in classes and base.id not in seen and is_case(classes[base.id], seen + (base.id,)):
                     return True
@@ -182,6 +185,27 @@ def test_file(module: str) -> str:
 
 def module_path(root: Path, module: str) -> Path:
     return root / test_file(module)
+
+
+def has_tests_the_source_does_not_show(tree: ast.Module) -> bool:
+    """A class whose tests `test_classes` cannot see: a base it does not know (not a class of the module, a builtin or one of
+    CASE_BASES: it may be a TestCase with inherited tests), a class defined under `if`, `try` or `with` at module level, or a
+    class imported from another test module. unittest is asked then, so nothing is undercounted silently."""
+    classes = {n.name for n in tree.body if isinstance(n, ast.ClassDef)}
+
+    def known(base: ast.expr) -> bool:
+        if isinstance(base, ast.Attribute):
+            return base.attr in CASE_BASES
+        return isinstance(base, ast.Name) and (base.id in classes or base.id in CASE_BASES or hasattr(builtins, base.id))
+
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and not all(known(base) for base in node.bases):
+            return True
+        if isinstance(node, (ast.If, ast.Try, ast.With)) and any(isinstance(n, ast.ClassDef) for n in ast.walk(node)):
+            return True
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("test_") and any(a.name[:1].isupper() for a in node.names):
+            return True
+    return False
 
 
 def makes_tests_dynamically(tree: ast.Module) -> bool:
@@ -222,7 +246,7 @@ def count_tests(root: Path, module: str) -> int:
     """The tests of tests/<module>: the `test*` methods of its TestCase classes by `ast`, or, when the module makes tests another
     way (`makes_tests_dynamically`), what unittest loads."""
     tree = ast.parse(module_path(root, module).read_bytes().decode("utf-8"))
-    if makes_tests_dynamically(tree):
+    if makes_tests_dynamically(tree) or has_tests_the_source_does_not_show(tree):
         return loader_count(root, module)
     return sum(len(found) for found in test_classes(tree).values())
 
@@ -314,8 +338,13 @@ LEDGER = "plugins/kit/skills/orchestrate/review_ledger.py"
 PIN = "plugins/kit/skills/behaviour-pin/pin.py"
 
 
-def scan_repro(commit: str, module: str) -> Repro:
-    return Repro(commit, SCAN, "KIT_VULN_SCAN_PATH", module)
+# the layouts module skips this one test on a Windows account without the symlink privilege; no other test stands in for it
+SYMLINK_SKIP = ("test_a_walk_through_directory_symbolic_links_ends_and_names_no_config_behind_one",
+                "symbolic links need a privilege this account lacks")
+
+
+def scan_repro(commit: str, module: str, *skips: tuple) -> Repro:
+    return Repro(commit, SCAN, "KIT_VULN_SCAN_PATH", module, skips=skips)
 
 
 # ----------------------------------------------------------------------------------------------------------- the registry
@@ -356,7 +385,7 @@ CLAIMS: tuple[Claim, ...] = (
           lambda r: (None, None, None), "",
           (scan_repro("5443f32", VARIANTS), scan_repro("ef5b5ba", VARIANTS), scan_repro("ce6b0df", VARIANTS))),
     Claim("failures={n} against 2dd6a83^, {n} against 7df5763, {n} against 9acca0e", lambda r: (None, None, None), "",
-          (scan_repro("2dd6a83^", LAYOUTS), scan_repro("7df5763", LAYOUTS), scan_repro("9acca0e", LAYOUTS))),
+          tuple(scan_repro(commit, LAYOUTS, SYMLINK_SKIP) for commit in ("2dd6a83^", "7df5763", "9acca0e"))),
     Claim("`GUARD_PATH=<guard.py>`: against 5443f32 {n} subtests fail", lambda r: (None,), "",
           (Repro("5443f32", GUARD, "GUARD_PATH", "test_guard_config_variants"),)),
     Claim("against ef5b5ba {n} of {n} spellings fail", lambda r: (None, sum(honoured(c) for c in config_cases(r).values())),
@@ -371,7 +400,6 @@ OBSERVATION = "the output of osv-scanner 2.8.0 on `urllib3==1.23` on one day (an
 HIDDEN_FINDINGS = "the output of the scan script on one tree at one commit (an observation of a past mistake)"
 
 NOT_CODE: tuple[NotCode, ...] = (
-    NotCode("failures 0", "the pass criterion of the fuzz run (no failure), not a count of anything in the repo"),
     NotCode("over 90 days", "a policy limit of the scan script's Accepted findings, a rule and not a count of code"),
     NotCode("deadlines 3 and 30 days", "the deadlines of the weekly scan issue, a policy"),
     NotCode("a compare of 100k lines", "the size of an input one test builds"),
@@ -405,19 +433,30 @@ ENTITY = re.compile(r"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);")
 
 def normalise(text: str) -> tuple[str, list[int]]:
     """(text, origin): Markdown emphasis and code marks removed, HTML entities read, every Unicode space (and a line break) one
-    space, a hyphen between a digit and a letter a space (`23-test`). `origin[i]` is where the character i of the result stands in
+    space (a run with a blank line in it is one line feed, which no phrase and no count crosses), a hyphen between a digit and a
+    letter a space (`23-test`). `origin[i]` is where the character i of the result stands in
     the text, so a message can show the original line. Both the detector and the registered phrases are matched on this form."""
     drop: set[int] = set()
     for match in UNDERSCORE_MARK.finditer(text):
         drop.update(range(match.start(), match.end()))
     out: list[str] = []
     origin: list[int] = []
+    breaks = 0  # line breaks in the run of spaces being read; a CRLF is one
+    last = ""
 
     def emit(char: str, index: int) -> None:
+        nonlocal breaks, last
         if char.isspace():
-            if out and out[-1] == " ":
+            if char.splitlines() == [""] and not (char == "\n" and last == "\r"):
+                breaks += 1
+            last = char
+            if out and out[-1] in (" ", "\n"):
+                if breaks > 1:
+                    out[-1] = "\n"
                 return
             char = " "
+        else:
+            breaks, last = 0, ""
         out.append(char)
         origin.append(index)
 
@@ -496,16 +535,187 @@ def locate(text: str, norm: str, origin: list[int], pattern: re.Pattern[str]) ->
     return found
 
 
-def counts_in(norm: str) -> list[tuple[int, int]]:
-    """The span of every number that stands next to a counted noun, each number of a slash list and of `N of M` on its own."""
-    spans = set()
-    for match in COUNT_RE.finditer(norm):
-        for group in ("a", "b", "c", "d", "e"):
-            if match.group(group) is not None:
-                base = match.start(group)
-                for number in NUMBER_RE.finditer(match.group(group)):
-                    spans.add((base + number.start(), base + number.end()))
-    return sorted(spans)
+# The grammar of a count (normalised text). A count is a member of a number group that is followed by a counted noun, or by
+# `against <sha>`, or that stands in `N of M` or after `failures`:
+#   group  = number ["+"] { joiner number ["+"] }        joiner: , / & - (or an en dash) and or to (and ", and" / ", or"); `5-7` is two members
+#   noun   = up to two words, then one of NOUNS          a word may hold hyphens or apostrophes, stand in (parentheses) or be
+#                                                        the text of a Markdown link; of `test runs` the last noun is the head
+# Not numbers: versions, decimals, dates, shas, words with digits, `^23` `.23` `/23`, `U+0085`, a number in a code span that
+# is not a bare number, and exit codes (after exit / exits / exit code, with `0, 1 or 2` lists). Any other punctuation, a
+# table cell border and a blank line end the reading.
+TOKEN_RE = re.compile(r"\d{1,3}(?:,\d{3})+k?(?!\w)|\w+(?:[.'\u2019-]\w+)*|[^ ]")
+NUMBER_TOKEN = re.compile(r"\d{1,3}(?:,\d{3})+k?|\d+k?")
+RANGE_TOKEN = re.compile(r"(\d+)-(\d+)")
+FILLER_TOKEN = re.compile(r"[^\W\d_]+(?:['\u2019-][^\W\d_]+)*")
+NOUN_TOKEN = re.compile("(?:" + NOUNS + r")(?=$|['\u2019-])", re.IGNORECASE)
+SHA_TOKEN = re.compile(r"[0-9a-f]{7,40}")
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)")
+JOINERS = (",", "/", "&", "-", "\u2013", "and", "or", "to")
+EXIT_WORDS = ("exit", "exits", "exited", "exiting")
+EXIT_CODE = re.compile(r"[0-9]|12[4-9]|13[0-9]")  # what may continue a list of exit codes: a script's, or a shell's
+
+
+@dataclass(frozen=True)
+class Group:
+    """One number group: the spans of the members that are counts, the head noun (None: counted without one), where the group
+    starts and where its noun ends, and the word before it."""
+    members: tuple
+    noun: str | None
+    start: int
+    end: int
+    before: str
+
+
+def tokens_of(norm: str) -> list[tuple[str, int]]:
+    """(token, start) of the normalised text, the brackets and the address of a Markdown link left out."""
+    found = [(m.group(0), m.start()) for m in TOKEN_RE.finditer(norm)]
+    kept: list[tuple[str, int]] = []
+    opened: list[int] = []  # positions in `kept` of `[` not yet closed
+    i = 0
+    while i < len(found):
+        word, at = found[i]
+        if word == "[":
+            opened.append(len(kept))
+        elif word == "]" and opened:
+            start = opened.pop()
+            if i + 1 < len(found) and found[i + 1][0] == "(":
+                depth, j = 0, i + 1
+                while j < len(found):
+                    depth += {"(": 1, ")": -1}.get(found[j][0], 0)
+                    if depth == 0:
+                        break
+                    j += 1
+                if depth == 0:
+                    del kept[start]
+                    i = j + 1
+                    continue
+        kept.append((word, at))
+        i += 1
+    return kept
+
+
+def noun_after(tokens: list[tuple[str, int]], i: int) -> tuple[str | None, int]:
+    """(head noun, index after it) for a counted noun at most two words after token i, or (None, i)."""
+    words, opened, j = 0, 0, i
+    while j < len(tokens) and words <= 2:
+        word = tokens[j][0]
+        if word == "(":
+            opened += 1
+        elif word == ")" and opened:
+            opened -= 1
+        elif NOUN_TOKEN.match(word):
+            while j + 1 < len(tokens) and not word.lower().endswith("s") and NOUN_TOKEN.match(tokens[j + 1][0]):
+                if word.lower() == "test" and tokens[j + 1][0].lower() in ("case", "cases"):
+                    return "tests", j + 2  # `test cases` are tests
+                j += 1
+                word = tokens[j][0]
+            return NOUN_TOKEN.match(word).group(0).lower(), j + 1
+        elif FILLER_TOKEN.fullmatch(word):
+            words += 1
+        else:
+            break
+        j += 1
+    return None, i
+
+
+def count_groups(norm: str, code: list[tuple[int, int]] = ()) -> list[Group]:
+    """Every number group of the normalised text that holds a count; `code` are the spans of `norm` inside a code span that
+    is not a bare number."""
+    tokens = tokens_of(norm)
+
+    def word(i: int) -> str:
+        return tokens[i][0].lower() if 0 <= i < len(tokens) else ""
+
+    def number(i: int, joined: bool = False) -> list[tuple[int, int, str]]:
+        """The members token i gives: none, one number, or the two of a `5-7`."""
+        if not 0 <= i < len(tokens):
+            return []
+        text, at = tokens[i]
+        if any(a <= at < b for a, b in code):
+            return []
+        before = norm[at - 1] if at else " "
+        if not joined and (before in ".^/-" or (before == "+" and at > 1 and norm[at - 2].isalnum())):
+            return []
+        if word(i - 1) == "against" and SHA_TOKEN.fullmatch(text):
+            return []
+        ends = RANGE_TOKEN.fullmatch(text)
+        if ends:
+            return [(at, at + len(ends.group(1)), ends.group(1)), (at + ends.start(2), at + len(text), ends.group(2))]
+        return [(at, at + len(text), text)] if NUMBER_TOKEN.fullmatch(text) else []
+
+    def group(i: int) -> tuple[list, list, int]:
+        """(members, the joiner before each member after the first, index after the group)."""
+        members = number(i)
+        joiners = ["-"] * (len(members) - 1)
+        i += 1
+        while members:
+            j = i + (word(i) == "+")
+            if word(j) == ",":
+                joiner, j = (word(j + 1), j + 2) if word(j + 1) in ("and", "or") else (",", j + 1)
+            elif word(j) in JOINERS:
+                joiner, j = word(j), j + 1
+            else:
+                return members, joiners, j
+            more = number(j, joined=True)
+            if not more:
+                return members, joiners, i + (word(i) == "+")
+            joiners += [joiner] + ["-"] * (len(more) - 1)
+            members += more
+            i = j + 1
+        return members, joiners, i
+
+    def codes(start: int, members: list, joiners: list) -> int:
+        """How many leading members are exit codes."""
+        k = start - 1
+        while word(k) in ("code", "codes", "status", "with", ":", "="):
+            k -= 1
+        if word(k) not in EXIT_WORDS:
+            return 0
+        taken = 1
+        for index, joiner in enumerate(joiners, start=1):
+            if not EXIT_CODE.fullmatch(members[index][2]):
+                break
+            if joiner in ("or", "and", "/"):
+                taken = index + 1
+        return taken
+
+    found: list[Group] = []
+    i = 0
+    while i < len(tokens):
+        members, joiners, after = group(i)
+        if not members:
+            i += 1
+            continue
+        counts = members[codes(i, members, joiners):]
+        noun, end = noun_after(tokens, after)
+        counted = noun is not None or (word(after) == "against" and SHA_TOKEN.fullmatch(word(after + 1)) is not None)
+        if not counted and word(after) == "of":
+            other, _, _ = group(after + 1)
+            if other:
+                counted, counts = True, counts + other
+        if not counted and word(i - 1 - (word(i - 1) == "=")) == "failures":
+            counted, counts = True, counts[:1]
+        if counts and counted:
+            last = tokens[end - 1] if noun is not None else tokens[after - 1]
+            found.append(Group(tuple((a, b) for a, b, _ in counts), noun, counts[0][0], last[1] + len(last[0]), word(i - 1)))
+        i = after if after > i else i + 1
+    return found
+
+
+def code_spans(text: str, origin: list[int]) -> list[tuple[int, int]]:
+    """The spans of the normalised text that come from a code span of `text` whose content is not a bare number."""
+    spans = []
+    for match in CODE_SPAN.finditer(text):
+        if re.fullmatch(r"(?:\d{1,3}(?:,\d{3})+|\d+)k?\+?", match.group(2).strip(" *~_")):
+            continue
+        first, last = bisect.bisect_left(origin, match.start(2)), bisect.bisect_left(origin, match.end(2))
+        spans.append((first, last))
+    return spans
+
+
+def counts_in(text: str, norm: str, origin: list[int]) -> list[tuple[int, int]]:
+    """The span (in `norm`) of every number of `text` that is a count."""
+    return sorted({span for found in count_groups(norm, code_spans(text, origin)) for span in found.members})
 
 
 # --------------------------------------------------------------------------------------------------------- the fast check
@@ -522,7 +732,7 @@ def claim_problems(text: str, claims=CLAIMS, not_code=NOT_CODE, root: Path = ROO
     times than its entry says, and NOT_CODE entry that covers no count. Raises NotRead (exit 2 in the script) when a value cannot
     be computed or an entry is malformed: that is a fault of the code, not a count that is wrong."""
     norm, origin = normalise(text)
-    numbers = counts_in(norm)
+    numbers = counts_in(text, norm, origin)
     problems: list[str] = []
     covered: list[tuple[int, int]] = []
     for claim in claims:
@@ -581,8 +791,20 @@ def claim_problems(text: str, claims=CLAIMS, not_code=NOT_CODE, root: Path = ROO
 
 # ----------------------------------------------------- the MEASURED_SECONDS comments of scripts/run_tests.py (requirement: N tests)
 
-TESTS_IN_COMMENT = re.compile(r"(?<![\w.])(\d+) (?:[^\W\d_]+ ){0,2}tests?\b(?: then, (\d+)(?: (?:[^\W\d_]+ ){0,2}tests?)? (?:now|since))?",
-                              re.IGNORECASE)
+SINCE = re.compile(r" then, (\d+)(?: (?:[^\W\d_]+ ){0,2}tests?)? (?:now|since)\b", re.IGNORECASE)
+
+
+def comment_count(comment: str) -> tuple[str, list[int]] | None:
+    """(the text that states it, the numbers it states for the module now) for the first count of tests of a comment, read by
+    the same reader as CLAUDE.md, or None. A count after `at ` is a measurement of the past."""
+    norm, origin = normalise(comment)
+    for found in count_groups(norm, code_spans(comment, origin)):
+        if found.noun in ("test", "tests") and found.before != "at":
+            since = SINCE.match(norm, found.end)  # "15 tests then, 23 now": the older state is on purpose
+            if since:
+                return norm[found.start:since.end()], [int(since.group(1))]
+            return norm[found.start:found.end], [int(norm[a:b].replace(",", "").rstrip("k")) for a, b in found.members]
+    return None
 
 
 def entry_end(tokens: list[tokenize.TokenInfo], value: ast.expr) -> int:
@@ -600,23 +822,26 @@ def entry_end(tokens: list[tokenize.TokenInfo], value: ast.expr) -> int:
 
 
 def measured_comments(root: Path) -> list[tuple[str, int, str]]:
-    """(module, line, comment) for each entry of MEASURED_SECONDS that has comments: the comments from the line of the key to
-    the end of the value (a value may span lines), and a comment line directly above the key, joined and normalised."""
+    """(module, line, comment) for each entry of MEASURED_SECONDS that has comments: the block of comment lines directly above
+    the key and the comments from the line of the key to the end of the value (a value may span lines), joined."""
     source = read_text(root, "scripts/run_tests.py")
     value = assigned_value(root, "scripts/run_tests.py", "MEASURED_SECONDS")
     if not isinstance(value, ast.Dict):
         raise LookupError("MEASURED_SECONDS is not a dict literal")
     tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
     comments = [(tok.start[0], tok.string, tok.line.strip().startswith("#")) for tok in tokens if tok.type == tokenize.COMMENT]
+    alone_lines = {line for line, _, alone in comments if alone}
     out = []
     for key, item in zip(value.keys, value.values):
         if not (isinstance(key, ast.Constant) and isinstance(key.value, str)):
             continue
         end = entry_end(tokens, item)
-        mine = [(line, string.lstrip("#")) for line, string, alone in comments
-                if key.lineno <= line <= end or (alone and line == key.lineno - 1)]
+        first = key.lineno
+        while first - 1 in alone_lines:
+            first -= 1
+        mine = [(line, string.lstrip("#")) for line, string, _ in comments if first <= line <= end]
         if mine:
-            out.append((key.value, mine[0][0], normalise(" ".join(string for _, string in mine))[0]))
+            out.append((key.value, mine[0][0], " ".join(string for _, string in mine)))
     return out
 
 
@@ -624,25 +849,24 @@ def counted_modules(root: Path = ROOT, claims=CLAIMS) -> set[str]:
     """The modules whose test count CLAUDE.md or a MEASURED_SECONDS comment states: the `modules` of the CLAIMS entries and the
     modules whose comment has an `N tests`."""
     return {m for claim in claims for m in claim.modules} | {
-        module for module, _line, comment in measured_comments(root) if TESTS_IN_COMMENT.search(comment)}
+        module for module, _line, comment in measured_comments(root) if comment_count(comment)}
 
 
 def measured_problems(root: Path = ROOT) -> list[str]:
-    """The first `N tests` of each comment (not one after `at `) is the module's count; `N tests then, M now` checks M."""
+    """The first count of tests of each comment is the module's count; `N tests then, M now` checks M."""
     problems = []
     for module, line, comment in measured_comments(root):
-        own = [m for m in TESTS_IN_COMMENT.finditer(comment) if not comment[:m.start()].endswith("at ")]  # "45.7 s at 23 tests": the past
-        if not own:
+        own = comment_count(comment)  # a later `1 or 2 tests` names other tests (the ones a mutant must fail), not this module's
+        if own is None:
             continue
-        match = own[0]  # a later `1 or 2 tests` names other tests (the ones a mutant must fail), not this module's
-        stated = int(match.group(2) if match.group(2) is not None else match.group(1))  # "15 tests then, 23 now": the older state is on purpose
+        said, stated = own
         try:
             current = count_tests(root, module)
         except Exception as error:
             raise NotRead(f"scripts/run_tests.py line {line}: the tests of `{module}` cannot be counted: {type(error).__name__}: "
                           f"{one_line(error)}. Fix: restore tests/{module}.py, or delete its entry from MEASURED_SECONDS")
-        if stated != current:
-            problems.append(f"scripts/run_tests.py line {line}: the MEASURED_SECONDS comment of `{module}` says `{match.group(0)}`, the module has "
+        if any(number != current for number in stated):
+            problems.append(f"scripts/run_tests.py line {line}: the MEASURED_SECONDS comment of `{module}` says `{said}`, the module has "
                             f"{current} tests. Fix: write `<measured count> tests then, {current} now` when the time was measured at the older count, "
                             f"or `{current} tests` after measuring again.")
     return problems
@@ -660,15 +884,18 @@ def export(commit_path: str, target: Path) -> str | None:
 
 
 RAN = re.compile(r"^Ran (\d+) tests? in [\d.]+s\s*$", re.MULTILINE)
-VERDICT = re.compile(r"^(OK|FAILED)\b(?: \((.*)\))?\s*$", re.MULTILINE)
-SKIP_LINE = re.compile(r"\.\.\. skipped '(.*)'\s*$", re.MULTILINE)
+VERDICT = re.compile(r"^(OK|FAILED|NO TESTS RAN)\b(?: \((.*)\))?\s*$", re.MULTILINE)  # the third: Python 3.12+, exit 5
+REASON = r"""('.*'|".*")"""  # the reason as unittest prints it, a repr: double quotes when it holds an apostrophe
+SKIP_LINE = re.compile(r"\.\.\. skipped " + REASON + r"\s*$", re.MULTILINE)
+SKIPPED_TEST = re.compile(r"^(test\w*) \([\w.]+\)(?:\n(?!test\w* \()[^\n]*?)? \.\.\. skipped " + REASON + r"\s*$",
+                          re.MULTILINE)  # the second line is the first line of a docstring
 IMPORT_ERROR = re.compile(r"^\w*(?:Error|Exception)\b.*$", re.MULTILINE)
 FIXTURE_ERROR = re.compile(r"^ERROR: (setUpModule|setUpClass|tearDownClass|tearDownModule)\b", re.MULTILINE)
 
 
-def complete_result(output: str, code: int) -> tuple[bool, str]:
-    """(True, "") when unittest printed a complete result a count can be read from: the module imported and its fixtures ran, tests
-    ran and none was skipped, a verdict line follows the `Ran N tests` line and the exit code agrees with it. Otherwise (False,
+def complete_result(output: str, code: int, declared: tuple = ()) -> tuple[bool, str]:
+    """(True, note) when unittest printed a complete result a count can be read from: the module imported and its fixtures ran, tests
+    ran and none was skipped but those `declared` as (test method, reason), which the note names, a verdict line follows the `Ran N tests` line and the exit code agrees with it. Otherwise (False,
     why): a rerun that is not a measurement is "not run", never a number."""
     output = "\n".join(output.splitlines())  # a Windows pipe gives CRLF
     if "unittest.loader._FailedTest" in output:
@@ -686,12 +913,16 @@ def complete_result(output: str, code: int) -> tuple[bool, str]:
     if int(ran.group(1)) == 0:
         return False, "no tests ran (`Ran 0 tests`)"
     skipped = re.search(r"skipped=(\d+)", verdict.group(2) or "")
+    allowed: list[str] = []
     if skipped:
-        reasons = sorted(set(SKIP_LINE.findall(output))) or ["no reason printed"]
-        return False, f"{skipped.group(1)} test(s) skipped, so the count is not of the whole module ({'; '.join(reasons)})"
+        seen = {(name, ast.literal_eval(reason)) for name, reason in SKIPPED_TEST.findall(output)}
+        allowed = [f"declared skip {name}: {reason}" for name, reason in declared if (name, reason) in seen]
+        if len(allowed) != int(skipped.group(1)):
+            reasons = sorted({ast.literal_eval(reason) for reason in SKIP_LINE.findall(output)}) or ["no reason printed"]
+            return False, f"{skipped.group(1)} test(s) skipped, so the count is not of the whole module ({'; '.join(reasons)})"
     if (verdict.group(1) == "OK") != (code == 0):
         return False, f"the verdict `{verdict.group(1)}` and the exit code {code} disagree"
-    return True, ""
+    return True, "; ".join(allowed)
 
 
 def read_metric(metric: str, output: str) -> int:
@@ -699,7 +930,8 @@ def read_metric(metric: str, output: str) -> int:
     output = "\n".join(output.splitlines())
     if kind == "failures":
         verdict = VERDICT.search(output, [m for m in RAN.finditer(output)][-1].end())
-        return sum(int(n) for _key, n in re.findall(r"(failures|errors)=(\d+)", verdict.group(2) or ""))
+        counts = dict(part.split("=", 1) for part in (verdict.group(2) or "").split(", ") if "=" in part)  # not `expected failures=`
+        return int(counts.get("failures", 0)) + int(counts.get("errors", 0))
     if kind == "test":
         return len(re.findall(r"^(?:FAIL|ERROR): " + re.escape(arg) + r" ", output, re.MULTILINE))
     if kind == "lines":
@@ -752,10 +984,11 @@ def rerun(repro: Repro, root: Path = ROOT, timeout: float = 900) -> tuple[int | 
                 kill_tree(proc, 5)
                 return None, f"timed out after {timeout:g} s; processes the module started may still be running"
         output = ((scratch / "stdout").read_bytes() + b"\n" + (scratch / "stderr").read_bytes()).decode("utf-8", "replace")
-        whole, why = complete_result(output, code)
+        whole, why = complete_result(output, code, repro.skips)
         if not whole:
             return None, why
-        return read_metric(repro.metric, output), f"{time.monotonic() - started:.1f} s"
+        note = f"{time.monotonic() - started:.1f} s" + (f"; {why}" if why else "")
+        return read_metric(repro.metric, output), note
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
         if scratch.exists():
