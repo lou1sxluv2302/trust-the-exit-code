@@ -148,50 +148,14 @@ def more(plugin: str, root: pathlib.Path, run, common, git) -> None:
         run.place[0] = folder
         return folder
 
-    folder = repo("agents")
-    (folder / "a.txt").write_text("dirty\n", encoding="utf-8")
-    # control: a copy of the plugin named kitinherit in which only `model: sonnet` became `model: inherit`
-    twin = root / "kitinherit"
-    shutil.copytree(plugin, twin)
-    for manifest in twin.glob(".*-plugin/plugin.json"):
-        manifest.write_text(manifest.read_text(encoding="utf-8").replace('"name": "kit"', '"name": "kitinherit"', 1), encoding="utf-8")
-    names = ["kit:builder", "kit:adversarial-reviewer"]
-    for path in sorted((twin / "agents").glob("*.md")):
-        text = path.read_text(encoding="utf-8")
-        if "\nmodel: sonnet\n" in text:
-            path.write_text(text.replace("\nmodel: sonnet\n", "\nmodel: inherit\n", 1), encoding="utf-8")
-            names.append(f"kitinherit:{path.stem}")
-    run("install twin", "plugin", "install", str(twin), "--trust")
-    run("enable twin", "plugin", "enable", "kitinherit")
-    for agent in names:
-        drain()
-        _, said = run(f"spawn {agent}", "-p", f"{SPAWN} start it", *common, **quiet)
-        tools = None
-        for r in drain():
-            users = json.dumps([m for m in r["body"].get("messages") or [] if m.get("role") == "user"])
-            for m in r["body"].get("messages") or []:
-                if CHILD in users and SPAWN not in users and m.get("role") == "tool":
-                    print(f"MEASURE agent {agent} child shell said {text_of(m)[:600]!r}")
-            if CHILD in users and SPAWN not in users and "session_title" not in tools_of(r["body"]):
-                tools = sorted(tools_of(r["body"]))
-        done = [json.loads(line).get("rawOutput") or {} for line in said.splitlines() if '"rawOutput":{' in line]
-        print(f"MEASURE agent {agent} tools {tools}")
-        for d in done:
-            where = d.get("worktree_path")
-            print(f"MEASURE agent {agent} type {d.get('type')} worktree {where}", end="" if d.get("type") else f" raw {json.dumps(d)[:700]}")
-            if where and pathlib.Path(where).is_dir():
-                print(f" a.txt {pathlib.Path(where, 'a.txt').read_text(encoding='utf-8')!r}", end="")
-            print()
-        if not done:
-            print(f"MEASURE agent {agent} no result: {said[-600:]!r}")
-    print("MEASURE git worktree list:", subprocess.run([*git, "worktree", "list"], cwd=folder, capture_output=True, text=True).stdout)
-
     guard = pathlib.Path(plugin, "skills", "guardrails-bootstrap", "templates", "hooks", "guard.py")
-    script = {"template": '"$CLAUDE_PROJECT_DIR"/.claude/hooks/{}', "whole": '"$CLAUDE_PROJECT_DIR/.claude/hooks/{}"',
-              "relative": ".claude/hooks/{}"}
-    cases = [(f"{q} {name}", f"python {form.format(name)} pre") for q, form in script.items() for name in ("recorder.py", "guard.py")]
-    cases.append(("whole guard.py LASTEXITCODE", f"python {script['whole'].format('guard.py')} pre; exit $LASTEXITCODE"))
-    cases.append(("no hook", ""))
+    brace = "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py"
+    plain = "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py"
+    cases = [("brace LASTEXITCODE", {"command": f'python "{brace}" pre; exit $LASTEXITCODE'}),
+             ("brace no ending", {"command": f'python "{brace}" pre'}),
+             ("exec form brace", {"command": "python", "args": [brace, "pre"]}),
+             ("plain LASTEXITCODE", {"command": f'python "{plain}" pre; exit $LASTEXITCODE'}),
+             ("no hook", None)]
     for number, (label, command) in enumerate(cases):
         folder = repo(f"hook{number}")
         hooks = folder / ".claude" / "hooks"
@@ -201,7 +165,7 @@ def more(plugin: str, root: pathlib.Path, run, common, git) -> None:
         (folder / ".claude" / "guardrails.json").write_text('{"protected": ["data/**"]}', encoding="utf-8")
         if command:
             (folder / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [
-                {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": command}]}]}}), encoding="utf-8")
+                {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{"type": "command", **command}]}]}}), encoding="utf-8")
         if number == 0:
             for when in ("before --trust", "after --trust"):
                 _, inspected = run("inspect hooks", "inspect", "--json", **quiet)
