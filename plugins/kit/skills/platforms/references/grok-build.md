@@ -6,7 +6,7 @@ Kit files are written for Claude Code. This file says what their Claude Code nam
 
 ## Tool names on the TUI
 
-The second column is what the model was offered in a headless 2.0.25 session on 2026-12-23 ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), stub model, no signed-in account; only `Write`, `Shell` and `Task` were called). Go by the tools you are offered. The third column is the 1.x source (1.0.45), not run; 2.0.25 still prints those names in its event stream and hooks. On the desktop see the desktop section.
+The second column is what the model was offered in a headless 2.0.25 session on 2026-12-23 ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), stub model, no signed-in account; only `Write` and `Task` were called there, `Shell` in a later run). Go by the tools you are offered. The third column is the 1.x source (1.0.45), not run; 2.0.25 still prints those names in its event stream and hooks. On the desktop see the desktop section.
 
 | Claude Code | Grok 2.0.25 (CLI) | Grok TUI 1.x source | Source |
 |---|---|---|---|
@@ -107,7 +107,7 @@ A row sourced only from `untested mapping` or `probe` is a best guess: if it fai
 | Hook stdin, desktop | Its own format uses snake_case keys such as `conversation_id` and `hook_event_name` | doc: d-hooks, "Input (all hooks)" |
 | What a Claude-sourced hook receives on either surface | CLI 2.0.25: the event of the row "Hook stdin, TUI". Desktop: unknown | run: https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032; desktop: probe |
 | Project hooks and trust, desktop | The surface comparison says project hooks run without a separate trust step, while the team-distribution section says they load when the team opens the project "in a trusted workspace". Whether the workspace needs trusting first: probe | doc: d-hooks, "How hooks differ on the two surfaces" and "Team distribution"; probe |
-| Project hooks and trust, TUI | Project hooks need `/hooks-trust` or `--trust`. On 2.0.25 an untrusted project's `.claude/settings.json` hooks are not loaded and no warning is printed; one `grok -p --trust` loads them. 1.x: the decision is stored in `~/.grok/trusted_folders.toml` | run: https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032; doc: tui-hooks, "Configuration" |
+| Project hooks and trust, TUI | Project hooks need `/hooks-trust` or `--trust`. On 2.0.25 an untrusted project's `.claude/settings.json` hooks are not loaded and no warning was seen; one `grok -p --trust` loads them. 1.x: the decision is stored in `~/.grok/trusted_folders.toml` | run: https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032; doc: tui-hooks, "Configuration" |
 | Trust of a project `.claude/settings.json` and of `~/.claude/settings.json`, TUI | A project `.claude/settings.json` needs trust and is skipped silently until then; `~/.claude/settings.json` hooks are always trusted | repo: 10-hooks.md:64-79 |
 
 The guard and the Stop prose gate are not changed for Grok Build. Treat any of the rows above that a hook depends on as a probe result, not a promise.
@@ -138,7 +138,7 @@ The guard and the Stop prose gate are not changed for Grok Build. Treat any of t
 | Hook files | `~/.grok/hooks/*.json`, project `.grok/hooks/*.json` (needs `/hooks-trust`), `.claude/settings.json`, the desktop's `.cursor/hooks.json` (its flat entries are off by default), and enabled plugins; plugin hooks get `GROK_PLUGIN_ROOT` and `GROK_PLUGIN_DATA` | doc: tui-hooks, "Configuration"; doc: tui-plugins, "Hooks"; report: https://github.com/SorriSystems/vouchd/issues/786 (1.0.116) |
 | Hook file shape | `{"hooks": {"<PascalCase event>": [{"matcher": "...", "hooks": [{"type": "command", "command": "...", "timeout": 10}]}]}}` | doc: tui-hooks, "Configuration" |
 | Start a session as a named agent | `[agent] name = "<agent>"` in `~/.grok/config.toml`, the environment variable `GROK_AGENT`, or the flag `--agent-profile <PATH>`. A project `.grok/config.toml` is not documented to set it. On 2.0.15 headless `--agent` is refused | repo: 05-configuration.md:120-130 and :804; repo: 15-agent-mode.md:69; report: https://github.com/xai-org/grok-build-plugin-cc/issues/76 (2.0.15) |
-| Whether a plugin agent is addressed as `coordinator` or `kit:coordinator` | Unknown | probe |
+| Which name `--agent` takes to start a session as a plugin agent, `coordinator` or `kit:coordinator` (as a `Task` child it is `kit:<name>`) | Unknown | probe |
 | Subagent call and tool names | `spawn_subagent` (`subagent_type`, `background`, `isolation`: none or a git worktree) and `get_command_or_subagent_output` | repo: xai-grok-agent/src/config.rs:127; repo: 16-subagents.md, sections "How Subagents Work", "Spawning Subagents", "Worktree Mode" under isolation |
 | Where a worktree starts | 2.0.25: the `isolation` field of a plugin agent makes no worktree; the child runs in the caller's folder. 1.x source, for an isolation asked at spawn: from the caller's working tree, uncommitted files included, else the caller's folder | run: https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032; repo: xai-grok-shell/src/agent/subagent/handle_request.rs:678 and :716 |
 

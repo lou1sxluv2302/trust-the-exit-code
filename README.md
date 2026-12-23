@@ -173,13 +173,13 @@ On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Ac
 
 ### What goes wrong quietly
 
-Project hooks do nothing until you trust the project, with `grok -p --trust` or the trust prompt (only the flag was tested). Grok prints no warning about the skipped hooks. On Windows the kit's hook command blocks nothing even in a trusted project, so a protected file is edited as if there were no hook. On Linux the same command blocks the edit.
+Project hooks do nothing until you trust the project, with `grok -p --trust` or the trust prompt (only the flag was tested). We saw no warning about the skipped hooks. On Windows the kit's hook command blocks nothing even in a trusted project, so a protected file is edited as if there were no hook. On Linux the same command blocks the edit.
 
 A reviewer gets no separate working copy: `adversarial-reviewer` runs in your folder and sees your uncommitted changes. Commit before you ask for a review. The agent and the helpers it starts through `kit:interrogate` are told to add their own worktree in that case, but no real model has been seen doing it.
 
 The Stop and post-edit hooks are not supported, so the review gate, the prose check and lint after an edit may do nothing or misbehave. From the 1.x documentation: a hook before an edit lets the edit through if it runs longer than its timeout, 5 seconds by default. The hooks in a project are a copy made at setup time, so a later fix in the kit does not change them.
 
-One more thing to watch. Others report on 1.x that Grok cuts long skill descriptions, which would hit `orchestrate`, `guardrails-bootstrap`, `layer-audit`, `code-review` and `kickoff`, and that some plugin hooks do not run on the desktop.
+One more thing to watch. Others report that Grok cuts long skill descriptions (on 1.x), which would hit `orchestrate`, `guardrails-bootstrap`, `layer-audit`, `code-review` and `kickoff`, and that some plugin hooks do not run on the desktop.
 
 ### What fails with an error
 

@@ -154,13 +154,13 @@ Ngày 2026-12-23 dự án đã chạy kit trên Grok Build CLI 2.0.25 bằng Git
 
 ### Những chỗ hỏng mà không báo
 
-Hook của dự án không làm gì cho đến khi bạn tin cậy (trust) dự án, bằng `grok -p --trust` hoặc qua hộp hỏi tin cậy (mới thử cờ này). Grok không in cảnh báo nào về việc bỏ qua hook. Trên Windows, lệnh hook của kit không chặn gì ngay cả khi dự án đã được tin cậy, nên file được bảo vệ vẫn bị sửa như không có hook. Trên Linux, cùng lệnh đó chặn được.
+Hook của dự án không làm gì cho đến khi bạn tin cậy (trust) dự án, bằng `grok -p --trust` hoặc qua hộp hỏi tin cậy (mới thử cờ này). Chúng tôi không thấy cảnh báo nào về việc bỏ qua hook. Trên Windows, lệnh hook của kit không chặn gì ngay cả khi dự án đã được tin cậy, nên file được bảo vệ vẫn bị sửa như không có hook. Trên Linux, cùng lệnh đó chặn được.
 
 Agent review không có bản làm việc riêng: `adversarial-reviewer` chạy ngay trong thư mục của bạn và thấy cả thay đổi chưa commit. Hãy commit trước khi nhờ review. Agent này và các agent phụ nó gọi qua `kit:interrogate` được dặn tự thêm một worktree riêng trong trường hợp đó, nhưng chưa thấy model thật nào làm vậy.
 
 Hook Stop và hook sau khi sửa file không được hỗ trợ, nên cổng review, kiểm văn phong và lint sau khi sửa có thể không làm gì hoặc chạy sai. Theo tài liệu bản 1.x: hook trước khi sửa file mà chạy quá thời hạn, mặc định 5 giây, thì việc sửa vẫn diễn ra. Hook trong dự án là bản chép tại lúc cài, nên kit sửa sau này không làm nó thay đổi.
 
-Người khác báo trên bản 1.x rằng Grok cắt mô tả skill dài, như vậy sẽ trúng `orchestrate`, `guardrails-bootstrap`, `layer-audit`, `code-review` và `kickoff`, và một số hook của plugin không chạy trên desktop.
+Người khác báo rằng Grok cắt mô tả skill dài (trên bản 1.x), như vậy sẽ trúng `orchestrate`, `guardrails-bootstrap`, `layer-audit`, `code-review` và `kickoff`, và một số hook của plugin không chạy trên desktop.
 
 ### Chỗ hỏng có báo lỗi
 
