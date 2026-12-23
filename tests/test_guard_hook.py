@@ -829,8 +829,54 @@ class ProseLintTest(unittest.TestCase):
         hooks = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]
         self.assertEqual(sorted(hooks), ["PostToolUse", "PreToolUse", "Stop"])
         stop = hooks["Stop"][0]["hooks"][0]
-        self.assertTrue(stop["command"].endswith("guard.py stop"))
+        self.assertTrue(stop["command"].endswith('guard.py" stop; exit $LASTEXITCODE'))
         self.assertEqual(stop["timeout"], 120)
+
+
+class TemplateCommandTest(unittest.TestCase):
+    """The command strings of the settings template, run by each shell a tool may run hooks with: exit 2 must arrive as 2.
+
+    Until 0.9.3 the quotes ended before the path did and nothing passed the exit code on: PowerShell 5.1 then exits 1 without
+    starting the script, so Grok Build 2.0.25 on Windows edited protected files (recorded 2026-12-23). KIT_HOOK_SETTINGS=<file>
+    runs another settings file: the one of 0.9.3 fails the PowerShell half.
+    """
+
+    def test_exit_code_survives_every_shell(self) -> None:
+        settings = Path(os.environ.get("KIT_HOOK_SETTINGS") or SETTINGS)
+        hooks = json.loads(settings.read_text(encoding="utf-8"))["hooks"]
+        commands = {entry["hooks"][0]["command"] for entries in hooks.values() for entry in entries}
+        self.assertEqual(len(commands), 4)
+        shells = [[shell, "-c"] for shell in ("sh", "bash", "dash") if shutil.which(shell)]
+        self.assertTrue(shells)
+        if os.name == "nt":
+            shells.append(["powershell", "-NoProfile", "-NonInteractive", "-Command"])
+        with tempfile.TemporaryDirectory(prefix="hook project ") as tmp:  # a space in the path
+            project = Path(tmp)
+            (project / ".claude/hooks").mkdir(parents=True)
+            shutil.copy(GUARD, project / ".claude/hooks/guard.py")
+            (project / ".claude/guardrails.json").write_text('{"protected": ["data/**"]}', encoding="utf-8")
+            (project / "bin").mkdir()
+            env = {**os.environ, "CLAUDE_PROJECT_DIR": project.as_posix(),
+                   "PATH": os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]])}
+            env.pop("LASTEXITCODE", None)
+            if not shutil.which("python", path=env["PATH"]):  # a machine with only python3
+                (project / "bin/python").symlink_to(sys.executable)
+                env["PATH"] = os.pathsep.join([str(project / "bin"), env["PATH"]])
+            for shell in shells:
+                for command in sorted(commands):
+                    line = command
+                    if shell[0] == "powershell":  # Grok fills the variable in itself; PowerShell has none of that name
+                        line = "$CLAUDE_PROJECT_DIR = $env:CLAUDE_PROJECT_DIR; " + command
+                    for target, code in (("data/x.csv", 2), ("free.txt", 0)):
+                        event = json.dumps({"cwd": str(project), "tool_name": "Write",
+                                            "tool_input": {"file_path": str(project / target)}})
+                        want = code if " pre" in command else 0
+                        with self.subTest(shell=shell[0], command=command, target=target):
+                            ran = subprocess.run([*shell, line], input=event, capture_output=True, text=True, encoding="utf-8",
+                                                 errors="replace", cwd=project, env=env)
+                            self.assertEqual(ran.returncode, want, ran.stderr)
+                            if want == 2:
+                                self.assertIn("Blocked: 'data/x.csv'", ran.stderr)
 
 
 class ProjectContextTest(unittest.TestCase):
@@ -1779,7 +1825,7 @@ class UsageLogTest(unittest.TestCase):
         entries = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
         found = [e for e in entries if e["matcher"] == "Skill|Agent"]
         self.assertEqual(len(found), 1)
-        self.assertEqual(found[0]["hooks"], [{"type": "command", "command": 'python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py usage'}])
+        self.assertEqual(found[0]["hooks"], [{"type": "command", "command": 'python "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py" usage; exit $LASTEXITCODE'}])
 
     def test_off_by_default_writes_nothing(self) -> None:
         for config in ({}, {"usage_log": False}):

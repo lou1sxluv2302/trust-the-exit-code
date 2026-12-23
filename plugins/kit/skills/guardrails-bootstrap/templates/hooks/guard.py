@@ -1,11 +1,14 @@
 """Claude Code hook for guardrails. Stdlib only, works on Windows, macOS and Linux.
 
 Wire it in .claude/settings.json (see settings.json next to this file). The path goes through
-$CLAUDE_PROJECT_DIR because hooks run in the session's current directory, which moves with `cd`:
-  PreToolUse  (Edit|Write|MultiEdit|NotebookEdit): python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py pre
-  PostToolUse (Edit|Write|MultiEdit):              python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py post
-  PreToolUse  (Skill|Agent):                       python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py usage
-  Stop:                                            python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py stop
+$CLAUDE_PROJECT_DIR because hooks run in the session's current directory, which moves with `cd`. Keep the quotes
+around the whole path and the `; exit $LASTEXITCODE`: a tool that runs hooks with PowerShell (Grok Build on Windows) otherwise
+never starts the script, or turns its exit code 2 into 1, which blocks nothing. In sh and bash that variable is not set, so
+`exit` keeps the status of the command before it:
+  PreToolUse  (Edit|Write|MultiEdit|NotebookEdit): python "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py" pre; exit $LASTEXITCODE
+  PostToolUse (Edit|Write|MultiEdit):              python "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py" post; exit $LASTEXITCODE
+  PreToolUse  (Skill|Agent):                       python "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py" usage; exit $LASTEXITCODE
+  Stop:                                            python "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py" stop; exit $LASTEXITCODE
 
 Config: <project root>/.claude/guardrails.json
   {"protected": ["data/**", ".env*"],                 # list of globs; edits here are blocked
