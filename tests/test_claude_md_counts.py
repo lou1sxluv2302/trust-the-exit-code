@@ -42,6 +42,7 @@ SCRIPTS = HERE.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(HERE))
 import check_claims as cc  # noqa: E402
+import growth  # noqa: E402
 import input_variants  # noqa: E402
 from git_env import run_git  # noqa: E402
 
@@ -201,6 +202,7 @@ def setUpModule() -> None:
         "rerun many": lambda: cc.rerun(probe("test_probe"), SLOW_REPO),
         "rerun none": lambda: cc.rerun(probe("test_probe", "probe0.txt"), SLOW_REPO),
         "rerun test metric": lambda: cc.rerun(probe("test_probe", metric="test:test_many"), SLOW_REPO),
+        "rerun renamed test": lambda: cc.rerun(probe("test_probe", metric="test:test_gone"), SLOW_REPO),
         "rerun not a commit": lambda: cc.rerun(probe("test_probe", commit="0" * 40), SLOW_REPO),
         "rerun hang": lambda: timed(cc.rerun, probe("test_hang"), SLOW_REPO, timeout=HANG_TIMEOUT),
         "slow differs": lambda: cc.slow("probe gave 5 failures\n", (stand_in(None, "probe gave {n} failures", repro=(probe("test_probe"),)),), SLOW_REPO),
@@ -437,6 +439,8 @@ BETWEEN = (
     ("nothing", "{}"), ("a word", "unit {}"), ("two words", "big new {}"), ("hyphens", "end-to-end {}"), ("apostrophe", "owner's {}"),
     ("curly apostrophe", "owner\u2019s {}"), ("parentheses", "(new) {}"), ("noun in parentheses", "({})"), ("link noun", "[{}](x)"),
     ("link word", "[new](docs/a.md) {}"), ("linked hyphens", "[end-to-end {}](x)"),
+    ("code span", "`.git` {}"), ("code file", "`pin.py` {}"), ("code with a digit", "`--cap 5` {}"), ("digit in a word", "UTF-16 {}"),
+    ("dotted word", "pin.py {}"), ("underscore", "test_x {}"), ("code and a word", "`a/b.py` new {}"),
 )
 NOUN_CASES = ("tests", "Tests", "TESTS", "test")
 
@@ -512,15 +516,26 @@ class GrammarMatrixTest(unittest.TestCase):
     def test_an_exit_code_is_not_a_count(self) -> None:
         for text in ("exit 1 when a test fails, exit 2 with one line on stderr", "it exits 2 and the test says so",
                      "exit code 2 in a test", "exit codes 0, 1 or 2 per run", "exit 0, 1, or 2 per run", "exits 127 or 128 in both runs",
-                     "exit 0/1/2 by case", "it exited 1 in all 4th runs", "exit status 2 per run", "exit 1 and 3 days later",
-                     "`exit 1` on a test"):
+                     "exit 0/1/2 by case", "it exited 1 in all 4th runs", "exit status 2 per run", "exit 1 and 3 when it differs",
+                     "exit code 2 cases", "`exit 1` on a test"):
             with self.subTest(text=text):
                 self.assertEqual([], problems_of(text + "\n"))
         for text, said in (("exit 1, 23 tests", ["23"]), ("exit 2 or 23 tests", ["23"]), ("exit 0, 1 or 2, 23 tests", ["23"]),
-                           ("exit 1 in 23 tests", ["23"]), ("the exit of 23 tests", ["23"])):
+                           ("exit 1 in 23 tests", ["23"]), ("the exit of 23 tests", ["23"]),
+                           ("the suite exits with 23 failures", ["23"]), ("it exits with 5 failures", ["5"]),
+                           ("it exits 1 and 9 subtests fail", ["9"]), ("exit 1 and 3 days later", ["3"])):
             with self.subTest(text=text):
                 problems = problems_of(text + "\n")
                 self.assertEqual(said, [p.split("`")[1] for p in problems], problems)
+
+    def test_the_reading_does_not_grow_with_the_square_of_the_text(self) -> None:
+        """Every token looked at every code span: 0.31 s for CLAUDE.md, 4.75 s for four copies (review of 5f3b790)."""
+        def make(n: int):
+            text = "a `x.y` word and 23 `.git` tests. " * n
+            norm, origin = cc.normalise(text)
+            spans = cc.code_spans(text, origin)
+            return lambda: cc.count_groups(norm, spans)
+        growth.assert_not_quadratic(make, 400)
 
     def test_punctuation_a_table_border_and_a_blank_line_end_the_reading(self) -> None:
         for end in (".", ";", ":", "!", "?", " |", "\n\n", "\r\n\r\n", "\n \t\n", "\r\r", "\u2028\u2028", "\n\n## ",
@@ -604,6 +619,13 @@ class MeasuredCommentTest(unittest.TestCase):
     def test_only_the_first_count_of_a_comment_is_the_modules(self) -> None:
         self.assertEqual([], cc.measured_problems(self.inline("3 tests: 10 mutants, each against 1 or 2 tests")))
         self.assertEqual(1, len(cc.measured_problems(self.inline("4 tests: 10 mutants, each against 1 or 3 tests"))))
+
+    def test_how_many_runs_a_median_is_of_is_not_the_count(self) -> None:
+        """`median of 3, 11 tests` was read as the two counts 3 and 11 (review of 5f3b790)."""
+        for words in ("median of 3", "minimum of 2", "median of 3 runs"):
+            with self.subTest(words=words):
+                self.assertEqual([], cc.measured_problems(self.inline(f"9.1, 9.4, 9.8 s, {words}, 3 tests")))
+                self.assertEqual(1, len(cc.measured_problems(self.inline(f"9.1, 9.4, 9.8 s, {words}, 4 tests"))))
 
     def test_a_measurement_at_an_older_count_is_history(self) -> None:
         self.assertEqual([], cc.measured_problems(self.inline("3 tests (45.7 s at 2 tests)")))
@@ -866,6 +888,10 @@ class SlowRunnerTest(unittest.TestCase):
         """`write 0` after the module `test_gate_vs_tools` raised on import (review of ba74f4f)."""
         self.assert_not_run("rerun test_noimport", "does not import", "a_module_that_does_not_exist_anywhere")
 
+    def test_a_metric_of_a_test_that_is_not_there_is_not_run(self) -> None:
+        """A renamed test read as 0 failures and advised `write 0` (review of 5f3b790)."""
+        self.assert_not_run("rerun renamed test", "ran no test named test_gone")
+
     def test_a_module_that_crashes_is_not_run(self) -> None:
         self.assert_not_run("rerun test_crash", "no complete unittest result", "crashed")
 
@@ -949,6 +975,8 @@ class MetricTest(unittest.TestCase):
         output = "Ran 1 test in 0.1s\n\nOK\n"
         self.assertEqual((True, ""), cc.complete_result(output, 0))
         self.assertFalse(cc.complete_result(output, 1)[0])
+        for code in (0, 3, 3221225477):
+            self.assertFalse(cc.complete_result("Ran 1 test in 0.1s\n\nFAILED (failures=1)\n", code)[0], code)
         self.assertFalse(cc.complete_result("", 0)[0])
         self.assertFalse(cc.complete_result("Ran 0 tests in 0.0s\n\nOK\n", 0)[0])
         self.assertFalse(cc.complete_result("Ran 2 tests in 0.0s\n\nOK (skipped=1)\n", 0)[0])

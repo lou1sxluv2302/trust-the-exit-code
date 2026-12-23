@@ -102,7 +102,7 @@ MEASURED_SECONDS = {
     "test_line_break_readers": 0.1,  # measured 2026-12-22, median of 3 runs alone (0.109, 0.110, 0.112 s), 10 tests
     "test_code_regex": 0.7,  # measured 2026-12-22, median of 3 runs alone (0.741, 0.742, 0.746 s), 7 tests
     "test_guard_config_variants": 35.0,  # measured 2026-12-22, one run, 8 tests (every file form and every Unicode space around a glob, a process each)
-    "test_claude_md_counts": 4.8,  # measured 2026-12-23, median of 3 runs alone (4.78, 4.84, 4.92 s), 78 tests (the processes and reruns it needs start together in setUpModule, so it takes about as long as the slowest; the check itself takes 0.3 s)
+    "test_claude_md_counts": 3.5,  # measured 2026-12-23, median of 3 runs alone (3.45, 3.48, 3.52 s), 81 tests (the processes and reruns it needs start together in setUpModule, so it takes about as long as the slowest; the check itself takes 0.3 s)
 }
 TIMEOUT_FACTOR = 3
 

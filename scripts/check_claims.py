@@ -546,12 +546,13 @@ def locate(text: str, norm: str, origin: list[int], pattern: re.Pattern[str]) ->
 TOKEN_RE = re.compile(r"\d{1,3}(?:,\d{3})+k?(?!\w)|\w+(?:[.'\u2019-]\w+)*|[^ ]")
 NUMBER_TOKEN = re.compile(r"\d{1,3}(?:,\d{3})+k?|\d+k?")
 RANGE_TOKEN = re.compile(r"(\d+)-(\d+)")
-FILLER_TOKEN = re.compile(r"[^\W\d_]+(?:['\u2019-][^\W\d_]+)*")
+FILLER_TOKEN = re.compile(r"(?=.*[^\W\d_])\w.*")  # any word with a letter in it: `end-to-end`, `UTF-16`, `pin.py`, `test_x`
 NOUN_TOKEN = re.compile("(?:" + NOUNS + r")(?=$|['\u2019-])", re.IGNORECASE)
 SHA_TOKEN = re.compile(r"[0-9a-f]{7,40}")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)")
 JOINERS = (",", "/", "&", "-", "\u2013", "and", "or", "to")
 EXIT_WORDS = ("exit", "exits", "exited", "exiting")
+RUN_WORDS = ("median", "minimum", "fastest", "best")  # `median of 3`
 EXIT_CODE = re.compile(r"[0-9]|12[4-9]|13[0-9]")  # what may continue a list of exit codes: a script's, or a shell's
 
 
@@ -594,11 +595,19 @@ def tokens_of(norm: str) -> list[tuple[str, int]]:
     return kept
 
 
-def noun_after(tokens: list[tuple[str, int]], i: int) -> tuple[str | None, int]:
-    """(head noun, index after it) for a counted noun at most two words after token i, or (None, i)."""
+def noun_after(tokens: list[tuple[str, int]], i: int, span_at=lambda at: None) -> tuple[str | None, int]:
+    """(head noun, index after it) for a counted noun at most two words after token i, or (None, i). A code span is one word
+    whatever it holds (`.git`), unless it holds one token, which is read as if it had no marks (`tests`)."""
     words, opened, j = 0, 0, i
     while j < len(tokens) and words <= 2:
         word = tokens[j][0]
+        span = span_at(tokens[j][1])
+        inside = j
+        while span and inside < len(tokens) and tokens[inside][1] < span[1]:
+            inside += 1
+        if inside > j + 1:
+            words, j = words + 1, inside
+            continue
         if word == "(":
             opened += 1
         elif word == ")" and opened:
@@ -622,6 +631,12 @@ def count_groups(norm: str, code: list[tuple[int, int]] = ()) -> list[Group]:
     """Every number group of the normalised text that holds a count; `code` are the spans of `norm` inside a code span that
     is not a bare number."""
     tokens = tokens_of(norm)
+    starts = [a for a, _ in code]
+
+    def span_at(at: int) -> tuple[int, int] | None:
+        """The code span that holds the character `at` (a scan of every span per token was quadratic, review of 5f3b790)."""
+        k = bisect.bisect_right(starts, at) - 1
+        return code[k] if k >= 0 and at < code[k][1] else None
 
     def word(i: int) -> str:
         return tokens[i][0].lower() if 0 <= i < len(tokens) else ""
@@ -631,7 +646,7 @@ def count_groups(norm: str, code: list[tuple[int, int]] = ()) -> list[Group]:
         if not 0 <= i < len(tokens):
             return []
         text, at = tokens[i]
-        if any(a <= at < b for a, b in code):
+        if span_at(at):
             return []
         before = norm[at - 1] if at else " "
         if not joined and (before in ".^/-" or (before == "+" and at > 1 and norm[at - 2].isalnum())):
@@ -664,16 +679,22 @@ def count_groups(norm: str, code: list[tuple[int, int]] = ()) -> list[Group]:
             i = j + 1
         return members, joiners, i
 
-    def codes(start: int, members: list, joiners: list) -> int:
-        """How many leading members are exit codes."""
+    def codes(start: int, members: list, joiners: list, after: int) -> int:
+        """How many leading members are exit codes. Not one: a number no script exits with (`exits with 23 failures`), and the
+        number a noun directly follows after `with` or `and` (`exits 1 and 9 subtests fail`)."""
         k = start - 1
+        noun_next = NOUN_TOKEN.match(word(after)) is not None
         while word(k) in ("code", "codes", "status", "with", ":", "="):
             k -= 1
         if word(k) not in EXIT_WORDS:
             return 0
+        if not EXIT_CODE.fullmatch(members[0][2]) or (noun_next and len(members) == 1 and word(start - 1) == "with"):
+            return 0
         taken = 1
         for index, joiner in enumerate(joiners, start=1):
             if not EXIT_CODE.fullmatch(members[index][2]):
+                break
+            if joiner == "and" and noun_next and index == len(members) - 1:
                 break
             if joiner in ("or", "and", "/"):
                 taken = index + 1
@@ -686,8 +707,10 @@ def count_groups(norm: str, code: list[tuple[int, int]] = ()) -> list[Group]:
         if not members:
             i += 1
             continue
-        counts = members[codes(i, members, joiners):]
-        noun, end = noun_after(tokens, after)
+        counts = members[codes(i, members, joiners, after):]
+        if len(members) > 1 and word(i - 1) == "of" and word(i - 2) in RUN_WORDS:
+            counts = members[1:]  # `median of 3, 11 tests`: the 3 is how many runs
+        noun, end = noun_after(tokens, after, span_at)
         counted = noun is not None or (word(after) == "against" and SHA_TOKEN.fullmatch(word(after + 1)) is not None)
         if not counted and word(after) == "of":
             other, _, _ = group(after + 1)
@@ -920,7 +943,7 @@ def complete_result(output: str, code: int, declared: tuple = ()) -> tuple[bool,
         if len(allowed) != int(skipped.group(1)):
             reasons = sorted({ast.literal_eval(reason) for reason in SKIP_LINE.findall(output)}) or ["no reason printed"]
             return False, f"{skipped.group(1)} test(s) skipped, so the count is not of the whole module ({'; '.join(reasons)})"
-    if (verdict.group(1) == "OK") != (code == 0):
+    if code != (0 if verdict.group(1) == "OK" else 1):  # unittest exits 1 on a failure, never 3 or a crash code
         return False, f"the verdict `{verdict.group(1)}` and the exit code {code} disagree"
     return True, "; ".join(allowed)
 
@@ -987,6 +1010,9 @@ def rerun(repro: Repro, root: Path = ROOT, timeout: float = 900) -> tuple[int | 
         whole, why = complete_result(output, code, repro.skips)
         if not whole:
             return None, why
+        kind, _, name = repro.metric.partition(":")
+        if kind == "test" and not re.search(r"^" + re.escape(name) + r" \(", output, re.MULTILINE):
+            return None, f"the module ran no test named {name} (renamed or removed?), so nothing was measured"
         note = f"{time.monotonic() - started:.1f} s" + (f"; {why}" if why else "")
         return read_metric(repro.metric, output), note
     finally:
