@@ -1,0 +1,66 @@
+# Branch grok/spike only, never merged. Runs a third-party binary (xAI grok 2.0.25) against a stub model on localhost.
+# Safety: no secret is referenced, the token is read-only and not kept on disk, the binary must match the sha256 below,
+# it gets an environment without any GitHub variable, and it has no way out to the network (Linux: a network namespace with
+# only loopback; Windows: an outbound firewall block). Everything printed is public.
+name: grok-spike
+on:
+  push:
+    branches: [grok/spike]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download and verify
+        run: |
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/grok" https://x.ai/cli/unified/agent-host-2.0.25-linux-x86_64
+          echo "beab55874d800d0c12946f349f2508e83c64cf4773c03f377611dafcf30e6f6f  $RUNNER_TEMP/grok" | sha256sum -c -
+          chmod 755 "$RUNNER_TEMP/grok"
+      - name: Run without network
+        run: |
+          cat > "$RUNNER_TEMP/inside.sh" <<'EOF'
+          set -eu
+          ip link set lo up
+          if timeout 5 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; then echo "network is open, stopping"; exit 2; fi
+          exec setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME=/tmp "$3" "$4/spike/grok_spike.py" "$5" "$4/plugins/kit"
+          EOF
+          sudo unshare --net bash "$RUNNER_TEMP/inside.sh" "$(id -u)" "$(id -g)" /usr/bin/python3 "$GITHUB_WORKSPACE" "$RUNNER_TEMP/grok"
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download and verify
+        shell: pwsh
+        run: |
+          $exe = "$env:RUNNER_TEMP\grok.exe"
+          Invoke-WebRequest https://x.ai/cli/unified/agent-host-2.0.25-windows-x86_64.exe -OutFile $exe
+          $got = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
+          if ($got -ne 'a9dbc7d1083fac53dae9d4d9f3601b1622290fb2b86ef4468add647ac8bdf1d3') { throw "sha256 is $got" }
+          (Get-AuthenticodeSignature $exe) | Format-List Status, SignerCertificate
+      - name: Block the network, then run
+        shell: pwsh
+        run: |
+          $python = (Get-Command python).Source
+          Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Allow
+          New-NetFirewallRule -DisplayName spike-block -Direction Outbound -Action Block -RemoteAddress Internet | Out-Null
+          $open = $false
+          try { $c = [Net.Sockets.TcpClient]::new(); $open = $c.ConnectAsync('1.1.1.1', 443).Wait(5000) -and $c.Connected } catch { }
+          try {
+            if ($open) { Write-Output 'network is open, stopping'; $code = 2 }
+            else { & $python "$env:GITHUB_WORKSPACE\spike\grok_spike.py" "$env:RUNNER_TEMP\grok.exe" "$env:GITHUB_WORKSPACE\plugins\kit"; $code = $LASTEXITCODE }
+          } finally {
+            # a background service of grok must not outlive the block
+            $left = Get-Process | Where-Object { $_.Path -and ($_.Path -like "$env:RUNNER_TEMP\*" -or $_.Path -like '*grok-spike-*') }
+            $left | ForEach-Object { Write-Output "stopping leftover $($_.ProcessName)"; Stop-Process -Id $_.Id -Force }
+            Start-Sleep -Seconds 1
+            Remove-NetFirewallRule -DisplayName spike-block
+          }
+          exit $code
