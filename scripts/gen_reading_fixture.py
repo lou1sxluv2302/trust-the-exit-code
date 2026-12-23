@@ -463,7 +463,7 @@ def read_npm(jobs: list[dict]) -> list[dict]:
         script.write_text(NODE_READER, encoding="utf-8")
         done = run([shutil.which("node"), str(script), npm_lib()], cwd=folder, stdin=json.dumps(jobs))
     if done.returncode != 0:
-        raise SystemExit(f"node reader failed:\n{done.stderr}")
+        raise ToolMissing(f"node reader failed:\n{done.stderr}")
     return json.loads(done.stdout)
 
 
@@ -508,7 +508,7 @@ def build() -> dict:
     tools = tool_versions()
     from pip._internal.utils.filetypes import ARCHIVE_EXTENSIONS
     if set(ARCHIVE_EXTENSIONS) != set(PIP_ARCHIVE_EXTENSIONS):
-        raise SystemExit(f"pip {tools['pip']} lists archive extensions {sorted(ARCHIVE_EXTENSIONS)}: update PIP_ARCHIVE_EXTENSIONS")
+        raise ToolMissing(f"pip {tools['pip']} lists archive extensions {sorted(ARCHIVE_EXTENSIONS)}: update PIP_ARCHIVE_EXTENSIONS")
     cases = {}
     npm_jobs = []
     for c in CASES:

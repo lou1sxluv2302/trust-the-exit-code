@@ -131,6 +131,22 @@ def scripts_with_a_main_guard() -> set[str]:
     return found
 
 
+def exits_with_a_message(source: str) -> list[int]:
+    """Lines of `raise SystemExit("...")` and `sys.exit("...")`, f-strings included: Python prints the message and exits 1."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and node.args:
+            name = node.func.id if isinstance(node.func, ast.Name) else (
+                node.func.attr if isinstance(node.func, ast.Attribute) else None)
+            message = node.args[0]
+            if isinstance(message, ast.BinOp):
+                message = message.left
+            text = isinstance(message, ast.JoinedStr) or (isinstance(message, ast.Constant) and isinstance(message.value, str))
+            if name in ("SystemExit", "exit") and text:
+                found.append(node.lineno)
+    return sorted(found)
+
+
 def has_main_guard(source: str) -> bool:
     """A module-level `if` comparing `__name__` with "__main__", in any spelling: quotes, spacing and operand order are
     sibling forms of one guard (a line regex for the double-quoted form missed the other three, review of ccc51ac)."""
@@ -236,6 +252,18 @@ class ExitContractTest(unittest.TestCase):
                         self.assertEqual((normal.returncode, normal.stdout), (done.returncode, done.stdout),
                                          f"{relative}: with no stderr its messages went to stdout; send them nowhere "
                                          "(sys.stderr = open(os.devnull, 'w') when it is None)")
+
+    def test_no_script_leaves_with_a_message_as_its_exit_code(self) -> None:
+        # gen_reading_fixture.py and gen_frontmatter_fixture.py said "could not run" with `raise SystemExit(f"...")`, which is
+        # exit 1 (their "fixture differs"), and no `except Exception` catches it.
+        self.assertEqual([2, 3, 4], exits_with_a_message("import sys\nraise SystemExit('a')\nsys.exit(f'{1}')\nexit('a' + b)\n"))
+        self.assertEqual([], exits_with_a_message("import sys\nraise SystemExit(main())\nsys.exit(2)\nraise SystemExit\n"))
+        for relative in CONTRACT:
+            with self.subTest(script=relative):
+                self.assertEqual(
+                    [], exits_with_a_message(script_path(relative).read_text(encoding="utf-8")),
+                    f"{relative}: these lines exit 1, a verdict here, with a message. Raise an exception that main() turns into "
+                    "exit 2 instead")
 
     def test_the_main_guard_is_found_in_every_spelling(self) -> None:
         for guard in ('if __name__ == "__main__":', "if __name__ == '__main__':", 'if __name__=="__main__":',

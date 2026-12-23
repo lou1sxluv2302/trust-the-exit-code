@@ -462,10 +462,10 @@ def build() -> dict:
     import yaml
 
     if not yaml.__with_libyaml__:
-        raise SystemExit("this PyYAML has no libyaml (CSafeLoader); install a build that has it")
+        raise RuntimeError("this PyYAML has no libyaml (CSafeLoader); install a build that has it")
     names = [name for name, _ in CASES]
     if len(set(names)) != len(names):
-        raise SystemExit("duplicate case names in CASES")
+        raise RuntimeError("duplicate case names in CASES")
     return {
         "pyyaml_version": yaml.__version__,
         "regenerate": "python scripts/gen_frontmatter_fixture.py",
