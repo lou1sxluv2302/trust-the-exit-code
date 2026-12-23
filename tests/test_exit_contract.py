@@ -16,6 +16,8 @@ place, has to be listed in CONTRACT (the step to break, the arguments, the code)
 fails naming the file otherwise. Forked skills (upstream.json) are not read. Keys of repo scripts start with `scripts/`,
 keys of plugin scripts are paths under plugins/kit/skills.
 
+Every run of the first test also asserts that the patched step was reached, so a script that stops earlier cannot pass.
+
 `KIT_SCRIPT_OVERRIDE='{"behaviour-pin/pin.py": "<path>"}'` runs another copy of a script (its CONTRACT key): against 580a26a and 334d31e of pin.py and 334d31e of review_ledger.py the matching case fails, at HEAD all pass.
 A repo script reads files beside it, so its old copy needs the whole tree:
 `git archive ba74f4f CLAUDE.md scripts tests plugins`, then the key "scripts/check_claims.py"."""
@@ -44,6 +46,8 @@ def pinned_source() -> tuple[str, str]:
     return next((repo, source["sha"]) for repo, source in sources.items() if source.get("skills"))
 
 
+# No argument may need a local branch: a pull request checkout (CI) is detached and has no `main`, so a script that reads the
+# default ref would stop before the patched step (review of 2bdff4b).
 # script -> (module function to replace, arguments given to main, how main is called: "argv" main(args), "argv0" main takes
 # the program name first, "sys" main() reads sys.argv)
 CONTRACT = {
@@ -52,12 +56,12 @@ CONTRACT = {
     "vuln-scan/merge_gate.py": ("gate", ["1"], "argv0"),  # main(argv) takes sys.argv, program name first
     "vuln-scan/vuln_scan.py": ("captured", ["--force"], "argv"),
     "scripts/check_claims.py": ("slow", ["--slow"], "argv"),  # 1 a count is stale
-    "scripts/check_tags.py": ("states", [], "argv"),  # 1 a version is not tagged
+    "scripts/check_tags.py": ("states", ["--ref", "HEAD"], "argv"),  # 1 a version is not tagged
     "scripts/gen_config_fixture.py": ("build", ["--check"], "argv"),  # 1 the fixture differs
     "scripts/gen_frontmatter_fixture.py": ("build", ["--check"], "argv"),  # 1 the fixture is stale, or the fuzz failed
     "scripts/gen_layout_fixture.py": ("build", ["--check"], "argv"),  # 1 the fixture differs
     "scripts/gen_reading_fixture.py": ("build", ["--check"], "argv"),  # 1 the fixture differs
-    "scripts/release_notes.py": ("notes", ["0.0.0"], "argv"),  # 1 unknown version
+    "scripts/release_notes.py": ("notes", ["0.0.0", "--ref", "HEAD"], "argv"),  # 1 unknown version
     "scripts/sync_upstream.py": ("vendored_sources",  # 1 upstream moved (upstream-watch.yml opens an issue on it)
                                  ["moved", "--exit-code", "--source", pinned_source()[0], "--ref", pinned_source()[1]], "sys"),
 }
@@ -74,8 +78,9 @@ NO_CONTRACT = {
                                                       "by tests/test_guard_hook.py",
     "guardrails-bootstrap/templates/python/check.py": "template of a check runner: any non-zero code is a failed check, "
                                                        "so a crash fails closed",
-    "scripts/check_cc_facts.py": "a local report: exit 0, or 1 only with --strict, 2 only for a usage error; no hook, workflow "
-                                 "or script reads the code, so a crash under --strict fails closed",
+    "scripts/check_cc_facts.py": "a local report run by hand: exit 0, 1 with --strict when a fact is stale, 2 for a usage "
+                                 "error, and an unreadable --file is a traceback with exit 1; no hook, workflow or script "
+                                 "reads the code",
     "scripts/check_commit_trailers.py": "a CI gate, exit 0 pass or 1 fail, with no could-not-run code: a crash is a red step",
     "scripts/check_kit.py": "a CI gate, exit 0 or 1 (an ERROR), with no could-not-run code: a crash is a red step",
     "scripts/check_svg.py": "a CI gate, exit 0 or 1 (an ERROR, or no browser under CI), with no could-not-run code",
@@ -85,6 +90,7 @@ NO_CONTRACT = {
                             "a bad KIT_STRICT_SKIPS value or usage; no caller tells 1 from 2, so a crash is a red run",
 }
 
+REACHED = "kit-patched-step-reached"
 RUNNER = r'''
 import importlib.util, json, sys
 path, patched, args, style = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]), sys.argv[4]
@@ -93,6 +99,8 @@ module = importlib.util.module_from_spec(spec)
 sys.modules["script_under_test"] = module
 spec.loader.exec_module(module)
 def boom(*a, **k):
+    import os
+    os.write(2, b"kit-patched-step-reached\n")  # past every wrapper of sys.stderr: proof that the run got to this step
     print("output with \u65e5\u672c")  # a diff of other text, on a cp1252 pipe: strict stdout raises UnicodeEncodeError
     raise ValueError("unexpected \u65e5\u672c \u00b2")
 setattr(module, patched, boom)
@@ -175,6 +183,8 @@ class ExitContractTest(unittest.TestCase):
                 done = subprocess.run([sys.executable, "-c", RUNNER, str(script), patched, json.dumps(args), style], cwd=tmp,
                                       env=env, capture_output=True, timeout=120)
                 err = done.stderr.decode("cp1252", "replace")
+                self.assertIn(REACHED, err, f"{relative}: the run never reached {patched}(), so it proves nothing about an exception "
+                              f"there (exit {done.returncode}). Give CONTRACT arguments that get that far in any checkout.\n{err[-400:]}")
                 self.assertEqual(
                     done.returncode, 2,
                     f"{relative}: an exception raised in {patched}() ended with exit {done.returncode}, not 2 (its code for "
@@ -252,6 +262,39 @@ class ExitContractTest(unittest.TestCase):
                         self.assertEqual((normal.returncode, normal.stdout), (done.returncode, done.stdout),
                                          f"{relative}: with no stderr its messages went to stdout; send them nowhere "
                                          "(sys.stderr = open(os.devnull, 'w') when it is None)")
+
+    def test_with_no_stderr_a_failure_message_does_not_land_on_stdout(self) -> None:
+        # exit-contract-stderr-vacuous (review of 2bdff4b): the unpatched run of gen_frontmatter_fixture.py and sync_upstream.py
+        # writes nothing to stderr, so with their `sys.stderr is None` guard disabled the test above still passed. Here the
+        # patched step raises without printing, so every script has a message for stderr.
+        quiet = RUNNER.replace('    print("output with \\u65e5\\u672c")', "    pass")
+        self.assertNotEqual(quiet, RUNNER)
+        silenced = quiet.replace("setattr(module, patched, boom)", "setattr(module, patched, boom)\nif sys.argv[5] == 'none':\n    sys.stderr = None")
+        for relative, (patched, args, style) in CONTRACT.items():
+            with self.subTest(script=relative), tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
+                git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
+                env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+                runs = {stream: subprocess.run(
+                    [sys.executable, "-c", silenced, str(script_path(relative)), patched, json.dumps(args), style, stream],
+                    cwd=tmp, env=env, capture_output=True, timeout=120) for stream in ("kept", "none")}
+                kept, gone = runs["kept"], runs["none"]
+                message = kept.stderr.replace(REACHED.encode(), b"").strip()
+                self.assertTrue(message, f"{relative}: the failing run writes nothing to stderr, so this proves nothing")
+                self.assertEqual((2, kept.stdout), (gone.returncode, gone.stdout),
+                                 f"{relative}: with sys.stderr None the message meant for stderr went to stdout (print(file=None) "
+                                 "writes there). Set sys.stderr = open(os.devnull, 'w') when it is None")
+
+    def test_a_tool_that_fails_gives_a_one_line_reason(self) -> None:
+        # gen-reading-multiline-reason: a node that cannot start put its whole stack, 24 lines, into "cannot run".
+        relative = "scripts/gen_reading_fixture.py"
+        runner = (RUNNER.split("def boom")[0]
+                  + "def boom(*a, **k):\n    raise module.ToolMissing('node reader failed:\\n  at one\\n  at two')\n"
+                  + "setattr(module, patched, boom)\n" + CALL)
+        done = subprocess.run([sys.executable, "-c", runner, str(script_path(relative)), "build", json.dumps(["--check"]), "argv"],
+                              env=git_env.scrubbed_env(), capture_output=True, timeout=120)
+        err = done.stderr.decode("utf-8", "replace").strip()
+        self.assertEqual((2, 1), (done.returncode, len(err.splitlines())), err)
+        self.assertIn("at two", err)
 
     def test_no_script_leaves_with_a_message_as_its_exit_code(self) -> None:
         # gen_reading_fixture.py and gen_frontmatter_fixture.py said "could not run" with `raise SystemExit(f"...")`, which is

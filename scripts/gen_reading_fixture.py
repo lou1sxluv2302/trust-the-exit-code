@@ -534,7 +534,7 @@ def run_main(argv: list[str]) -> int:
     try:
         built = build()
     except ToolMissing as error:
-        print(f"gen_reading_fixture: cannot run: {error}", file=sys.stderr)
+        print(f"gen_reading_fixture: cannot run: {' '.join(str(error).split())}", file=sys.stderr)  # one line: node prints a stack
         return 2
     text = json.dumps(built, indent=1, sort_keys=True, ensure_ascii=True) + "\n"
     if "--check" in argv:
