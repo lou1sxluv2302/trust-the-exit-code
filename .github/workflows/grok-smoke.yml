@@ -1,0 +1,98 @@
+# Does the real Grok Build CLI still treat the kit as recorded? scripts/grok_smoke.py drives it against a stub model.
+# This runs a third-party binary (xAI grok 2.0.25). Safety: no secret is referenced and none may be added, the token is
+# read-only and not kept on disk, the trigger is never pull_request_target, the binary must match the sha256 below before
+# it runs, it gets an environment without any GitHub variable, and it has no way out to the network. Linux: a network
+# namespace with only loopback, a PID namespace (nothing outlives the step), user nobody with no new privileges, on a
+# root-owned copy of the files. Windows: outbound traffic denied by default, allowed only for what the runner image already
+# runs; the runner account there is an administrator, so this holds against a program that does not try to lift it.
+# Everything printed is public. Not a required check.
+name: grok-smoke
+on:
+  pull_request:
+    paths:
+      - plugins/kit/**
+      - scripts/grok_smoke.py
+      - scripts/git_env.py
+      - .github/workflows/grok-smoke.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download and verify
+        run: |
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/grok" https://x.ai/cli/unified/agent-host-2.0.25-linux-x86_64
+          echo "beab55874d800d0c12946f349f2508e83c64cf4773c03f377611dafcf30e6f6f  $RUNNER_TEMP/grok" | sha256sum -c -
+      - name: Run without network
+        run: |
+          box=$(sudo mktemp -d /tmp/grok-box.XXXXXX)
+          sudo cp -r scripts plugins "$RUNNER_TEMP/grok" "$box/"
+          sudo chmod -R u=rwX,go=rX "$box"
+          sudo chmod 755 "$box/grok"
+          cat > "$RUNNER_TEMP/inside.sh" <<'EOF'
+          set -eu
+          ip link set lo up
+          if timeout 5 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; then echo "network is open, stopping"; exit 2; fi
+          echo "no network: a connection to 1.1.1.1:443 fails"
+          exec setpriv --reuid=nobody --regid=nogroup --clear-groups --no-new-privs \
+            env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME=/tmp /usr/bin/python3 -I -B "$1/scripts/grok_smoke.py" "$1/grok"
+          EOF
+          # the probe must be able to succeed, else its failure inside proves nothing
+          timeout 10 bash -c '</dev/tcp/1.1.1.1/443'
+          sudo unshare --net --pid --fork --mount-proc --kill-child bash "$RUNNER_TEMP/inside.sh" "$box"
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download and verify
+        shell: pwsh
+        run: |
+          $exe = "$env:RUNNER_TEMP\grok.exe"
+          Invoke-WebRequest https://x.ai/cli/unified/agent-host-2.0.25-windows-x86_64.exe -OutFile $exe
+          $got = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
+          if ($got -ne 'a9dbc7d1083fac53dae9d4d9f3601b1622290fb2b86ef4468add647ac8bdf1d3') { Remove-Item $exe; throw "sha256 is $got" }
+      - name: Block the network, then run
+        shell: pwsh
+        timeout-minutes: 25
+        run: |
+          $python = (Get-Command python).Source
+          $probe = "import socket,sys; s=socket.socket(); s.settimeout(5); sys.exit(0 if s.connect_ex(('1.1.1.1',443)) else 9)"
+          # the probe must be able to connect, else its failure under the block proves nothing
+          & $python -c $probe
+          if ($LASTEXITCODE -ne 9) { throw 'no connection even before the block: the probe proves nothing' }
+          $code = 2
+          try {
+            # Default deny. Only programs that already run on the machine (the runner, its agents, services) may go out:
+            # blocking them too made GitHub cancel the job after 105 seconds, twice. Shells, python, git and grok stay blocked.
+            $shells = 'pwsh', 'powershell', 'cmd', 'python', 'node', 'bash', 'git', 'conhost'
+            $allowed = Get-Process | Where-Object { $_.Path -and $shells -notcontains $_.ProcessName } | Select-Object -ExpandProperty Path -Unique
+            foreach ($program in $allowed) {  # a path the firewall refuses stays blocked
+              try { New-NetFirewallRule -DisplayName smoke-rule -Direction Outbound -Action Allow -Program $program -ErrorAction Stop | Out-Null }
+              catch { Write-Output "no rule for one program" }
+            }
+            if (-not ($allowed -like '*Runner.Worker.exe')) { throw 'the runner is not among the allowed programs' }
+            New-NetFirewallRule -DisplayName smoke-rule -Direction Outbound -Action Block -Program "$env:RUNNER_TEMP\grok.exe" | Out-Null
+            Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block
+            & $python -c $probe
+            if ($LASTEXITCODE -ne 0) { throw 'network is open, stopping' }
+            Write-Output "no network: a connection to 1.1.1.1:443 fails"
+            & $python -I -B "$env:GITHUB_WORKSPACE\scripts\grok_smoke.py" "$env:RUNNER_TEMP\grok.exe"
+            $code = $LASTEXITCODE
+          } finally {
+            # nothing grok started may outlive the block
+            $left = Get-Process | Where-Object { $_.Path -and ($_.Path -like "$env:RUNNER_TEMP\*" -or $_.Path -like '*grok-smoke-*') }
+            $left | ForEach-Object { Write-Output "stopping leftover $($_.ProcessName)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Seconds 1
+            Set-NetFirewallProfile -All -DefaultOutboundAction Allow
+            Remove-NetFirewallRule -DisplayName smoke-rule -ErrorAction SilentlyContinue
+          }
+          exit $code
