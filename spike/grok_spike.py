@@ -148,8 +148,18 @@ def more(plugin: str, root: pathlib.Path, run, common, git) -> None:
 
     folder = repo("agents")
     (folder / "a.txt").write_text("dirty\n", encoding="utf-8")
+    # control: the same agent texts as project agents named inherit-<name>, with only the model line and the name changed
+    twins = folder / ".grok" / "agents"
+    twins.mkdir(parents=True)
+    names = []
     for path in sorted((pathlib.Path(plugin) / "agents").glob("*.md")):
-        agent = f"kit:{path.stem}"
+        text = path.read_text(encoding="utf-8")
+        names.append(f"kit:{path.stem}")
+        if "\nmodel: sonnet\n" in text:
+            names.append(f"inherit-{path.stem}")
+            (twins / f"inherit-{path.stem}.md").write_text(text.replace("\nmodel: sonnet\n", "\nmodel: inherit\n", 1).replace(
+                f"\nname: {path.stem}\n", f"\nname: inherit-{path.stem}\n", 1), encoding="utf-8")
+    for agent in names:
         drain()
         _, said = run(f"spawn {agent}", "-p", f"{SPAWN} start it", *common, **quiet)
         tools = None
@@ -161,7 +171,7 @@ def more(plugin: str, root: pathlib.Path, run, common, git) -> None:
         print(f"MEASURE agent {agent} tools {tools}")
         for d in done:
             where = d.get("worktree_path")
-            print(f"MEASURE agent {agent} type {d.get('type')} worktree {where}", end="")
+            print(f"MEASURE agent {agent} type {d.get('type')} worktree {where}", end="" if d.get("type") else f" raw {json.dumps(d)[:700]}")
             if where and pathlib.Path(where).is_dir():
                 print(f" a.txt {pathlib.Path(where, 'a.txt').read_text(encoding='utf-8')!r}", end="")
             print()
@@ -186,14 +196,16 @@ def more(plugin: str, root: pathlib.Path, run, common, git) -> None:
             (folder / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [
                 {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": command}]}]}}), encoding="utf-8")
         if number == 0:
-            _, inspected = run("inspect hooks", "inspect", "--json", **quiet)
-            report = json.loads(inspected[inspected.index("{"):])
-            print("MEASURE inspect hooks", json.dumps(report.get("hooks"))[:1500], "trusted", report.get("projectTrusted"))
+            for when in ("before --trust", "after --trust"):
+                _, inspected = run("inspect hooks", "inspect", "--json", **quiet)
+                report = json.loads(inspected[inspected.index("{"):])
+                print("MEASURE inspect hooks", when, json.dumps(report.get("hooks"))[:1500], "trusted", report.get("projectTrusted"))
+                run("trust", "-p", "Say OK.", "--trust", *common, limit=0)
         (folder / "data").mkdir()
         for wanted in ("data/kept.txt", "free.txt"):
             target = str(folder / wanted)
-            _, said = run(f"{label}: {wanted}", "-p", f"{EDIT} write the file", *common, **quiet)
-            notes = [line for line in said.splitlines() if '"tool_call_update"' in line or "hook" in line.lower()]
+            _, said = run(f"{label}: {wanted}", "-p", f"{EDIT} write the file", "--trust", *common, **quiet)
+            notes = [line for line in said.splitlines() if '"status":"failed"' in line or '"type":"hook' in line or "blocked" in line.lower()]
             print(f"MEASURE hook [{label}] {wanted} written {pathlib.Path(target).is_file()}")
             if label != "no hook":
                 print("   ", " | ".join(notes)[:900])
