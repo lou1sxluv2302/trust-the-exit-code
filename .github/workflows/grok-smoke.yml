@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [as-before, no-builtins, no-builtins-no-svchost]
+        variant: [block-port-53, block-dnscache]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,12 +33,16 @@ jobs:
           & $python -c $tcp; Write-Output "before: tcp probe $LASTEXITCODE (9 = connects)"
           & $python -c $dns; Write-Output "before: dns probe $LASTEXITCODE (9 = resolves)"
           $shells = 'pwsh', 'powershell', 'cmd', 'python', 'node', 'bash', 'git', 'conhost'
-          if ($env:VARIANT -eq 'no-builtins-no-svchost') { $shells += 'svchost' }
           $allowed = Get-Process | Where-Object { $_.Path -and $shells -notcontains $_.ProcessName } | Select-Object -ExpandProperty Path -Unique
           Write-Output "allowed programs: $(($allowed | Split-Path -Leaf) -join ', ')"
           $builtin = @(Get-NetFirewallRule -Direction Outbound -Action Allow -Enabled True)
           Write-Output "built-in outbound allow rules enabled: $($builtin.Count)"
-          if ($env:VARIANT -ne 'as-before') { $builtin | Disable-NetFirewallRule }
+          $builtin | Disable-NetFirewallRule
+          if ($env:VARIANT -eq 'block-port-53') {
+            foreach ($protocol in 'UDP', 'TCP') { New-NetFirewallRule -DisplayName smoke-rule -Direction Outbound -Action Block -Protocol $protocol -RemotePort 53, 853, 5353, 5355 | Out-Null }
+          } else {
+            New-NetFirewallRule -DisplayName smoke-rule -Direction Outbound -Action Block -Service Dnscache | Out-Null
+          }
           foreach ($program in $allowed) {
             try { New-NetFirewallRule -DisplayName smoke-rule -Direction Outbound -Action Allow -Program $program -ErrorAction Stop | Out-Null }
             catch { Write-Output "no rule for one program" }
@@ -47,7 +51,7 @@ jobs:
           Clear-DnsClientCache
           & $python -c $tcp; Write-Output "after: tcp probe $LASTEXITCODE (0 = blocked)"
           & $python -c $dns; Write-Output "after: dns probe $LASTEXITCODE (0 = fails)"
-          foreach ($i in 1..24) { Start-Sleep 10; Write-Output "alive $($i * 10)s" }
+          foreach ($i in 1..48) { Start-Sleep 10; Write-Output "alive $($i * 10)s" }
           Clear-DnsClientCache
           & $python -c $dns; Write-Output "later: dns probe $LASTEXITCODE (0 = fails)"
           exit 0
