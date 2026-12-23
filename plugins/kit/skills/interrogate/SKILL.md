@@ -16,7 +16,7 @@ Opinions are cheap; a failing command is not. This review keeps only findings so
 
 ## 2. Fan out (full mode)
 
-Spawn 2-3 adversaries in parallel with the Agent tool, each with `isolation: "worktree"` and a different angle: (a) inputs and edge cases, (b) state, concurrency, ordering and failure paths, (c) callers, contracts and compatibility. Give each the scope, the intent, the commit, the folders that are not theirs (your own `git rev-parse --show-toplevel`, the folder your session started in, and every folder your own brief names as someone else's), and this brief:
+Spawn 2-3 adversaries in parallel with the Agent tool, each with `isolation: "worktree"` and a different angle: (a) inputs and edge cases, (b) state, concurrency, ordering and failure paths, (c) callers, contracts and compatibility. Give each the scope, the intent, the commit, the folders that are not theirs (`git rev-parse --show-toplevel` where you work now and where your session started, not `pwd`, and every folder your own brief names as someone else's), and this brief:
 
 > First prove this folder is yours: run `git rev-parse --path-format=absolute --git-dir --git-common-dir --show-toplevel` and `git status --porcelain`. It is yours only if that prints exactly three absolute paths, the first two differ, the third is none of the folders named as not yours, and the status is empty; it then starts on the default branch, so run `git checkout --detach <commit>`. Otherwise change nothing here: `git worktree add --detach <new temp folder outside the repo> <commit>`, work there, and at the end delete the files you added, restore the tracked files you changed, leave the folder and run `git worktree remove <folder>`, never with `--force`; if git refuses, name the folder in your report. Break this change. Prove each finding with a run against the real code: a failing test, a repro script, or command output that shows the wrong behaviour. Keep repros in your worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run, including style, naming and hypothetical future risks. Start your report with one status line: `PASS <commit>` when you found nothing after trying, `ISSUES <commit>` with every finding you can prove, or `BLOCKED` with what stopped you. No findings is a valid result only as `PASS` with the commit you checked.
 
@@ -38,6 +38,7 @@ A finding the brief lists as settled (accepted by the owner, or contested with e
 - **Intent**: the restatement.
 - **Findings**: for each verified finding, the command, its output, how it breaks the intent, who found it. Or "no verified findings", only when every adversary returned `PASS` or `ISSUES` for the commit in scope.
 - **Gaps**: each angle with no valid result after one retry. A gap is not a pass; say so.
+- **Left behind**: every temporary folder git refused to remove. Leave the line out when there is none.
 - **Dropped**: per adversary, how many findings were dropped and why.
 
 Adapted from pstack `interrogate` and `blast-radius`; the status lines and gap rule from pstack `swarm` (Lauren Tan, MIT).

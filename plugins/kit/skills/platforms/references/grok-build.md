@@ -6,7 +6,7 @@ Kit files are written for Claude Code. This file says what their Claude Code nam
 
 ## Tool names on the TUI
 
-The second column is what the model was offered in a headless 2.0.25 session on 2026-12-23 ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), stub model, no signed-in account; only `Write` and `Task` were called there, `Shell` in a later run). Go by the tools you are offered. The third column is the 1.x source (1.0.45), not run; 2.0.25 still prints those names in its event stream and hooks. On the desktop see the desktop section.
+The second column is what the model was offered in a headless 2.0.25 session on 2026-12-23 ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), stub model, no signed-in account; only `Write` and `Task` were called there, `Shell` by child agents in a later run). Go by the tools you are offered. The third column is the 1.x source (1.0.45), not run; 2.0.25 still prints those names in its event stream and hooks. On the desktop see the desktop section.
 
 | Claude Code | Grok 2.0.25 (CLI) | Grok TUI 1.x source | Source |
 |---|---|---|---|
