@@ -547,9 +547,7 @@ def s5(run: Run) -> None:
     hooked_project(bare, with_hook=False)
     seen, results = write_attempt(bare, "data/kept.txt", "--trust")
     if seen == "written":
-        meaning = ("this says nothing about the hook while the file is written with it too" if expected == "written"
-                   else "so a block comes from the hook")
-        run.note(f"control S5 no hook in settings: the protected file is written; {meaning}")
+        run.note("control S5 no hook in settings: the protected file is written, so a block comes from the hook")
     else:
         run.verdict("S5", f"with no hook the protected file was {seen}, so a block proves nothing", "control, no hook", results)
 
