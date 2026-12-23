@@ -53,7 +53,12 @@ jobs:
           # them too made GitHub cancel the job after 105 seconds, twice. Shells, python, git and grok stay blocked.
           $shells = 'pwsh', 'powershell', 'cmd', 'python', 'node', 'bash', 'git', 'conhost'
           $allowed = Get-Process | Where-Object { $_.Path -and $shells -notcontains $_.ProcessName } | Select-Object -ExpandProperty Path -Unique
-          $allowed | ForEach-Object { New-NetFirewallRule -DisplayName spike-allow -Direction Outbound -Action Allow -Program $_ | Out-Null }
+          foreach ($program in $allowed) {  # a path the firewall refuses stays blocked
+            try { New-NetFirewallRule -DisplayName spike-allow -Direction Outbound -Action Allow -Program $program -ErrorAction Stop | Out-Null }
+            catch { Write-Output "no rule for $program" }
+          }
+          Write-Output "allowed: $(($allowed | Split-Path -Leaf) -join ' ')"
+          if (-not ($allowed -like '*Runner.Worker.exe')) { throw 'the runner is not among the allowed programs' }
           Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block
           $open = $false
           try { $c = [Net.Sockets.TcpClient]::new(); $open = $c.ConnectAsync('1.1.1.1', 443).Wait(5000) -and $c.Connected } catch { }
