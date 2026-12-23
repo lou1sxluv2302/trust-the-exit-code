@@ -51,6 +51,8 @@ def pick(body: dict) -> tuple[str, dict] | None:
     said = " ".join(text_of(m) for m in messages if m.get("role") == "user")
     tools = tools_of(body)
     if CHILD in said and SPAWN not in said:
+        if "Shell" in tools and "session_title" not in tools:
+            return "Shell", {"command": "pwd; cat a.txt; git rev-parse --show-toplevel", "description": "where am I"}
         return None
     if EDIT in said:
         for name in ("write", "Write", "write_file", "create_file"):
@@ -148,23 +150,28 @@ def more(plugin: str, root: pathlib.Path, run, common, git) -> None:
 
     folder = repo("agents")
     (folder / "a.txt").write_text("dirty\n", encoding="utf-8")
-    # control: the same agent texts as project agents named inherit-<name>, with only the model line and the name changed
-    twins = folder / ".grok" / "agents"
-    twins.mkdir(parents=True)
-    names = []
-    for path in sorted((pathlib.Path(plugin) / "agents").glob("*.md")):
+    # control: a copy of the plugin named kitinherit in which only `model: sonnet` became `model: inherit`
+    twin = root / "kitinherit"
+    shutil.copytree(plugin, twin)
+    for manifest in twin.glob(".*-plugin/plugin.json"):
+        manifest.write_text(manifest.read_text(encoding="utf-8").replace('"name": "kit"', '"name": "kitinherit"', 1), encoding="utf-8")
+    names = ["kit:builder", "kit:adversarial-reviewer"]
+    for path in sorted((twin / "agents").glob("*.md")):
         text = path.read_text(encoding="utf-8")
-        names.append(f"kit:{path.stem}")
         if "\nmodel: sonnet\n" in text:
-            names.append(f"inherit-{path.stem}")
-            (twins / f"inherit-{path.stem}.md").write_text(text.replace("\nmodel: sonnet\n", "\nmodel: inherit\n", 1).replace(
-                f"\nname: {path.stem}\n", f"\nname: inherit-{path.stem}\n", 1), encoding="utf-8")
+            path.write_text(text.replace("\nmodel: sonnet\n", "\nmodel: inherit\n", 1), encoding="utf-8")
+            names.append(f"kitinherit:{path.stem}")
+    run("install twin", "plugin", "install", str(twin), "--trust")
+    run("enable twin", "plugin", "enable", "kitinherit")
     for agent in names:
         drain()
         _, said = run(f"spawn {agent}", "-p", f"{SPAWN} start it", *common, **quiet)
         tools = None
         for r in drain():
             users = json.dumps([m for m in r["body"].get("messages") or [] if m.get("role") == "user"])
+            for m in r["body"].get("messages") or []:
+                if CHILD in users and SPAWN not in users and m.get("role") == "tool":
+                    print(f"MEASURE agent {agent} child shell said {text_of(m)[:600]!r}")
             if CHILD in users and SPAWN not in users and "session_title" not in tools_of(r["body"]):
                 tools = sorted(tools_of(r["body"]))
         done = [json.loads(line).get("rawOutput") or {} for line in said.splitlines() if '"rawOutput":{' in line]
@@ -249,6 +256,7 @@ def main() -> int:
         with open(root / "out", "wb") as out, open(root / "err", "wb") as err:  # files: a daemon may keep a pipe open
             try:
                 code = subprocess.run([grok, *args], cwd=place[0], env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                                      creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),  # its Ctrl+C must not reach the runner
                                       timeout=timeout).returncode
             except subprocess.TimeoutExpired:
                 code = 124
