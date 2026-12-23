@@ -2,7 +2,8 @@
 
 Why: round 2 and round 3 of the review found the table short of a row the plan asked for (plan line 13 lists the mechanisms
 that need a parity row; the review gate was missing, a fix that failed once already), and rows 22 and 23 said `compensate`
-while nothing in the kit works around the TUI's camelCase hook keys (the Stop prose gate is frozen, owner 2026-12-20).
+while nothing in the kit works around the TUI's camelCase hook keys (the Stop prose gate is frozen, owner 2026-12-20). Since
+2026-12-23 row 23 is no longer one of them: tool events carry `tool_input` too (docs/platforms/grok-research.md, G-23).
 
 `MECHANISMS` is the plan's list, in English, each with a pattern its row's "Claude Code mechanism" cell must match. Adding a
 mechanism to the plan means adding it here: the test is the list. Rows are numbered 1..N without a gap and the intro says N.
@@ -69,11 +70,23 @@ class ParityTest(unittest.TestCase):
 
     def test_the_camelcase_hook_key_rows_say_none_until_phase_3(self) -> None:
         by_number = {int(row[0]): row for row in rows(self.text)}
-        for number in (22, 23, 34):
+        for number in (22, 34):  # the Stop keys are camelCase only
             with self.subTest(row=number):
                 status = by_number[number][4]
                 self.assertTrue(status.startswith("none until phase 3"), status)
                 self.assertNotIn("compensate", status)
+
+    def test_the_tool_event_row_claims_no_more_than_was_seen(self) -> None:
+        row = next(row for row in rows(self.text) if row[0] == "23")
+        self.assertIn("`tool_input` and `toolInput`", row[3])
+        self.assertTrue(row[4].startswith("unknown"), row[4])  # the guard was never run on a Grok edit
+
+    def test_every_research_id_the_table_cites_exists(self) -> None:
+        research = (ROOT / "docs/platforms/grok-research.md").read_text(encoding="utf-8")
+        have = set(re.findall(r"^\| (G-\d\d) \|", research, re.M))
+        cited = set(re.findall(r"G-\d\d", self.text)) - {"G-NN"}
+        self.assertTrue(cited)
+        self.assertEqual(sorted(cited - have), [])
 
 
 if __name__ == "__main__":

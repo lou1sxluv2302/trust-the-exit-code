@@ -1,5 +1,7 @@
 # Grok Build, round A: what really happens
 
+**The full round is no longer asked for.** It is replaced by two things: an issue from anyone who installs the branch (the fields are in `.github/ISSUE_TEMPLATE/grok-build.yml`), and what was read in other projects and the client's source, in [grok-research.md](grok-research.md). The file stays because rows of `grok-parity.md` name its probes; run one only when the owner asks for it.
+
 Round A answers questions about Grok Build that its documentation does not. Nothing here changes the kit; it records facts. The answers decide which agents ship to Grok Build, what `plugins/kit/skills/platforms/references/grok-build.md` may state as fact, and which rows of `docs/platforms/grok-parity.md` change status.
 
 Pinned commit: `<COMMIT-SHA>` (filled in before the round). `<clone>` is the absolute path of the clone of this repository that you test; run `git checkout --detach <COMMIT-SHA>` there, then `git -C <clone> rev-parse HEAD`. It prints the commit and it must equal the pinned one. That clone is the one folder that holds `<COMMIT-SHA>`: a probe that must check out the commit (A4, P2, P5, R9.6) opens `<clone>` or a linked worktree of it as its project, because a throwaway project has no such commit.
