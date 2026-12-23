@@ -175,7 +175,7 @@ On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Ac
 
 Project hooks do nothing until you trust the project, with `grok -p --trust` or the trust prompt (only the flag was tested). Grok prints no warning about the skipped hooks. On Windows the kit's hook command blocks nothing even in a trusted project, so a protected file is edited as if there were no hook. On Linux the same command blocks the edit.
 
-A reviewer gets no separate working copy: `adversarial-reviewer` runs in your folder and sees your uncommitted changes. Commit before you ask for a review. The agent is told to add its own worktree in that case, but no real model has been seen doing it, and the helpers it starts through `kit:interrogate` have no such instruction.
+A reviewer gets no separate working copy: `adversarial-reviewer` runs in your folder and sees your uncommitted changes. Commit before you ask for a review. The agent and the helpers it starts through `kit:interrogate` are told to add their own worktree in that case, but no real model has been seen doing it.
 
 The Stop and post-edit hooks are not supported, so the review gate, the prose check and lint after an edit may do nothing or misbehave. From the 1.x documentation: a hook before an edit lets the edit through if it runs longer than its timeout, 5 seconds by default. The hooks in a project are a copy made at setup time, so a later fix in the kit does not change them.
 
