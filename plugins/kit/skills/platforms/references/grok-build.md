@@ -139,7 +139,7 @@ The guard and the Stop prose gate are not changed for Grok Build. Treat any of t
 | Start a session as a named agent | `[agent] name = "<agent>"` in `~/.grok/config.toml`, the environment variable `GROK_AGENT`, or the flag `--agent-profile <PATH>`. A project `.grok/config.toml` is not documented to set it. On 2.0.15 headless `--agent` is refused | repo: 05-configuration.md:120-130 and :804; repo: 15-agent-mode.md:69; report: https://github.com/xai-org/grok-build-plugin-cc/issues/76 (2.0.15) |
 | Whether a plugin agent is addressed as `coordinator` or `kit:coordinator` | Unknown | probe |
 | Subagent call and tool names | `spawn_subagent` (`subagent_type`, `background`, `isolation`: none or a git worktree) and `get_command_or_subagent_output` | repo: xai-grok-agent/src/config.rs:127; repo: 16-subagents.md, sections "How Subagents Work", "Spawning Subagents", "Worktree Mode" under isolation |
-| Where a worktree starts | 1.x source: from the caller's working tree, uncommitted files included. If it cannot be made, the subagent runs in the caller's folder: compare the top level before you write or check out | repo: xai-grok-shell/src/agent/subagent/handle_request.rs:678 and :632 |
+| Where a worktree starts | 1.x source: from the caller's working tree, uncommitted files included. If it cannot be made, the subagent runs in the caller's folder: compare the top level before you write or check out | repo: xai-grok-shell/src/agent/subagent/handle_request.rs:678 and :716 |
 
 ## Agents not shipped to Grok Build
 
