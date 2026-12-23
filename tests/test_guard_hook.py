@@ -27,7 +27,6 @@ import io
 import json
 import os
 import random
-import re
 import shutil
 import subprocess
 import sys
@@ -829,54 +828,50 @@ class ProseLintTest(unittest.TestCase):
         hooks = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]
         self.assertEqual(sorted(hooks), ["PostToolUse", "PreToolUse", "Stop"])
         stop = hooks["Stop"][0]["hooks"][0]
-        self.assertTrue(stop["command"].endswith('guard.py" stop; exit $LASTEXITCODE'))
+        self.assertEqual(stop["args"][-1], "stop")
         self.assertEqual(stop["timeout"], 120)
 
 
 class TemplateCommandTest(unittest.TestCase):
-    """The command strings of the settings template, run by each shell a tool may run hooks with: exit 2 must arrive as 2.
+    """The hook entries of the settings template run guard.py without a shell, and exit 2 arrives as 2 in every mode.
 
-    Until 0.9.3 the quotes ended before the path did and nothing passed the exit code on: PowerShell 5.1 then exits 1 without
-    starting the script, so Grok Build 2.0.25 on Windows edited protected files (recorded 2026-12-23). KIT_HOOK_SETTINGS=<file>
-    runs another settings file: the one of 0.9.3 fails the PowerShell half.
+    Until 0.9.3 they were command lines. Through PowerShell those lost the path or the exit code: Grok Build 2.0.25 on Windows
+    edited protected files, and Claude Code with PowerShell hooks blocked every edit (both recorded 2026-12-23).
+    KIT_HOOK_SETTINGS=<file> runs another settings file: the one of 0.9.3 fails.
     """
 
-    def test_exit_code_survives_every_shell(self) -> None:
+    def test_entries_run_guard_without_a_shell(self) -> None:
         settings = Path(os.environ.get("KIT_HOOK_SETTINGS") or SETTINGS)
-        hooks = json.loads(settings.read_text(encoding="utf-8"))["hooks"]
-        commands = {entry["hooks"][0]["command"] for entries in hooks.values() for entry in entries}
-        self.assertEqual(len(commands), 4)
-        shells = [[shell, "-c"] for shell in ("sh", "bash", "dash") if shutil.which(shell)]
-        self.assertTrue(shells)
-        if os.name == "nt":
-            shells.append(["powershell", "-NoProfile", "-NonInteractive", "-Command"])
-        with tempfile.TemporaryDirectory(prefix="hook project ") as tmp:  # a space in the path
+        found = [(event, entry["matcher"] if "matcher" in entry else None, hook)
+                 for event, entries in json.loads(settings.read_text(encoding="utf-8"))["hooks"].items()
+                 for entry in entries for hook in entry["hooks"]]
+        path = "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py"
+        edits = "Edit|Write|MultiEdit"
+        self.assertEqual(found, [
+            ("PreToolUse", edits + "|NotebookEdit", {"type": "command", "command": "python", "args": [path, "pre"]}),
+            ("PreToolUse", "Skill|Agent", {"type": "command", "command": "python", "args": [path, "usage"]}),
+            ("PostToolUse", edits, {"type": "command", "command": "python", "args": [path, "post"]}),
+            ("Stop", None, {"type": "command", "command": "python", "args": [path, "stop"], "timeout": 120}),
+        ])
+        with tempfile.TemporaryDirectory(prefix="hook $HOME project ") as tmp:
             project = Path(tmp)
             (project / ".claude/hooks").mkdir(parents=True)
             shutil.copy(GUARD, project / ".claude/hooks/guard.py")
-            (project / ".claude/guardrails.json").write_text('{"protected": ["data/**"]}', encoding="utf-8")
-            (project / "bin").mkdir()
-            env = {**os.environ, "CLAUDE_PROJECT_DIR": project.as_posix(),
-                   "PATH": os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]])}
-            env.pop("LASTEXITCODE", None)
-            if not shutil.which("python", path=env["PATH"]):  # a machine with only python3
-                (project / "bin/python").symlink_to(sys.executable)
-                env["PATH"] = os.pathsep.join([str(project / "bin"), env["PATH"]])
-            for shell in shells:
-                for command in sorted(commands):
-                    line = command
-                    if shell[0] == "powershell":  # Grok fills the variable in itself; PowerShell has none of that name
-                        line = "$CLAUDE_PROJECT_DIR = $env:CLAUDE_PROJECT_DIR; " + command
-                    for target, code in (("data/x.csv", 2), ("free.txt", 0)):
-                        event = json.dumps({"cwd": str(project), "tool_name": "Write",
-                                            "tool_input": {"file_path": str(project / target)}})
-                        want = code if " pre" in command else 0
-                        with self.subTest(shell=shell[0], command=command, target=target):
-                            ran = subprocess.run([*shell, line], input=event, capture_output=True, text=True, encoding="utf-8",
-                                                 errors="replace", cwd=project, env=env)
-                            self.assertEqual(ran.returncode, want, ran.stderr)
-                            if want == 2:
-                                self.assertIn("Blocked: 'data/x.csv'", ran.stderr)
+            config = project / ".claude/guardrails.json"
+            for text, codes in (('{"protected": ["data/**"]}', {"pre": 2, "post": 0, "stop": 0, "usage": 0}),
+                                ("not json", {"pre": 2, "post": 2, "stop": 2})):
+                config.write_text(text, encoding="utf-8")
+                for _, _, hook in found:
+                    mode = hook["args"][-1]
+                    if mode not in codes:
+                        continue
+                    argv = [sys.executable, *(a.replace("${CLAUDE_PROJECT_DIR}", str(project)) for a in hook["args"])]
+                    event = json.dumps({"cwd": str(project), "tool_name": "Write",
+                                        "tool_input": {"file_path": str(project / "data/x.csv")}})
+                    with self.subTest(mode=mode, config=text):
+                        ran = subprocess.run(argv, input=event, capture_output=True, text=True, encoding="utf-8", cwd=project,
+                                             env={**os.environ, "CLAUDE_PROJECT_DIR": str(project)})
+                        self.assertEqual(ran.returncode, codes[mode], ran.stderr)
 
 
 class ProjectContextTest(unittest.TestCase):
@@ -1000,21 +995,19 @@ class ProjectContextTest(unittest.TestCase):
         self.assertIn("protected", result.stderr)
 
     def test_settings_commands_work_from_a_subfolder(self) -> None:
-        """Run the template's own hook commands through bash, as Claude Code does, from a subfolder."""
-        if shutil.which("bash") is None:
-            self.skipTest("bash is not on PATH")
+        """Run the template's own pre hook from a subfolder, without a shell, as Claude Code runs an entry with args."""
         hooks = self.project / ".claude/hooks"
         hooks.mkdir()
         shutil.copy(GUARD, hooks / "guard.py")
         settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
-        command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-        # The template says `python`; CI images may only have `python3`, so run the same command with this interpreter.
-        command = re.sub(r"^python ", f'"{Path(sys.executable).as_posix()}" ', command)
+        args = settings["hooks"]["PreToolUse"][0]["hooks"][0]["args"]
+        # The template says `python`; CI images may only have `python3`, so run the same arguments with this interpreter.
+        argv = [sys.executable, *(a.replace("${CLAUDE_PROJECT_DIR}", str(self.project)) for a in args)]
         env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.project)}
         for file_path, expected in (("data/raw/f.csv", 2), ("src/a.py", 0)):
             with self.subTest(file=file_path):
                 event = {"cwd": str(self.project / "src"), "tool_input": {"file_path": str(self.project / file_path)}}
-                result = subprocess.run(["bash", "-c", command], cwd=self.project / "src", env=env,
+                result = subprocess.run(argv, cwd=self.project / "src", env=env,
                                         input=json.dumps(event), capture_output=True, text=True)
                 self.assertEqual(result.returncode, expected, result.stderr)
 
@@ -1825,7 +1818,8 @@ class UsageLogTest(unittest.TestCase):
         entries = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
         found = [e for e in entries if e["matcher"] == "Skill|Agent"]
         self.assertEqual(len(found), 1)
-        self.assertEqual(found[0]["hooks"], [{"type": "command", "command": 'python "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py" usage; exit $LASTEXITCODE'}])
+        self.assertEqual(found[0]["hooks"], [{"type": "command", "command": "python",
+                                              "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py", "usage"]}])
 
     def test_off_by_default_writes_nothing(self) -> None:
         for config in ({}, {"usage_log": False}):
