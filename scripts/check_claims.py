@@ -553,7 +553,7 @@ CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)")
 JOINERS = (",", "/", "&", "-", "\u2013", "and", "or", "to")
 EXIT_WORDS = ("exit", "exits", "exited", "exiting")
 RUN_WORDS = ("median", "minimum", "fastest", "best")  # `median of 3`
-EXIT_CODE = re.compile(r"[0-9]|12[4-9]|13[0-9]")  # what may continue a list of exit codes: a script's, or a shell's
+EXIT_CODE = re.compile(r"[0-9]|12[4-9]|13[0-9]|255")  # what may continue a list of exit codes: a script's, or a shell's
 
 
 @dataclass(frozen=True)
@@ -597,7 +597,7 @@ def tokens_of(norm: str) -> list[tuple[str, int]]:
 
 def noun_after(tokens: list[tuple[str, int]], i: int, span_at=lambda at: None) -> tuple[str | None, int]:
     """(head noun, index after it) for a counted noun at most two words after token i, or (None, i). A code span is one word
-    whatever it holds (`.git`), unless it holds one token, which is read as if it had no marks (`tests`)."""
+    whatever it holds (`.git`), unless a counted noun stands in it (`unit tests`) or it holds one token, which is read as if it had no marks (`tests`)."""
     words, opened, j = 0, 0, i
     while j < len(tokens) and words <= 2:
         word = tokens[j][0]
@@ -606,6 +606,9 @@ def noun_after(tokens: list[tuple[str, int]], i: int, span_at=lambda at: None) -
         while span and inside < len(tokens) and tokens[inside][1] < span[1]:
             inside += 1
         if inside > j + 1:
+            for k in range(j, inside):
+                if NOUN_TOKEN.match(tokens[k][0]):  # `unit tests`: the noun stands inside the span
+                    return NOUN_TOKEN.match(tokens[k][0]).group(0).lower(), k + 1
             words, j = words + 1, inside
             continue
         if word == "(":

@@ -440,7 +440,7 @@ BETWEEN = (
     ("curly apostrophe", "owner\u2019s {}"), ("parentheses", "(new) {}"), ("noun in parentheses", "({})"), ("link noun", "[{}](x)"),
     ("link word", "[new](docs/a.md) {}"), ("linked hyphens", "[end-to-end {}](x)"),
     ("code span", "`.git` {}"), ("code file", "`pin.py` {}"), ("code with a digit", "`--cap 5` {}"), ("digit in a word", "UTF-16 {}"),
-    ("dotted word", "pin.py {}"), ("underscore", "test_x {}"), ("code and a word", "`a/b.py` new {}"),
+    ("dotted word", "pin.py {}"), ("noun in a code span", "`unit {}`"), ("underscore", "test_x {}"), ("code and a word", "`a/b.py` new {}"),
 )
 NOUN_CASES = ("tests", "Tests", "TESTS", "test")
 
@@ -517,7 +517,7 @@ class GrammarMatrixTest(unittest.TestCase):
         for text in ("exit 1 when a test fails, exit 2 with one line on stderr", "it exits 2 and the test says so",
                      "exit code 2 in a test", "exit codes 0, 1 or 2 per run", "exit 0, 1, or 2 per run", "exits 127 or 128 in both runs",
                      "exit 0/1/2 by case", "it exited 1 in all 4th runs", "exit status 2 per run", "exit 1 and 3 when it differs",
-                     "exit code 2 cases", "`exit 1` on a test"):
+                     "exit code 2 cases", "git exits 255 in both cases", "`exit 1` on a test"):
             with self.subTest(text=text):
                 self.assertEqual([], problems_of(text + "\n"))
         for text, said in (("exit 1, 23 tests", ["23"]), ("exit 2 or 23 tests", ["23"]), ("exit 0, 1 or 2, 23 tests", ["23"]),
@@ -535,7 +535,7 @@ class GrammarMatrixTest(unittest.TestCase):
             norm, origin = cc.normalise(text)
             spans = cc.code_spans(text, origin)
             return lambda: cc.count_groups(norm, spans)
-        growth.assert_not_quadratic(make, 400)
+        growth.assert_not_quadratic(make, 400, calibrate=True)  # 10 ms at 400 fits one time slice: ratio 16 on a busy machine
 
     def test_punctuation_a_table_border_and_a_blank_line_end_the_reading(self) -> None:
         for end in (".", ";", ":", "!", "?", " |", "\n\n", "\r\n\r\n", "\n \t\n", "\r\r", "\u2028\u2028", "\n\n## ",
