@@ -16,6 +16,8 @@ This developer document stays in the repository and is left out of the plugin. R
 
 The terminal client ran headless (`grok -p`) in GitHub Actions on ubuntu and windows runners, with the network cut, no signed-in account and a stub in place of the model ("private inference"). The stub chose each tool call, so nothing here shows what a real model does with the kit's text. The desktop app and the interactive TUI were not run. The [script](https://github.com/lou1sxluv2302/trust-the-exit-code/blob/1e45ffa3ca629b99ca80dd4eb458abb26219d849/spike/grok_spike.py) is on the branch `grok/spike`; the facts are the `MEASURE` lines and the printed requests of the logs, which GitHub keeps for a limited time.
 
+Since 2026-12-23 the workflow `grok-smoke` repeats part of these recordings (G-45, G-49 to G-54) on pull requests that touch the plugin: `python scripts/grok_smoke.py <grok binary>`, on a disposable runner only, since it runs a third-party binary. A red run means Grok Build 2.0.25 now gives another result for this kit than the one recorded (the log names the check, what was expected and what was seen; a known failure that got fixed is red too), or, with exit 2, that the check could not run and says nothing about Grok.
+
 | Id | Finding | Standing | Link |
 |---|---|---|---|
 | G-44 | `grok 2.0.25 (d45bc0d81417, public 1.0.116) [unified]` on an ubuntu and a windows runner: `plugin install <folder> --trust`, `plugin enable kit`, `plugin list`, `inspect --json` and `grok -p` with `streaming-json` output all work | recorded on 2.x by this project | [run 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772) |
