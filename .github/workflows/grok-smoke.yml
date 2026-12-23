@@ -1,7 +1,8 @@
 # Does the real Grok Build CLI still treat the kit as recorded? scripts/grok_smoke.py drives it against a stub model.
 # This runs a third-party binary (xAI grok 2.0.25). Safety: no secret is referenced and none may be added, the token is
 # read-only and not kept on disk, the trigger is never pull_request_target, the binary must match the sha256 below before
-# it runs, and it gets an environment without any GitHub variable. tests/test_grok_smoke_workflow.py keeps these.
+# it runs, and it gets an environment without any GitHub variable. tests/test_grok_smoke_workflow.py
+# checks these, and pins every line here that is not a comment by a hash, so any change to them is made on purpose.
 # Linux has no way out to the network, name lookups included: a network namespace with only loopback, an empty /run (the
 # system resolver also answers on a socket there), a PID namespace (nothing outlives the step), user nobody with no new
 # privileges, on a root-owned copy of the files.
@@ -117,7 +118,7 @@ jobs:
                 Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
               }
               Start-Sleep -Seconds 1
-              if (Get-Process -Id $planted.Id -ErrorAction SilentlyContinue) {
+              if ($planted -and (Get-Process -Id $planted.Id -ErrorAction SilentlyContinue)) {
                 Write-Output 'could not run: a leftover survived'
                 if ($code -eq 0) { $code = 2 }
               }

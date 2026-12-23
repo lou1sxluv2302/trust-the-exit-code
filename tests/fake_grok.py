@@ -115,15 +115,19 @@ if ARGS[:2] == ["plugin", "install"]:
         sys.exit("cannot install")
     S["plugin"] = ARGS[2]
     save()
+    sys.exit(MODE.get("install_exit", 0))
 elif ARGS[0] == "inspect":
     if MODE.get("inspect_prints_no_json"):
         print("hello")
     else:
         inspect()
+        sys.exit(MODE.get("inspect_exit", 0))
 elif ARGS[0] == "-p":
     if MODE.get("prompt_exit"):
         sys.exit(MODE["prompt_exit"])
     if "--trust" in ARGS:
         S["trust"] = True
         save()
-    talk("You are Grok.", ARGS[1], ["Task", "Write", "Shell", "Read"])
+    if not MODE.get("asks_nothing"):
+        talk("You are Grok.", ARGS[1], ["Task", "Write", "Shell", "Read"])
+    sys.exit(MODE.get("prompt_exit_after", 0))

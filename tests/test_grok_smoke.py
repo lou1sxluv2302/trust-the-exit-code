@@ -167,6 +167,12 @@ class OutcomeTest(unittest.TestCase):
         for part in ("ignored", "honoured", "update the documents"):
             self.assertIn(part, said)
 
+    def test_no_printed_line_can_start_a_command_of_the_log(self) -> None:
+        for text in ("::error::x", "  ::set-env::x", "##[error]x"):
+            with self.subTest(text=text):
+                line = smoke.neutral(text)
+                self.assertFalse(line.lstrip().startswith("::") or "##[" in line, line)
+
     def test_the_known_failures_are_declared_and_a_fix_has_to_flip_them(self) -> None:
         self.assertEqual(("ignored", "refused: model not in the catalog"), (smoke.WORKTREE_EXPECTED, smoke.MODEL_EXPECTED))
         self.assertEqual("blocked by guard.py", smoke.PROTECTED_EXPECTED)

@@ -111,7 +111,7 @@ Since 2026-12-23 the workflow `grok-smoke` repeats part of these recordings (G-4
 Written before the recording; G-54 has since shown the same result inside Grok Build 2.0.25.
 
 
-The hook command the kit writes, `python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py pre`, was run through Windows PowerShell 5.1 in the rewritten form of G-32, with a stand-in `guard.py` that exits 2. As written it gave two arguments to Python and exited 1. With the whole path quoted it still exited 1, since `-Command` does not pass the script's exit code on. In both cases Grok's rule (G-29) would let the edit through. No Grok Build was involved.
+The hook command kit 0.9.3 wrote, `python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py pre`, was run through Windows PowerShell 5.1 in the rewritten form of G-32, with a stand-in `guard.py` that exits 2. As written it gave two arguments to Python and exited 1. With the whole path quoted it still exited 1, since `-Command` does not pass the script's exit code on. In both cases Grok's rule (G-29) would let the edit through. No Grok Build was involved.
 
 ## Not found
 

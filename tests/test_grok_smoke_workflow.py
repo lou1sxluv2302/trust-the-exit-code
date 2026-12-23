@@ -1,7 +1,11 @@
 """The security rules of .github/workflows/grok-smoke.yml, which runs a third-party binary: each is checked on the file
-and on a copy that breaks it. Text only (no PyYAML); what the firewall and the namespaces do is only shown by a run."""
+and on a copy that breaks it. Text only (no PyYAML); what the firewall and the namespaces do is only shown by a run.
+A search for words misses sibling forms (two reviews found some: `toJSON(secrets)`, `|| true` after the checksum, `exit 0`), so
+the lines that are not comments are also pinned by a hash: after a change on purpose, read the header's rules against the new
+text, then put the hash the failure prints in PINNED."""
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import unittest
@@ -16,11 +20,20 @@ BEFORE_THE_RUN = {
     "windows": ("Get-FileHash -Algorithm SHA256", "Disable-NetFirewallRule", "-DefaultOutboundAction Block",
                 "network is open", "name lookups $names"),
 }
+PINNED = "911c2a454821692c52eae527234eea7634dcbf0c6e21c0f16d3360ab5e7c5691"
 RUNS_THE_BINARY = {"linux": "sudo unshare --net", "windows": "scripts\\grok_smoke.py"}
 
 
+def without_comments(text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(without_comments(text).encode("utf-8")).hexdigest()
+
+
 def problems(text: str) -> list[str]:
-    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    code = without_comments(text)
     found = [f"has {bad}" for bad in ("pull_request_target", "secrets.", "secrets:", "secrets[", "github.token", "id-token")
              if bad in code]
     if re.findall(r"(?m)^( *)permissions:(.*)\n((?:\1 +.*\n)*)", code + "\n") != [("", "", "  contents: read\n")]:
@@ -52,6 +65,18 @@ class WorkflowTest(unittest.TestCase):
 
     def test_the_workflow_keeps_its_rules(self) -> None:
         self.assertEqual([], problems(self.TEXT))
+
+    def test_the_lines_are_the_ones_that_were_reviewed(self) -> None:
+        self.assertEqual(PINNED, digest(self.TEXT), "grok-smoke.yml changed: check the rules of its header against the new text "
+                                                    "(no secret, block before the binary, exit code kept), then update PINNED")
+
+    def test_a_form_the_rules_do_not_know_changes_the_hash(self) -> None:
+        for old, new in (("exit $code", "exit 0"), ("sha256sum -c - || exit 2", "sha256sum -c - || true"),
+                         ("LANG=C.UTF-8", "LANG=C.UTF-8 ALL='${{ toJSON(secrets) }}'"),
+                         ("    timeout-minutes: 20\n", "    timeout-minutes: 20\n    continue-on-error: true\n")):
+            with self.subTest(new=new):
+                self.assertTrue(old in self.TEXT, old)
+                self.assertNotEqual(PINNED, digest(self.TEXT.replace(old, new, 1)))
 
     def test_each_broken_copy_is_reported(self) -> None:
         for old, new in (
