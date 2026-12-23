@@ -6,6 +6,20 @@ New here? Read [Getting started](docs/getting-started.md): install to a blocked 
 
 Based on [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan (MIT) and [mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock (MIT). See [UPSTREAM.md](UPSTREAM.md) and [NOTICE](NOTICE).
 
+## Before you install
+
+You install no packages, because the plugin's scripts use only Python's standard library. They call a few programs that must be on PATH.
+
+| Program | Used for | Without it |
+|---|---|---|
+| Python 3.11 or later, started as `python` | the hooks and every kit script | the hooks do not run, so protected files can be edited |
+| Git | reviews, worktrees, review records | most flows do not work |
+| [`osv-scanner`](https://github.com/google/osv-scanner) | `/kit:vuln-scan` | the scan reports "not scanned", never "clean" |
+| [`uv`](https://docs.astral.sh/uv/) | the English prose lint | English text is not linted |
+| [`gh`](https://cli.github.com/), signed in | pull requests and dependency upgrades | you open and check pull requests by hand |
+
+Python and Git are required. The hooks also need Claude Code 2.1.139 or later, and `python --version`, `git --version` and `claude --version` show what you have.
+
 ## Install
 
 ```bash

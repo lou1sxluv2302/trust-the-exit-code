@@ -6,6 +6,20 @@ Mới bắt đầu? Đọc [Bắt đầu nhanh](docs/getting-started.vi.md): t�
 
 Dựa trên [pstack](https://github.com/cursor/plugins/tree/main/pstack) của Lauren Tan và [mattpocock/skills](https://github.com/mattpocock/skills) của Matt Pocock (đều MIT). Chi tiết nguồn: [UPSTREAM.md](UPSTREAM.md).
 
+## Cần có trước khi cài
+
+Không phải cài thêm thư viện nào: các script trong plugin chỉ dùng thư viện có sẵn của Python. Chúng có gọi vài chương trình, và những chương trình này phải nằm trong PATH.
+
+| Chương trình | Dùng để | Nếu thiếu |
+|---|---|---|
+| Python 3.11 trở lên, gọi bằng `python` | chạy hook và mọi script của kit | hook không chạy, file cần bảo vệ vẫn sửa được |
+| Git | review, worktree, hồ sơ review | phần lớn các luồng không dùng được |
+| [`osv-scanner`](https://github.com/google/osv-scanner) | `/kit:vuln-scan` | báo "chưa quét", không bao giờ báo "sạch" |
+| [`uv`](https://docs.astral.sh/uv/) | kiểm văn phong tiếng Anh | văn bản tiếng Anh không được kiểm |
+| [`gh`](https://cli.github.com/), đã đăng nhập | pull request và nâng cấp thư viện | bạn tự mở và tự xem pull request |
+
+Hai dòng đầu là bắt buộc, còn lại tùy nhu cầu. Hook cần Claude Code từ bản 2.1.139. Muốn xem máy đang có bản nào thì chạy `python --version`, `git --version` và `claude --version`.
+
 ## Cài đặt
 
 ```bash
