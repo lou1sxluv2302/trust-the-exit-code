@@ -7,6 +7,7 @@ Deterministic: same repository, same text. Exit 0, 1 unknown version, 2 cannot r
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def notes(run, ref: str, version: str) -> str | None:
     return "\n".join(lines)
 
 
-def main(argv: list[str] | None = None) -> int:
+def run_main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("version")
     parser.add_argument("--ref", default="main")
@@ -51,6 +52,19 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     sys.stdout.write(text)
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        if sys.stderr is None:  # print(file=None) would write the messages to stdout
+            sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):  # not None, and not a test's StringIO
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        return run_main(argv)
+    except Exception as error:  # 1 means an unknown version; anything unexpected is "could not run"
+        print(f"release_notes: internal error: {type(error).__name__}: {' '.join(str(error).split())}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

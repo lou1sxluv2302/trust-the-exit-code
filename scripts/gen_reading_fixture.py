@@ -527,7 +527,7 @@ def build() -> dict:
     return {"generated_by": "scripts/gen_reading_fixture.py", "tools": tools, "cases": cases}
 
 
-def main(argv: list[str]) -> int:
+def run_main(argv: list[str]) -> int:
     if set(argv) - {"--check"}:
         print(__doc__)
         return 2
@@ -544,6 +544,19 @@ def main(argv: list[str]) -> int:
     FIXTURE.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {FIXTURE.relative_to(ROOT)}: {len(built['cases'])} cases, tools {built['tools']}")
     return 0
+
+
+def main(argv: list[str]) -> int:
+    try:
+        if sys.stderr is None:  # print(file=None) would write the messages to stdout
+            sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):  # not None, and not a test's StringIO
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        return run_main(argv)
+    except Exception as error:  # 1 means the fixture differs; anything unexpected is "could not run"
+        print(f"gen_reading_fixture: internal error: {type(error).__name__}: {' '.join(str(error).split())}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

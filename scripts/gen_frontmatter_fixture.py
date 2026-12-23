@@ -18,6 +18,7 @@ added here without regenerating (or a stale fixture entry) from a real disagreem
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -479,7 +480,7 @@ def render(data: dict) -> str:
     return json.dumps(data, indent=1, ensure_ascii=True, sort_keys=False) + "\n"
 
 
-def main(argv: list[str]) -> int:
+def run_main(argv: list[str]) -> int:
     if "--fuzz" in argv:
         try:
             count = int(argv[argv.index("--fuzz") + 1])
@@ -509,6 +510,19 @@ def main(argv: list[str]) -> int:
     pure = sum(1 for c in cases if c["pure"]["status"] == "error")
     print(f"wrote {FIXTURE.name}: {len(data['cases'])} cases; PyYAML {data['pyyaml_version']} rejects {lib} (libyaml) / {pure} (pure Python)")
     return 0
+
+
+def main(argv: list[str]) -> int:
+    try:
+        if sys.stderr is None:  # print(file=None) would write the messages to stdout
+            sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):  # not None, and not a test's StringIO
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        return run_main(argv)
+    except Exception as error:  # 1 means the fixture is stale or the fuzz failed; anything unexpected is "could not run"
+        print(f"gen_frontmatter_fixture: internal error: {type(error).__name__}: {' '.join(str(error).split())}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

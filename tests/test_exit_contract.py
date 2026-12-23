@@ -5,15 +5,20 @@ Seen in kit:behaviour-pin and kit:orchestrate (review_ledger.py), each found by 
 exit 1), ledger-round-digit (334d31e: `round: ²`, ValueError, exit 1). In those scripts 1 means "differs" or "cap reached",
 so a crash read as a verdict. vuln_scan.py had the same gap (1 means Findings) until this test was written.
 
-Each kit script whose exit codes mean something is started as a real process, stdout and stderr on a cp1252 pipe, with one
+scripts/check_claims.py had it again (1 means "a count is wrong": traceback and exit 1 on an unreadable fixture until
+8c2363a) because only plugins/kit/skills was walked.
+
+Each script, of the kit (plugins/kit/skills) or of this repo (scripts/), whose exit codes mean something is started as a real process, stdout and stderr on a cp1252 pipe, with one
 inner step replaced by a function that prints a character that pipe cannot write (a plain print then raises
 UnicodeEncodeError, pin-cp1252) and raises an exception. It must exit with its "could not run" code (2) and print the
-reason on stderr, not a traceback. A new script with a `__main__` guard has
-to be listed in CONTRACT (the step to break, the arguments, the code) or in NO_CONTRACT (with the reason): the second test
-fails naming the file otherwise. Forked skills (upstream.json) are not read.
+reason on stderr, not a traceback. A new script with a `__main__` guard, in either
+place, has to be listed in CONTRACT (the step to break, the arguments, the code) or in NO_CONTRACT (with the reason): the second test
+fails naming the file otherwise. Forked skills (upstream.json) are not read. Keys of repo scripts start with `scripts/`,
+keys of plugin scripts are paths under plugins/kit/skills.
 
-`KIT_SCRIPT_OVERRIDE='{"behaviour-pin/pin.py": "<path>"}'` runs another copy of a script (a path under plugins/kit/skills as
-the key): against 580a26a and 334d31e of pin.py and 334d31e of review_ledger.py the matching case fails, at HEAD all pass."""
+`KIT_SCRIPT_OVERRIDE='{"behaviour-pin/pin.py": "<path>"}'` runs another copy of a script (its CONTRACT key): against 580a26a and 334d31e of pin.py and 334d31e of review_ledger.py the matching case fails, at HEAD all pass.
+A repo script reads files beside it, so its old copy needs the whole tree:
+`git archive ba74f4f CLAUDE.md scripts tests plugins`, then the key "scripts/check_claims.py"."""
 from __future__ import annotations
 
 import ast
@@ -30,14 +35,38 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import git_env  # noqa: E402
 
 SKILLS = ROOT / "plugins" / "kit" / "skills"
+REPO_SCRIPTS = ROOT / "scripts"
 OVERRIDE = json.loads(os.environ.get("KIT_SCRIPT_OVERRIDE") or "{}")
 
-# script (under plugins/kit/skills) -> (module function to replace, arguments given to main, how main is called)
+def pinned_source() -> tuple[str, str]:
+    """A vendored source and its pinned sha: `sync_upstream.py moved --ref <that sha>` compares nothing and fetches nothing."""
+    sources = json.loads((ROOT / "upstream.json").read_text(encoding="utf-8"))["sources"]
+    return next((repo, source["sha"]) for repo, source in sources.items() if source.get("skills"))
+
+
+# script -> (module function to replace, arguments given to main, how main is called: "argv" main(args), "argv0" main takes
+# the program name first, "sys" main() reads sys.argv)
 CONTRACT = {
     "behaviour-pin/pin.py": ("cmd_compare", ["compare", "x", "--", "echo"], "argv"),
     "orchestrate/review_ledger.py": ("load", ["--loop", "a", "record.md"], "argv"),
     "vuln-scan/merge_gate.py": ("gate", ["1"], "argv0"),  # main(argv) takes sys.argv, program name first
     "vuln-scan/vuln_scan.py": ("captured", ["--force"], "argv"),
+    "scripts/check_claims.py": ("slow", ["--slow"], "argv"),  # 1 a count is stale
+    "scripts/check_tags.py": ("states", [], "argv"),  # 1 a version is not tagged
+    "scripts/gen_config_fixture.py": ("build", ["--check"], "argv"),  # 1 the fixture differs
+    "scripts/gen_frontmatter_fixture.py": ("build", ["--check"], "argv"),  # 1 the fixture is stale, or the fuzz failed
+    "scripts/gen_layout_fixture.py": ("build", ["--check"], "argv"),  # 1 the fixture differs
+    "scripts/gen_reading_fixture.py": ("build", ["--check"], "argv"),  # 1 the fixture differs
+    "scripts/release_notes.py": ("notes", ["0.0.0"], "argv"),  # 1 unknown version
+    "scripts/sync_upstream.py": ("vendored_sources",  # 1 upstream moved (upstream-watch.yml opens an issue on it)
+                                 ["moved", "--exit-code", "--source", pinned_source()[0], "--ref", pinned_source()[1]], "sys"),
+}
+# The missing-stream test runs the script unpatched, so these replace the arguments above where those would take minutes,
+# need a tool or end in a verdict. None writes to the repo, fetches or reaches the network (PATH is empty there).
+# A gen_* script is never run without --check or --fuzz: any other call rewrites a committed fixture.
+UNPATCHED_ARGS = {
+    "scripts/check_claims.py": ["--only", "x"],  # refused (exit 2) with a message; a stale count is another test's job
+    "scripts/gen_frontmatter_fixture.py": ["--fuzz", "0"],  # no trees; exit 0, or 2 without PyYAML
 }
 NO_CONTRACT = {
     "kickoff/stage.py": "prints one JSON document; exit 0, or 2 for a path that is not a folder; 1 has no meaning",
@@ -45,6 +74,15 @@ NO_CONTRACT = {
                                                       "by tests/test_guard_hook.py",
     "guardrails-bootstrap/templates/python/check.py": "template of a check runner: any non-zero code is a failed check, "
                                                        "so a crash fails closed",
+    "scripts/check_cc_facts.py": "a local report: exit 0, or 1 only with --strict, 2 only for a usage error; no hook, workflow "
+                                 "or script reads the code, so a crash under --strict fails closed",
+    "scripts/check_commit_trailers.py": "a CI gate, exit 0 pass or 1 fail, with no could-not-run code: a crash is a red step",
+    "scripts/check_kit.py": "a CI gate, exit 0 or 1 (an ERROR), with no could-not-run code: a crash is a red step",
+    "scripts/check_svg.py": "a CI gate, exit 0 or 1 (an ERROR, or no browser under CI), with no could-not-run code",
+    "scripts/check_version_bump.py": "a CI gate, exit 0 pass or 1 fail, with no could-not-run code: a crash is a red step",
+    "scripts/fuzz_if_reader_changed.py": "a CI gate, exit 0 pass or skipped, 1 a fuzz failure or a crash, as documented",
+    "scripts/run_tests.py": "1 covers failed tests and a run that could not happen (no module found, the lister died), 2 only "
+                            "a bad KIT_STRICT_SKIPS value or usage; no caller tells 1 from 2, so a crash is a red run",
 }
 
 RUNNER = r'''
@@ -58,8 +96,19 @@ def boom(*a, **k):
     print("output with \u65e5\u672c")  # a diff of other text, on a cp1252 pipe: strict stdout raises UnicodeEncodeError
     raise ValueError("unexpected \u65e5\u672c \u00b2")
 setattr(module, patched, boom)
+'''
+CALL = r'''
+if style == "sys":
+    sys.argv = [path] + args
+    sys.exit(module.main())
 sys.exit(module.main((["script.py"] if style == "argv0" else []) + args))
 '''
+RUNNER += CALL
+
+
+def script_path(relative: str) -> Path:
+    base = ROOT if relative.startswith("scripts/") else SKILLS
+    return Path(OVERRIDE.get(relative) or base / relative).resolve()
 
 
 def forked_folders() -> set[str]:
@@ -76,6 +125,9 @@ def scripts_with_a_main_guard() -> set[str]:
             continue
         if has_main_guard(path.read_text(encoding="utf-8")):
             found.add(relative.as_posix())
+    for path in sorted(REPO_SCRIPTS.rglob("*.py")):
+        if "__pycache__" not in path.parts and has_main_guard(path.read_text(encoding="utf-8")):
+            found.add(path.relative_to(ROOT).as_posix())
     return found
 
 
@@ -102,7 +154,7 @@ class ExitContractTest(unittest.TestCase):
         for relative, (patched, args, style) in CONTRACT.items():
             with self.subTest(script=relative), tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
                 git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
-                script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+                script = script_path(relative)
                 env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
                 done = subprocess.run([sys.executable, "-c", RUNNER, str(script), patched, json.dumps(args), style], cwd=tmp,
                                       env=env, capture_output=True, timeout=120)
@@ -162,16 +214,16 @@ class ExitContractTest(unittest.TestCase):
         # vuln-reconfigure-none-stream (review of 31de1fe): `stream.reconfigure(...)` on a stdout or stderr that is None
         # (a closed descriptor, pythonw) raised AttributeError before the catch-all: traceback, exit 1 ("Findings",
         # "differs", "refused", "cap reached") in vuln_scan.py, merge_gate.py, review_ledger.py and pin.py
-        runner = (RUNNER.split("def boom")[0]
-                  + "setattr(sys, sys.argv[5], None)\n"
-                  + "sys.exit(module.main(([\"script.py\"] if style == \"argv0\" else []) + args))\n")
+        runner = RUNNER.split("def boom")[0] + "setattr(sys, sys.argv[5], None)\n" + CALL
         for relative, (_, args, style) in CONTRACT.items():
             for stream in ("stdout", "stderr"):
                 with self.subTest(script=relative, stream=stream), \
                         tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
                     git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
-                    script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+                    script = script_path(relative)
+                    args = UNPATCHED_ARGS.get(relative, args)
                     env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0", "PATH": ""}
+                    env.pop("OSV_SCANNER", None)  # names the scanner outright: the gen_* scripts must find no tool
                     done = subprocess.run([sys.executable, "-c", runner, str(script), "-", json.dumps(args), style, stream],
                                           cwd=tmp, env=env, capture_output=True, timeout=120)
                     self.assertNotEqual(1, done.returncode, f"{relative} with sys.{stream} None: exit 1 (a verdict), "
@@ -198,7 +250,9 @@ class ExitContractTest(unittest.TestCase):
     def test_every_script_with_a_main_guard_is_classified(self) -> None:
         found = scripts_with_a_main_guard()
         listed = set(CONTRACT) | set(NO_CONTRACT)
-        self.assertEqual(found - listed, set(), "a kit script with a `__main__` guard is in neither CONTRACT nor NO_CONTRACT "
+        self.assertEqual(set(UNPATCHED_ARGS) - set(CONTRACT), set(), "UNPATCHED_ARGS names a script that is not in CONTRACT")
+        self.assertFalse((SKILLS / "scripts").exists(), "a kit skill named `scripts` would share its keys with the repo's scripts/")
+        self.assertEqual(found - listed, set(), "a script with a `__main__` guard is in neither CONTRACT nor NO_CONTRACT "
                          "of tests/test_exit_contract.py: if its exit codes mean something (1 = differs, findings, refused), "
                          "add it to CONTRACT with the step to break; otherwise add it to NO_CONTRACT with the reason")
         self.assertEqual(listed - found, set(), "listed in tests/test_exit_contract.py but gone or without a `__main__` guard")
