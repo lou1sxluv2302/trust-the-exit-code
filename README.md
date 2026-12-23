@@ -159,31 +159,56 @@ Grok Build support is experimental: install it from a branch, expect gaps, and r
 
 ### What is supported
 
-As of 2026-12-23 this project has tested nothing on any version of Grok Build, on either surface. The notes below come from the documentation, the 1.x source and other projects ([docs/platforms/grok-research.md](docs/platforms/grok-research.md)). Grok Build 2.x changed how agents run underneath, so 1.x behaviour may not hold there.
+On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Actions, on ubuntu and windows ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). The runs used a stub in place of the model and had no network and no signed-in account. So we know how Grok Build loads and runs the plugin. How a real model handles the kit's text is still unknown, and nobody has tried the interactive TUI or the desktop app. The recorded facts are in [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
 
-| Part | TUI (`grok`) | Desktop (Agents Window) |
-|---|---|---|
-| Install, skills and agents listed | experimental, not tested | experimental, not tested |
-| Skills and hand-offs between agents | experimental, not tested | experimental, not tested |
-| Read-only agents | weaker than on Claude Code, not tested | not tested |
-| Hook that blocks edits of protected files | not tested; on Windows it probably does not block | not tested |
-| Stop and post-edit hooks | not supported | not supported |
+| Part | CLI 2.0.25 (`grok -p`) | Interactive TUI | Desktop (Agents Window) |
+|---|---|---|---|
+| Install, skills and agents listed | worked: 46 skills, 14 agents | not tested | not tested |
+| Hand-offs between agents | the main session started four agents as `kit:<name>`; ten did not start (see below) | not tested | not tested |
+| Tool limits of agents | a child agent's `tools` line applied; MCP tools stayed | not tested | not tested |
+| Separate working copy (worktree) for a reviewer | ignored | not tested | not tested |
+| Hook that blocks edits of protected files | blocks on Linux; blocks nothing on Windows | not tested | not tested |
+| Stop and post-edit hooks | not supported, not tested | not supported | not supported |
+| A real model following the skills | not tested | not tested | not tested |
 
-### Failures that show no error
+### What goes wrong quietly
 
-The Stop and post-edit hooks are not supported, so the review gate, the prose check and lint after an edit may do nothing or misbehave. The hook before an edit lets the edit through if it runs longer than its timeout, 5 seconds by default. Project hooks are skipped until you trust the folder, and Grok looks for them only in a git repository. The hooks in a project are a copy made at setup time, so a later fix in the kit does not change them.
+Project hooks do nothing until you trust the project, with `grok -p --trust` or the trust prompt (only the flag was tested). Grok prints no warning about the skipped hooks. On Windows the kit's hook command blocks nothing even in a trusted project, so a protected file is edited as if there were no hook. On Linux the same command blocks the edit.
 
-On the TUI, Grok does not enforce `readonly` or `disallowedTools`, and `tools` never limits MCP tools. The `coordinator` agent loses its tool limit altogether. If Grok cannot make the separate working copy (worktree) for a reviewer, the reviewer works in your folder.
+A reviewer gets no separate working copy: `adversarial-reviewer` runs in your folder and sees your uncommitted changes. Commit before you ask for a review. The agent is told to add its own worktree in that case, but no real model has been seen doing it, and the helpers it starts through `kit:interrogate` have no such instruction.
 
-Grok also cuts long skill descriptions, which hits `orchestrate`, `guardrails-bootstrap`, `layer-audit`, `code-review` and `kickoff`, so it may not pick them on its own. An installed copy can stay old after a `git pull`: uninstall and install again, and do not rely on `grok plugin update`.
+The Stop and post-edit hooks are not supported, so the review gate, the prose check and lint after an edit may do nothing or misbehave. From the 1.x documentation: a hook before an edit lets the edit through if it runs longer than its timeout, 5 seconds by default. The hooks in a project are a copy made at setup time, so a later fix in the kit does not change them.
 
-As for the desktop, others report that some plugin hooks do not run there.
+One more thing to watch. Others report on 1.x that Grok cuts long skill descriptions, which would hit `orchestrate`, `guardrails-bootstrap`, `layer-audit`, `code-review` and `kickoff`, and that some plugin hooks do not run on the desktop.
+
+### What fails with an error
+
+With a custom model setup, the ten agents that set `model: sonnet` do not start, and the error says that `sonnet` is not in the catalog. The other four (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) start. Whether the ten start with a signed-in xAI account is not known. If you have one, please report it.
 
 ### Install from the branch
 
-These steps come from Grok Build's documentation and source and have not been run on a real Grok Build. The Grok Build files are only on the branch `grok/build-support`: `main` and the Claude Code marketplace do not have them yet, so install from a clone of that branch.
+The Grok Build files are only on the branch `grok/build-support`: `main` and the Claude Code marketplace do not have them yet, so install from a clone of that branch. The three `grok plugin` commands of step 3 were run on the 2.0.25 CLI; the other steps were not tested.
 
-6. Do not set up the kit's hooks (`kit:guardrails-bootstrap`) in a project you open with Grok Build. The TUI reads the hooks in `.claude/settings.json`, and on Windows the kit's hook command probably does not run there, so it may block nothing while looking installed. Projects that already have the hooks keep working in Claude Code.
+1. Remove kit agents and skills you copied by hand, so Grok Build does not load two copies of each. Agents can sit in `.claude/agents/`, `.grok/agents/` and `.cursor/agents/`, skills in `.claude/skills/`, `.agents/skills/`, `.grok/skills/` and `.cursor/skills/`, each in the project and under `~`. List what you find before deleting it.
+2. Clone the branch: `git clone -b grok/build-support https://github.com/lou1sxluv2302/trust-the-exit-code.git`. Below, `<clone>` is the absolute path of that folder.
+3. Grok Build CLI (`grok`): plugins are off until installed and enabled.
+
+   ```sh
+   grok plugin install <clone>/plugins/kit --trust
+   grok plugin enable kit
+   grok plugin list
+   ```
+
+   The CLI also loads Claude Code plugins, according to its documentation. If the kit is installed for Claude Code too, disable that copy while you use Grok Build (`claude plugin disable kit@claude-agent-kit`). After a `git pull`, run `grok plugin uninstall kit --confirm` and install again, and do not rely on `grok plugin update`.
+4. Grok Build desktop (Agents Window): copy the folder `<clone>/plugins/kit` to `~/.cursor/plugins/local/kit`, then restart Grok Build or run Developer: Reload Window. Customize should list the kit's skills and agents once. After a `git pull`, copy the folder again.
+5. `kit:coordinator` starts `kit:adversarial-reviewer`, which starts its own subagents: two levels, and the 1.x guide says the default is one. To allow two, add this to `~/.grok/config.toml`:
+
+   ```toml
+   [subagents]
+   max_depth = 2
+   ```
+
+6. Do not set up the kit's hooks (`kit:guardrails-bootstrap`) in a project you open with Grok Build. On Windows they block nothing while looking installed. Projects that already have the hooks keep working in Claude Code.
 7. Each kit agent starts by telling Grok Build to load `kit:platforms`, which maps Claude Code names to Grok's. If an answer uses Claude Code tool names that Grok Build lacks, ask it to load that skill.
 
 ### Report a problem
