@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -62,7 +63,7 @@ def plan(rows: list[tuple[str, str, str]]) -> list[str]:
     return lines
 
 
-def main(argv: list[str] | None = None) -> int:
+def run_main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--ref", default="main")
     parser.add_argument("--repo", default=str(ROOT))
@@ -84,6 +85,19 @@ def main(argv: list[str] | None = None) -> int:
     if bad and not args.plan:
         print(f"{len(bad)} of {len(rows)} versions not tagged correctly", file=sys.stderr)
     return 1 if bad else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        if sys.stderr is None:  # print(file=None) would write the messages to stdout
+            sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):  # not None, and not a test's StringIO
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        return run_main(argv)
+    except Exception as error:  # 1 means a version is not tagged; anything unexpected is "could not run"
+        print(f"check_tags: internal error: {type(error).__name__}: {' '.join(str(error).split())}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

@@ -251,7 +251,10 @@ def diff(repo: str, cfg: dict, ref: str, show: bool) -> int:
 
 
 def main() -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    if sys.stderr is None:  # print(file=None) would write the messages to stdout
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    if sys.stdout is not None:
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["vendor", "diff", "moved"])
     parser.add_argument("--source", help="one repo from upstream.json (default: every vendored source)")
@@ -260,6 +263,16 @@ def main() -> int:
     parser.add_argument("--exit-code", action="store_true",
                         help="diff/moved mode: exit 1 when any forked file differs (moved: upstream moved), 0 when none, 2 on a fetch or parse failure")
     args = parser.parse_args()
+    try:
+        return run_main(parser, args)
+    except Exception as error:
+        if not args.exit_code or args.mode == "vendor":
+            raise
+        print(f"sync_upstream: internal error: {type(error).__name__}: {' '.join(str(error).split())}", file=sys.stderr)
+        return 2
+
+
+def run_main(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     sources = vendored_sources()
     if args.source:
         if args.source not in sources:

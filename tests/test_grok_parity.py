@@ -4,7 +4,7 @@ Why: round 2 and round 3 of the review found the table short of a row the plan a
 that need a parity row; the review gate was missing, a fix that failed once already), and rows 22 and 23 said `compensate`
 while nothing in the kit works around the TUI's camelCase hook keys (the Stop prose gate is frozen, owner 2026-12-20). Since
 2026-12-23 row 23 is no longer one of them: tool events carry `tool_input` too (docs/platforms/grok-research.md, G-23, G-55),
-and a recording on 2.0.25 showed the command working on Linux only (G-54).
+and a recording on 2.0.25 showed the hook entry of kit 0.9.4 blocking on Linux and Windows (G-54).
 
 `MECHANISMS` is the plan's list, in English, each with a pattern its row's "Claude Code mechanism" cell must match. Adding a
 mechanism to the plan means adding it here: the test is the list. Rows are numbered 1..N without a gap and the intro says N.
@@ -80,8 +80,8 @@ class ParityTest(unittest.TestCase):
     def test_the_tool_event_row_claims_no_more_than_was_seen(self) -> None:
         row = next(row for row in rows(self.text) if row[0] == "23")
         self.assertIn("`tool_input` and `toolInput`", row[3])
-        self.assertTrue(row[4].startswith("none on Windows"), row[4])  # recorded on 2.0.25: the command starts nothing on Windows
-        self.assertIn("on Linux", row[4])
+        self.assertIn("since kit 0.9.4", row[4])  # recorded on 2.0.25: the command line before it started nothing on Windows
+        self.assertIn("`Write` edit", row[4])  # no other tool was tried
 
     def test_every_research_id_the_table_cites_exists(self) -> None:
         research = (ROOT / "docs/platforms/grok-research.md").read_text(encoding="utf-8")

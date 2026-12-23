@@ -1,11 +1,15 @@
 """Claude Code hook for guardrails. Stdlib only, works on Windows, macOS and Linux.
 
-Wire it in .claude/settings.json (see settings.json next to this file). The path goes through
-$CLAUDE_PROJECT_DIR because hooks run in the session's current directory, which moves with `cd`:
-  PreToolUse  (Edit|Write|MultiEdit|NotebookEdit): python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py pre
-  PostToolUse (Edit|Write|MultiEdit):              python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py post
-  PreToolUse  (Skill|Agent):                       python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py usage
-  Stop:                                            python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py stop
+Wire it in .claude/settings.json (see settings.json next to this file), as "command": "python" with
+"args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py", "<mode>"]. With args no shell runs the hook, so exit code 2 arrives
+as 2 everywhere; a command line goes through PowerShell on Windows without Git Bash (Claude Code) and in Grok Build, which
+lose the variable or the code. The path goes through CLAUDE_PROJECT_DIR because hooks run in the session's current
+directory, which moves with `cd`; keep the braces, an unbraced name is not filled in. Needs Claude Code 2.1.139 or later (older
+ones ignore args) and a python executable on PATH: without either the hook does not run and protected files can be edited. Modes:
+  pre    PreToolUse  (Edit|Write|MultiEdit|NotebookEdit)
+  post   PostToolUse (Edit|Write|MultiEdit)
+  usage  PreToolUse  (Skill|Agent)
+  stop   Stop
 
 Config: <project root>/.claude/guardrails.json
   {"protected": ["data/**", ".env*"],                 # list of globs; edits here are blocked

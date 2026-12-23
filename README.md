@@ -6,6 +6,20 @@ New here? Read [Getting started](docs/getting-started.md): install to a blocked 
 
 Based on [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan (MIT) and [mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock (MIT). See [UPSTREAM.md](UPSTREAM.md) and [NOTICE](NOTICE).
 
+## Before you install
+
+You install no packages, because the plugin's scripts use only Python's standard library. They call a few programs that must be on PATH.
+
+| Program | Used for | Without it |
+|---|---|---|
+| Python 3.11 or later, started as `python` | the hooks and every kit script | the hooks do not run, so protected files can be edited |
+| Git | reviews, worktrees, review records | most flows do not work |
+| [`osv-scanner`](https://github.com/google/osv-scanner) | `/kit:vuln-scan` | the scan reports "not scanned", never "clean" |
+| [`uv`](https://docs.astral.sh/uv/) | the English prose lint | English text is not linted |
+| [`gh`](https://cli.github.com/), signed in | pull requests and dependency upgrades | you open and check pull requests by hand |
+
+Python and Git are required. The hooks also need Claude Code 2.1.139 or later, and `python --version`, `git --version` and `claude --version` show what you have.
+
 ## Install
 
 ```bash
@@ -167,13 +181,13 @@ On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Ac
 | Hand-offs between agents | the main session started four agents as `kit:<name>`; ten did not start (see below) | not tested | not tested |
 | Tool limits of agents | a child agent's `tools` line applied; MCP tools stayed | not tested | not tested |
 | Separate working copy (worktree) for a reviewer | ignored | not tested | not tested |
-| Hook that blocks edits of protected files | blocks on Linux; blocks nothing on Windows | not tested | not tested |
+| Hook that blocks edits of protected files | blocks on Linux and Windows since kit 0.9.4 | not tested | not tested |
 | Stop and post-edit hooks | not supported, not tested | not supported | not supported |
 | A real model following the skills | not tested | not tested | not tested |
 
 ### What goes wrong quietly
 
-Project hooks do nothing until you trust the project, with `grok -p --trust` or the trust prompt (only the flag was tested). We saw no warning about the skipped hooks. On Windows the kit's hook command blocks nothing even in a trusted project, so a protected file is edited as if there were no hook. On Linux the same command blocks the edit.
+Project hooks do nothing until you trust the project, with `grok -p --trust` or the trust prompt (only the flag was tested). We saw no warning about the skipped hooks. In a trusted project the hook blocks edits of protected files on Linux and Windows ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51261443300)). The lint, review and usage hooks have not been tried in Grok Build.
 
 A reviewer gets no separate working copy: `adversarial-reviewer` runs in your folder and sees your uncommitted changes. Commit before you ask for a review. The agent and the helpers it starts through `kit:interrogate` are told to add their own worktree in that case, but no real model has been seen doing it.
 
@@ -208,7 +222,7 @@ The Grok Build files are only on the branch `grok/build-support`: `main` and the
    max_depth = 2
    ```
 
-6. Do not set up the kit's hooks (`kit:guardrails-bootstrap`) in a project you open with Grok Build. On Windows they block nothing while looking installed. Projects that already have the hooks keep working in Claude Code.
+6. If a project got its hooks from a kit older than 0.9.4, run `kit:guardrails-bootstrap` there again. The old entries block nothing in Grok Build on Windows while looking installed.
 7. Each kit agent starts by telling Grok Build to load `kit:platforms`, which maps Claude Code names to Grok's. If an answer uses Claude Code tool names that Grok Build lacks, ask it to load that skill.
 
 ### Report a problem

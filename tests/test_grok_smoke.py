@@ -169,8 +169,7 @@ class OutcomeTest(unittest.TestCase):
 
     def test_the_known_failures_are_declared_and_a_fix_has_to_flip_them(self) -> None:
         self.assertEqual(("ignored", "refused: model not in the catalog"), (smoke.WORKTREE_EXPECTED, smoke.MODEL_EXPECTED))
-        self.assertEqual("blocked by guard.py", smoke.protected_expected("linux"))
-        self.assertEqual(smoke.WINDOWS_PROTECTED_EXPECTED, smoke.protected_expected("win32"))
+        self.assertEqual("blocked by guard.py", smoke.PROTECTED_EXPECTED)
 
 
 class CommandLineTest(unittest.TestCase):

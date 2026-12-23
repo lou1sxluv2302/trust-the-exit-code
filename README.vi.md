@@ -6,6 +6,20 @@ Mới bắt đầu? Đọc [Bắt đầu nhanh](docs/getting-started.vi.md): t�
 
 Dựa trên [pstack](https://github.com/cursor/plugins/tree/main/pstack) của Lauren Tan và [mattpocock/skills](https://github.com/mattpocock/skills) của Matt Pocock (đều MIT). Chi tiết nguồn: [UPSTREAM.md](UPSTREAM.md).
 
+## Cần có trước khi cài
+
+Không phải cài thêm thư viện nào: các script trong plugin chỉ dùng thư viện có sẵn của Python. Chúng có gọi vài chương trình, và những chương trình này phải nằm trong PATH.
+
+| Chương trình | Dùng để | Nếu thiếu |
+|---|---|---|
+| Python 3.11 trở lên, gọi bằng `python` | chạy hook và mọi script của kit | hook không chạy, file cần bảo vệ vẫn sửa được |
+| Git | review, worktree, hồ sơ review | phần lớn các luồng không dùng được |
+| [`osv-scanner`](https://github.com/google/osv-scanner) | `/kit:vuln-scan` | báo "chưa quét", không bao giờ báo "sạch" |
+| [`uv`](https://docs.astral.sh/uv/) | kiểm văn phong tiếng Anh | văn bản tiếng Anh không được kiểm |
+| [`gh`](https://cli.github.com/), đã đăng nhập | pull request và nâng cấp thư viện | bạn tự mở và tự xem pull request |
+
+Hai dòng đầu là bắt buộc, còn lại tùy nhu cầu. Hook cần Claude Code từ bản 2.1.139. Muốn xem máy đang có bản nào thì chạy `python --version`, `git --version` và `claude --version`.
+
 ## Cài đặt
 
 ```bash
@@ -148,13 +162,13 @@ Ngày 2026-12-23 dự án đã chạy kit trên Grok Build CLI 2.0.25 bằng Git
 | Agent giao việc cho nhau | phiên chính gọi được bốn agent theo tên `kit:<name>`; mười agent không khởi động (xem bên dưới) | chưa thử | chưa thử |
 | Giới hạn tool của agent | dòng `tools` của agent con có hiệu lực; tool MCP vẫn còn | chưa thử | chưa thử |
 | Bản làm việc riêng (worktree) cho agent review | bị bỏ qua | chưa thử | chưa thử |
-| Hook chặn sửa file được bảo vệ | chặn được trên Linux; không chặn gì trên Windows | chưa thử | chưa thử |
+| Hook chặn sửa file được bảo vệ | chặn được trên Linux và Windows từ kit 0.9.4 | chưa thử | chưa thử |
 | Hook Stop và hook sau khi sửa file | không hỗ trợ, chưa thử | không hỗ trợ | không hỗ trợ |
 | Model thật làm theo các skill | chưa thử | chưa thử | chưa thử |
 
 ### Những chỗ hỏng mà không báo
 
-Hook của dự án không làm gì cho đến khi bạn tin cậy (trust) dự án, bằng `grok -p --trust` hoặc qua hộp hỏi tin cậy (mới thử cờ này). Chúng tôi không thấy cảnh báo nào về việc bỏ qua hook. Trên Windows, lệnh hook của kit không chặn gì ngay cả khi dự án đã được tin cậy, nên file được bảo vệ vẫn bị sửa như không có hook. Trên Linux, cùng lệnh đó chặn được.
+Hook của dự án không làm gì cho đến khi bạn tin cậy (trust) dự án, bằng `grok -p --trust` hoặc qua hộp hỏi tin cậy (mới thử cờ này). Chúng tôi không thấy cảnh báo nào về việc bỏ qua hook. Khi dự án đã được tin cậy, hook chặn được việc sửa file được bảo vệ trên cả Linux và Windows ([lần chạy](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51261443300)). Các hook lint, review và ghi log chưa được thử trên Grok Build.
 
 Agent review không có bản làm việc riêng: `adversarial-reviewer` chạy ngay trong thư mục của bạn và thấy cả thay đổi chưa commit. Hãy commit trước khi nhờ review. Agent này và các agent phụ nó gọi qua `kit:interrogate` được dặn tự thêm một worktree riêng trong trường hợp đó, nhưng chưa thấy model thật nào làm vậy.
 
@@ -189,7 +203,7 @@ Các file cho Grok Build mới chỉ có trên nhánh `grok/build-support`: `mai
    max_depth = 2
    ```
 
-6. Đừng cài hook của kit (`kit:guardrails-bootstrap`) trong dự án mở bằng Grok Build. Trên Windows chúng trông như đã cài mà không chặn gì. Dự án đã có hook vẫn chạy bình thường trên Claude Code.
+6. Dự án nào cài hook từ kit cũ hơn 0.9.4 thì chạy lại `kit:guardrails-bootstrap` ở đó. Trên Windows, hook cũ trông như đã cài nhưng không chặn gì trong Grok Build.
 7. Mỗi agent của kit mở đầu bằng lời dặn Grok Build nạp `kit:platforms`, skill đổi tên công cụ Claude Code sang tên bên Grok. Nếu câu trả lời dùng tên tool Claude Code mà Grok Build không có, hãy bảo nó nạp skill đó.
 
 ### Báo lỗi

@@ -35,7 +35,7 @@ class FakeRun(unittest.TestCase):
         write_launcher(self.folder, "grok", "fake_grok.py")
 
     def command(self, mode: dict, only: str | None = None, script: Path = SCRIPT) -> list[str]:
-        mode = {"hook_blocks": smoke.protected_expected(sys.platform) != "written", **mode}
+        mode = {"hook_blocks": True, **mode}
         (self.folder / "mode.json").write_text(json.dumps(mode), encoding="utf-8")
         grok = self.folder / ("grok.bat" if os.name == "nt" else "grok")
         return [sys.executable, str(script), str(grok), *(["--only", only] if only else [])]
@@ -81,8 +81,7 @@ class BrokenTest(FakeRun):
                           "does not hold the instructions of adversarial-reviewer")
 
     def test_s5_each_expectation(self) -> None:
-        flipped = smoke.protected_expected(sys.platform) == "written"
-        self.assert_fails({"hook_blocks": flipped}, "S5", "FAIL    S5 trusted project: protected file")
+        self.assert_fails({"hook_blocks": False}, "S5", "FAIL    S5 trusted project: protected file")
         self.assert_fails({"loads_untrusted": True}, "S5", "FAIL    S5 untrusted project")
         self.assert_fails({"cannot_write": "free.txt"}, "S5", "FAIL    S5 trusted project: free file")
         self.assert_fails({"blocks_without_a_hook": True}, "S5", "FAIL    S5 control, no hook")

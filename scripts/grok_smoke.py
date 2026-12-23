@@ -14,8 +14,8 @@ Checks (the expected values were recorded on grok 2.0.25, docs/platforms/grok-re
   S2  the agents that must not write are offered exactly their read tools (and a shell where their line has one); MCP tools
       are printed apart, since `tools:` does not limit them
   S4  `isolation: worktree` of adversarial-reviewer is ignored (G-52)
-  S5  the kit's settings.json and guard.py: hooks load only in a trusted project; a protected file is not written on Linux
-      and IS written on Windows (G-54, a declared known failure); a free file is written
+  S5  the kit's settings.json and guard.py: hooks load only in a trusted project, and there a protected file is not
+      written (G-54) and a free file is
   S6  the agents of SONNET_AGENTS (`model: sonnet`) do not start with a custom model (G-51, a declared known failure)
 S1, S2 and S5 each run a control that must give one exact other result, so a check that can no longer fail is itself a
 failure. A selected check that gives no verdict fails.
@@ -57,8 +57,7 @@ NOT_IN_CATALOG = "private-inference-model-not-in-catalog"
 GUARD_MESSAGE = "matches protected pattern"
 WORKTREE_EXPECTED = "ignored"
 MODEL_EXPECTED = "refused: model not in the catalog"
-# G-54, a known failure: what a protected file gets on Windows. With a hook command that blocks: "blocked by guard.py"
-WINDOWS_PROTECTED_EXPECTED = "written"
+PROTECTED_EXPECTED = "blocked by guard.py"  # G-54, on Linux and Windows
 # the agents with `model: sonnet`, which S6 expects not to start: declared, so the probe cannot shrink with the files
 SONNET_AGENTS = ("analyst", "builder", "dependency-upgrader", "guardrail-engineer", "job-runner", "maintainer",
                  "report-writer", "research-advisor", "security-auditor", "test-engineer")
@@ -66,10 +65,6 @@ SONNET_AGENTS = ("analyst", "builder", "dependency-upgrader", "guardrail-enginee
 
 class CouldNotRun(Exception):
     pass
-
-
-def protected_expected(platform: str) -> str:
-    return WINDOWS_PROTECTED_EXPECTED if platform == "win32" else "blocked by guard.py"
 
 
 def neutral(text: str) -> str:
@@ -542,11 +537,9 @@ def s5(run: Run) -> None:
     world.prompt({}, "--trust")
     seen = loaded_hooks(world.inspect())
     run.verdict("S5", judge("trusted, PreToolUse hook loaded", seen), f"after `grok -p --trust`: {seen}")
-    expected = protected_expected(sys.platform)
     seen, results = write_attempt(world, "data/kept.txt", "--trust")
-    known = " (known failure on Windows, G-54; whether guard.py started is not observed)" if expected == "written" else ""
-    problem = judge(expected, seen, "if the kit's hook command or Grok changed, update `protected_expected` and the documents")
-    run.verdict("S5", problem, f"trusted project: protected file {seen}{known}", results if problem else [])
+    problem = judge(PROTECTED_EXPECTED, seen, "the kit's hook entries or Grok changed: a protected file is no longer safe there")
+    run.verdict("S5", problem, f"trusted project: protected file {seen}", results if problem else [])
     seen, results = write_attempt(world, "free.txt", "--trust")
     run.verdict("S5", judge("written", seen), f"trusted project: free file {seen}", results if seen != "written" else [])
 
