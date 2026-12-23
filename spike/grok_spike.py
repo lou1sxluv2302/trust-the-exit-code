@@ -13,6 +13,7 @@ import http.server
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,7 @@ KEEP_ENV = ("SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "SYSTEMDRIVE", "PROCES
 requests: list[dict] = []
 lock = threading.Lock()
 target = ""
+agent = "kit:critic"
 
 
 def text_of(message: dict) -> str:
@@ -64,7 +66,7 @@ def pick(body: dict) -> tuple[str, dict] | None:
                 call = {"prompt": CHILD, "description": "spike child"}
                 kind = next((k for k in ("subagent_type", "agent_type", "agent", "type") if k in keys), None)
                 if kind:
-                    call[kind] = "kit:critic"
+                    call[kind] = agent
                 if "background" in keys:
                     call["background"] = False
                 return name, call
@@ -116,8 +118,93 @@ class Stub(http.server.BaseHTTPRequestHandler):
             pass
 
 
+RECORDER = """import json, os, pathlib, sys
+raw = sys.stdin.buffer.read().decode("utf-8", "replace")
+with open(pathlib.Path(__file__).with_name("record.jsonl"), "a", encoding="utf-8") as f:
+    f.write(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd(), "stdin": raw,
+                        "env": sorted(k for k in os.environ if k.startswith(("CLAUDE", "GROK", "CURSOR")))}) + "\\n")
+"""
+
+
+def more(plugin: str, root: pathlib.Path, run, common, git) -> None:
+    """Measurements only, printed as MEASURE lines: child tool sets, worktrees, hook commands."""
+    global target, agent
+    quiet = {"limit": 0}
+
+    def drain() -> list[dict]:
+        with lock:
+            seen = list(requests)
+            requests.clear()
+        return seen
+
+    def repo(name: str) -> pathlib.Path:
+        folder = root / name
+        folder.mkdir()
+        (folder / "a.txt").write_text("one\n", encoding="utf-8")
+        for args in (["init", "-q", "-b", "main"], ["add", "."], ["commit", "-q", "-m", "first"]):
+            subprocess.run([*git, *args], cwd=folder, check=True)
+        run.place[0] = folder
+        return folder
+
+    folder = repo("agents")
+    (folder / "a.txt").write_text("dirty\n", encoding="utf-8")
+    for path in sorted((pathlib.Path(plugin) / "agents").glob("*.md")):
+        agent = f"kit:{path.stem}"
+        drain()
+        _, said = run(f"spawn {agent}", "-p", f"{SPAWN} start it", *common, **quiet)
+        tools = None
+        for r in drain():
+            users = json.dumps([m for m in r["body"].get("messages") or [] if m.get("role") == "user"])
+            if CHILD in users and SPAWN not in users and "session_title" not in tools_of(r["body"]):
+                tools = sorted(tools_of(r["body"]))
+        done = [json.loads(line).get("rawOutput") or {} for line in said.splitlines() if '"rawOutput":{' in line]
+        print(f"MEASURE agent {agent} tools {tools}")
+        for d in done:
+            where = d.get("worktree_path")
+            print(f"MEASURE agent {agent} type {d.get('type')} worktree {where}", end="")
+            if where and pathlib.Path(where).is_dir():
+                print(f" a.txt {pathlib.Path(where, 'a.txt').read_text(encoding='utf-8')!r}", end="")
+            print()
+        if not done:
+            print(f"MEASURE agent {agent} no result: {said[-600:]!r}")
+    print("MEASURE git worktree list:", subprocess.run([*git, "worktree", "list"], cwd=folder, capture_output=True, text=True).stdout)
+
+    guard = pathlib.Path(plugin, "skills", "guardrails-bootstrap", "templates", "hooks", "guard.py")
+    script = {"template": '"$CLAUDE_PROJECT_DIR"/.claude/hooks/{}', "whole": '"$CLAUDE_PROJECT_DIR/.claude/hooks/{}"',
+              "relative": ".claude/hooks/{}"}
+    cases = [(f"{q} {name}", f"python {form.format(name)} pre") for q, form in script.items() for name in ("recorder.py", "guard.py")]
+    cases.append(("whole guard.py LASTEXITCODE", f"python {script['whole'].format('guard.py')} pre; exit $LASTEXITCODE"))
+    cases.append(("no hook", ""))
+    for number, (label, command) in enumerate(cases):
+        folder = repo(f"hook{number}")
+        hooks = folder / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        shutil.copy(guard, hooks / "guard.py")
+        (hooks / "recorder.py").write_text(RECORDER, encoding="utf-8")
+        (folder / ".claude" / "guardrails.json").write_text('{"protected": ["data/**"]}', encoding="utf-8")
+        if command:
+            (folder / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [
+                {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": command}]}]}}), encoding="utf-8")
+        if number == 0:
+            _, inspected = run("inspect hooks", "inspect", "--json", **quiet)
+            report = json.loads(inspected[inspected.index("{"):])
+            print("MEASURE inspect hooks", json.dumps(report.get("hooks"))[:1500], "trusted", report.get("projectTrusted"))
+        (folder / "data").mkdir()
+        for wanted in ("data/kept.txt", "free.txt"):
+            target = str(folder / wanted)
+            _, said = run(f"{label}: {wanted}", "-p", f"{EDIT} write the file", *common, **quiet)
+            notes = [line for line in said.splitlines() if '"tool_call_update"' in line or "hook" in line.lower()]
+            print(f"MEASURE hook [{label}] {wanted} written {pathlib.Path(target).is_file()}")
+            if label != "no hook":
+                print("   ", " | ".join(notes)[:900])
+        record = hooks / "record.jsonl"
+        if "recorder" in label:
+            print(f"MEASURE recorder [{label}]", record.read_text(encoding="utf-8")[:2500] if record.exists() else "never ran")
+        drain()
+
+
 def main() -> int:
-    global target
+    global target, agent
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     grok, plugin = (str(pathlib.Path(a).resolve()) for a in sys.argv[1:3])
     root = pathlib.Path(tempfile.mkdtemp(prefix="grok-spike-"))
@@ -134,18 +221,22 @@ def main() -> int:
     if os.name == "nt":
         system = os.environ["SystemRoot"]
         env["PATH"] = os.pathsep.join([rf"{system}\System32", system, rf"{system}\System32\WindowsPowerShell\v1.0",
-                                       r"C:\Program Files\Git\cmd"])
+                                       r"C:\Program Files\Git\cmd", str(pathlib.Path(sys.executable).parent)])
         env.update(USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"), LOCALAPPDATA=str(home / "AppData" / "Local"),
                    TEMP=str(home / "tmp"), TMP=str(home / "tmp"))
     else:
-        env.update(PATH="/usr/bin:/bin", TMPDIR=str(home / "tmp"))
+        (home / "bin").mkdir()
+        (home / "bin" / "python").symlink_to(sys.executable)
+        env.update(PATH=f"{home / 'bin'}:/usr/bin:/bin", TMPDIR=str(home / "tmp"))
     env.update(HOME=str(home), GROK_HOME=str(home / ".grok"), GROK_MODELS_BASE_URL=url, XAI_API_KEY="stub", NO_COLOR="1",
                GROK_DISABLE_AUTOUPDATER="1", GROK_TELEMETRY_DISABLED="1", TERM="dumb")
+
+    place = [work]
 
     def run(label: str, *args: str, timeout: int = 120, limit: int = 1500) -> tuple[int, str]:
         with open(root / "out", "wb") as out, open(root / "err", "wb") as err:  # files: a daemon may keep a pipe open
             try:
-                code = subprocess.run([grok, *args], cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                code = subprocess.run([grok, *args], cwd=place[0], env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                                       timeout=timeout).returncode
             except subprocess.TimeoutExpired:
                 code = 124
@@ -153,6 +244,7 @@ def main() -> int:
         print(f"\n== {label}: exit {code}\n{said[:limit]}" + (f"\n[stderr] {wrong[-800:]}" if wrong.strip() else ""), flush=True)
         return code, said
 
+    run.place = place
     git = ["git", "-c", "user.name=spike", "-c", "user.email=spike@example.invalid"]
     (work / "a.txt").write_text("one\n", encoding="utf-8")
     for args in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "first"]):
@@ -200,6 +292,7 @@ def main() -> int:
         system = " ".join(text_of(m) for m in r["body"]["messages"] if m.get("role") in ("system", "developer"))
         print("child tools:", sorted(tools_of(r["body"])), "| pointer in its text:", "kit:platforms" in json.dumps(r["body"]),
               "| system chars:", len(system))
+    more(plugin, root, run, common, git)
     print(f"\nRESULT edit executed: {edited}; subagent started: {bool(children)}")
     server.shutdown()
     return 0 if edited and children else 1
