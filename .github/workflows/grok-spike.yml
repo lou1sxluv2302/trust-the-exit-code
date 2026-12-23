@@ -1,7 +1,7 @@
 # Branch grok/spike only, never merged. Runs a third-party binary (xAI grok 2.0.25) against a stub model on localhost.
 # Safety: no secret is referenced, the token is read-only and not kept on disk, the binary must match the sha256 below,
 # it gets an environment without any GitHub variable, and it has no way out to the network (Linux: a network namespace with
-# only loopback; Windows: an outbound firewall block). Everything printed is public.
+# only loopback; Windows: outbound traffic denied by default, allowed only for what the runner image already runs). Everything printed is public.
 name: grok-spike
 on:
   push:
@@ -49,11 +49,18 @@ jobs:
         shell: pwsh
         run: |
           $python = (Get-Command python).Source
-          Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Allow
-          New-NetFirewallRule -DisplayName spike-block -Direction Outbound -Action Block -RemoteAddress Internet | Out-Null
+          # Default deny. Only programs that already run on the machine (the runner, its agents, services) may go out: blocking
+          # them too made GitHub cancel the job after 105 seconds, twice. Shells, python, git and grok stay blocked.
+          $shells = 'pwsh', 'powershell', 'cmd', 'python', 'node', 'bash', 'git', 'conhost'
+          $allowed = Get-Process | Where-Object { $_.Path -and $shells -notcontains $_.ProcessName } | Select-Object -ExpandProperty Path -Unique
+          $allowed | ForEach-Object { New-NetFirewallRule -DisplayName spike-allow -Direction Outbound -Action Allow -Program $_ | Out-Null }
+          Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block
           $open = $false
           try { $c = [Net.Sockets.TcpClient]::new(); $open = $c.ConnectAsync('1.1.1.1', 443).Wait(5000) -and $c.Connected } catch { }
           try {
+            & $python -c "import socket,sys; s=socket.socket(); s.settimeout(5); sys.exit(0 if s.connect_ex(('1.1.1.1',443)) else 9)"
+            if ($LASTEXITCODE -ne 0) { $open = $true }
+            Write-Output "network open to python or pwsh: $open"
             if ($open) { Write-Output 'network is open, stopping'; $code = 2 }
             else { & $python "$env:GITHUB_WORKSPACE\spike\grok_spike.py" "$env:RUNNER_TEMP\grok.exe" "$env:GITHUB_WORKSPACE\plugins\kit"; $code = $LASTEXITCODE }
           } finally {
@@ -61,6 +68,7 @@ jobs:
             $left = Get-Process | Where-Object { $_.Path -and ($_.Path -like "$env:RUNNER_TEMP\*" -or $_.Path -like '*grok-spike-*') }
             $left | ForEach-Object { Write-Output "stopping leftover $($_.ProcessName)"; Stop-Process -Id $_.Id -Force }
             Start-Sleep -Seconds 1
-            Remove-NetFirewallRule -DisplayName spike-block
+            Set-NetFirewallProfile -All -DefaultOutboundAction Allow
+            Remove-NetFirewallRule -DisplayName spike-allow
           }
           exit $code
