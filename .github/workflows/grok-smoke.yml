@@ -13,8 +13,6 @@
 # Everything printed is public. Not a required check.
 name: grok-smoke
 on:
-  push:  # temporary: the PR conflicts with main, so pull_request does not fire
-    branches: [grok/build-support]
   pull_request:
     paths:
       - plugins/kit/**
@@ -32,8 +30,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: temporary, the offline tests (check.yml does not run on a conflicting PR)
-        run: python -m unittest tests.test_grok_smoke tests.test_grok_smoke_run tests.test_grok_smoke_workflow tests.test_exit_contract
       - name: Download and verify
         run: |
           curl -fsSL --proto '=https' -o "$RUNNER_TEMP/grok" https://x.ai/cli/unified/agent-host-2.0.25-linux-x86_64 || exit 2
@@ -47,11 +43,9 @@ jobs:
           cat > "$RUNNER_TEMP/inside.sh" <<'EOF'
           set -eu
           ip link set lo up
-          echo "temporary: before the mount, resolvectl as nobody: $(setpriv --reuid=nobody --regid=nogroup --clear-groups timeout 10 resolvectl query example.com 2>&1 | head -6 | tr '\n' ' ')"
           mount -t tmpfs tmpfs /run
           if timeout 5 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; then echo "network is open, stopping"; exit 2; fi
           if timeout 10 getent hosts example.com; then echo "names still resolve, stopping"; exit 2; fi
-          echo "temporary: after the mount, resolvectl as nobody: $(setpriv --reuid=nobody --regid=nogroup --clear-groups timeout 10 resolvectl query example.com 2>&1 | head -6 | tr '\n' ' ')"
           echo "no network: a connection to 1.1.1.1:443 fails and example.com does not resolve"
           exec setpriv --reuid=nobody --regid=nogroup --clear-groups --no-new-privs \
             env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME=/tmp /usr/bin/python3 -I -B "$1/scripts/grok_smoke.py" "$1/grok"
@@ -67,8 +61,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: temporary, the offline tests (check.yml does not run on a conflicting PR)
-        run: python -m unittest tests.test_grok_smoke tests.test_grok_smoke_run tests.test_grok_smoke_workflow tests.test_exit_contract
       - name: Download and verify
         shell: pwsh
         run: |
