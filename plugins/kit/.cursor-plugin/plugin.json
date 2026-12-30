@@ -1,0 +1,22 @@
+{
+  "name": "kit",
+  "version": "0.10.0",
+  "description": "Agent team + skills that push verification from agent judgment down to deterministic checks (lint, types, tests, CI, hooks).",
+  "skills": "./skills/",
+  "agents": [
+    "./agents/adversarial-reviewer.md",
+    "./agents/analyst.md",
+    "./agents/builder.md",
+    "./agents/coordinator.md",
+    "./agents/critic.md",
+    "./agents/dependency-upgrader.md",
+    "./agents/guardrail-engineer.md",
+    "./agents/job-runner.md",
+    "./agents/maintainer.md",
+    "./agents/report-writer.md",
+    "./agents/research-advisor.md",
+    "./agents/security-auditor.md",
+    "./agents/test-engineer.md",
+    "./agents/ui-reviewer.md"
+  ]
+}

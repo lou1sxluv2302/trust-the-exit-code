@@ -89,7 +89,7 @@ MEASURED_SECONDS = {
     "test_merge_gate": 357.8,  # re-measured 2026-12-21 (Q11 tests): median of 3 runs, 346.6, 359.6, 357.8 s; the first two overlapped light work
     "test_check_svg": 5.8,
     "test_kickoff_stage": 3.8,
-    "test_check_kit": 2.8,
+    "test_check_kit": 24.5,  # re-measured 2026-12-22, one run, 235 tests (a git repository per one-source test)
     "test_gate_vs_tools": 0.3,
     "test_review_ledger": 19.5,  # measured 2026-12-21, one run, 45 tests (the variant matrix of tests/input_variants.py in two of them)
     "test_merge_gate_variants": 9.4,  # measured 2026-12-22, median of 3 runs (9.1, 9.4, 9.8 s), 11 tests
@@ -97,11 +97,17 @@ MEASURED_SECONDS = {
     "test_exit_contract": 10.3,  # measured 2026-12-23, median of 3 runs alone (10.25, 10.35, 10.37 s), 9 tests (plugin and repo scripts; one reads source only)
     "test_pin_growth": 1.4,  # measured 2026-12-21, one run, 2 tests (a quadratic pin.py takes minutes here: 580a26a 165 s)
     "test_vuln_scan_variants": 60.0,  # measured 2026-12-22, one run, 15 tests then, 23 now (45.7 s at 23 tests, 2026-12-22; 53.6 s and 95.2 s in two serial runs on the owner's machine, 20 s against a parent copy)
+    "test_grok_probe": 10.1,  # measured 2026-12-22, 3 runs (10.0, 10.1, 9.9 s), 31 tests (a process per payload, 40 concurrent calls, growth timing)
+    "test_grok_probe_mutants": 12.4,  # measured 2026-12-22, 5 runs (12.3 to 12.5 s), 4 tests: 10 mutants of grok_probe.py (9 off Windows) in parallel on 16 cores, each against 1 or 2 tests (budget 40 s)
     "test_behaviour_pin": 24.0,  # measured 2026-12-21, one run, 34 tests
     "test_vuln_scan_config_readings": 20.0,  # measured 2026-12-22, 3 runs (19.5, 20.5, 21.1 s), 4 tests (a process per honoured variant)
     "test_line_break_readers": 0.1,  # measured 2026-12-22, median of 3 runs alone (0.109, 0.110, 0.112 s), 10 tests
     "test_code_regex": 0.7,  # measured 2026-12-22, median of 3 runs alone (0.741, 0.742, 0.746 s), 7 tests
     "test_guard_config_variants": 35.0,  # measured 2026-12-22, one run, 8 tests (every file form and every Unicode space around a glob, a process each)
+    "test_grok_round_a": 0.5,  # measured 2026-12-22, one run, 6 tests (one PowerShell process on Windows)
+    "test_grok_reference": 0.2,  # measured 2026-12-22, one run, 3 tests
+    "test_grok_parity": 0.2,  # measured 2026-12-22, one run, 4 tests then, 6 now
+    "test_claude_md_shas": 1.4,  # measured 2026-12-22, one run, 3 tests (git runs)
     "test_claude_md_counts": 3.5,  # measured 2026-12-23, median of 3 runs alone (3.45, 3.48, 3.52 s), 81 tests (the processes and reruns it needs start together in setUpModule, so it takes about as long as the slowest; the check itself takes 0.3 s)
 }
 TIMEOUT_FACTOR = 3

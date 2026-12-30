@@ -167,7 +167,7 @@ CONSUMED_KEYS = [
     "name", "description", "tools", "disallowedTools", "skills", "memory", "isolation",
     "disable-model-invocation", "hooks", "mcpServers", "permissionMode", "initialPrompt",
     "effort", "color", "maxTurns", "background", "context", "agent", "user-invocable",
-    "allowed-tools", "disallowed-tools",
+    "allowed-tools", "disallowed-tools", "readonly", "is_background",
 ]
 # What can start a value or a list item: every YAML indicator, a block-scalar header with and without
 # its own text, and the quotes. PyYAML decides which of them are valid.

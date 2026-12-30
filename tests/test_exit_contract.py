@@ -55,6 +55,7 @@ CONTRACT = {
     "orchestrate/review_ledger.py": ("load", ["--loop", "a", "record.md"], "argv"),
     "vuln-scan/merge_gate.py": ("gate", ["1"], "argv0"),  # main(argv) takes sys.argv, program name first
     "vuln-scan/vuln_scan.py": ("captured", ["--force"], "argv"),
+    "scripts/grok_smoke.py": ("run_checks", [sys.executable], "argv"),  # any existing file passes its binary check
     "scripts/check_claims.py": ("slow", ["--slow"], "argv"),  # 1 a count is stale
     "scripts/check_tags.py": ("states", ["--ref", "HEAD"], "argv"),  # 1 a version is not tagged
     "scripts/gen_config_fixture.py": ("build", ["--check"], "argv"),  # 1 the fixture differs
@@ -86,6 +87,7 @@ NO_CONTRACT = {
     "scripts/check_svg.py": "a CI gate, exit 0 or 1 (an ERROR, or no browser under CI), with no could-not-run code",
     "scripts/check_version_bump.py": "a CI gate, exit 0 pass or 1 fail, with no could-not-run code: a crash is a red step",
     "scripts/fuzz_if_reader_changed.py": "a CI gate, exit 0 pass or skipped, 1 a fuzz failure or a crash, as documented",
+    "scripts/grok_probe.py": "a hook that logs (`log` exits 0 always) and `setup` (0, or 2 refused); 1 has no meaning",
     "scripts/run_tests.py": "1 covers failed tests and a run that could not happen (no module found, the lister died), 2 only "
                             "a bad KIT_STRICT_SKIPS value or usage; no caller tells 1 from 2, so a crash is a red run",
 }
@@ -199,7 +201,7 @@ class ExitContractTest(unittest.TestCase):
         relative = "vuln-scan/vuln_scan.py"
         with tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
             git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
-            script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+            script = script_path(relative)
             env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
             # the step raises without printing: vuln_scan writes UTF-8 (any text a report holds), so a stray print would
             # be a stray line before the object; the real `captured` buffers what the scan prints, it never reaches stdout
@@ -225,7 +227,7 @@ class ExitContractTest(unittest.TestCase):
         for mode in (["--json"], []):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="kit-exit-contract-") as tmp:
                 git_env.run_git("init", "-q", cwd=tmp, check=True, capture_output=True)
-                script = Path(OVERRIDE.get(relative) or SKILLS / relative).resolve()
+                script = script_path(relative)
                 env = {**git_env.scrubbed_env(), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
                 for run in ("scan", "replay"):
                     done = subprocess.run([sys.executable, "-c", runner, str(script), "project_notices", json.dumps(mode), "argv"],

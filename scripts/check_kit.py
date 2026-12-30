@@ -14,6 +14,13 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from git_env import run_git  # noqa: E402
+except ImportError:  # a copy of this file outside scripts/ (KIT_CHECK_PATH=<copy> python -m unittest tests.test_frontmatter_yaml): use the repo's helper
+    sys.path.append(str(Path.cwd() / "scripts"))
+    from git_env import run_git  # noqa: E402
+
 PLUGIN_DIR = Path("plugins/kit")
 PLUGIN_NAME = "kit"
 MAX_PRELOADED_SKILLS = 32
@@ -49,7 +56,12 @@ AGENT_FIELDS = frozenset({
     "name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns",
     "autoCompactWindow", "skills", "mcpServers", "hooks", "memory", "background", "omitClaudeMd",
     "effort", "isolation", "color", "initialPrompt", "experimental",
+    # Grok Build desktop subagent fields (https://docs.grok.com/build/agents-window/subagents, "Subagent files",
+    # read 2026-12-22): `readonly` limits writes, `is_background` runs the subagent in the background. Claude Code
+    # ignores both, so a kit agent can carry them for Grok without changing anything here.
+    "readonly", "is_background",
 })
+GROK_BOOL_AGENT_FIELDS = ("readonly", "is_background")
 # Skill (SKILL.md) frontmatter fields. Source: https://code.claude.com/docs/en/skills (frontmatter table),
 # read 2026-12-19, Claude Code 2.1.353. Claude Code ignores any other key without an error.
 SKILL_FIELDS = frozenset({
@@ -259,7 +271,7 @@ def _block_scalar(header: str, body: list[str]) -> tuple[str, bool]:
 NULLS = {"null", "Null", "NULL", "~"}  # YAML 1.1 core, as PyYAML reads null
 # Keys a rule reads: a mapping under one hides names a rule looks for, so it is reported, not skipped.
 # Fields whose VALUE check_frontmatter_fields compares (the unknown-key WARN reads names only, which is not consuming).
-TYPED_AGENT_FIELDS = frozenset({"effort", "color", "maxTurns", "background"})
+TYPED_AGENT_FIELDS = frozenset({"effort", "color", "maxTurns", "background"}) | frozenset(GROK_BOOL_AGENT_FIELDS)
 SKILL_TOOL_FIELDS = ("allowed-tools", "disallowed-tools")
 TYPED_SKILL_FIELDS = frozenset({"effort", "context", "agent", "user-invocable", "background"}) | frozenset(SKILL_TOOL_FIELDS)
 RULE_KEYS = frozenset({
@@ -765,6 +777,29 @@ def _bool_value(value: object) -> bool | None:
     return BOOL_WORDS.get(value.lower()) if isinstance(value, str) else None
 
 
+def _raw_top_values(path: Path) -> dict[str, str]:
+    """Each top-level `key: value` of the file's frontmatter as written (the reader drops quotes). Only a space or a tab is
+    trimmed: str.strip would also drop a no-break space and the other Unicode spaces, which a YAML reader keeps."""
+    try:
+        lines = frontmatter_lines(path.read_text(encoding="utf-8")) or []
+    except (OSError, UnicodeDecodeError):
+        return {}
+    return {m.group(1): m.group(2).strip(" \t") for m in map(TOP_KEY_RE.match, lines) if m}
+
+
+# Grok Build flags (`readonly`, `is_background`) accept one spelling: the lowercase words `true` and `false`, unquoted, with
+# an optional trailing comment. The reader's booleans (`_bool_value`) are the YAML 1.1 words PyYAML resolves (yes, no, on,
+# off, any case), which Claude Code reads for `background`; whether Grok Build reads them is unknown (Inference: its agent
+# files are parsed by a YAML 1.2 reader, where only true and false are booleans), so the check demands the one spelling every
+# reader agrees on instead of guessing. `1`, `0`, a quoted value and a value padded with a Unicode space are other words.
+GROK_FLAG_RE = re.compile(r"(?:true|false)(?:[ \t]+#.*)?")
+
+
+def _grok_bool_problem(raw: str) -> bool:
+    """True when the value as written (spaces and tabs trimmed) is anything but the plain `true` or `false`."""
+    return GROK_FLAG_RE.fullmatch(raw) is None
+
+
 def _tool_findings(rel: str, field: str, names: list[str]) -> list[Finding]:
     out = []
     for base in names:
@@ -824,6 +859,7 @@ def check_frontmatter_fields(kit: Kit) -> list[Finding]:
         [("agent", a.frontmatter, _rel(kit.root, a.path), AGENT_FIELDS) for a in kit.agents]
         + [("skill", s.frontmatter, _rel(kit.root, s.folder / "SKILL.md"), SKILL_FIELDS) for s in kit.skills]
     ):
+        path = kit.root / rel
         if not front:
             continue
         for key in front:
@@ -844,6 +880,11 @@ def check_frontmatter_fields(kit: Kit) -> list[Finding]:
         if _is_set(front.get("background")) and _bool_value(front["background"]) is None:
             bad("background", front["background"], "a boolean")
         if kind == "agent":
+            raw = _raw_top_values(path)
+            for field in GROK_BOOL_AGENT_FIELDS:
+                written = raw.get(field, "")
+                if field in front and (_is_set(front[field]) or written and not written.startswith("#")) and _grok_bool_problem(written):
+                    out.append(Finding("ERROR", rel, f"{field}: '{front[field]}' is not a YAML boolean written as plain true or false (lowercase, unquoted: Grok Build reads this flag more strictly than Claude Code's `background`, so yes, on, 1, True, a quoted value or a padded one may be ignored)"))
             if _is_set(front.get("color")) and front["color"] not in AGENT_COLORS:
                 bad("color", front["color"], "one of " + ", ".join(AGENT_COLORS))
             turns = front.get("maxTurns")
@@ -1175,6 +1216,276 @@ def check_no_merge(kit: Kit) -> list[Finding]:
     return out
 
 
+# R4: Claude Code and Grok Build read the same skills and agents from two manifests. They must not drift. Applies once any
+# Grok file exists (the manifest `plugins/kit/.cursor-plugin/plugin.json`, the ship table or `.cursor-plugin/marketplace.json`);
+# then all three must exist (none is silently off).
+#  (a) the Grok manifest repeats name, version and description of the Claude one (a missing or unreadable Claude manifest is an
+#      ERROR, never an empty comparand), and its `skills` is the plugin's skills folder (`./skills/`, `./skills`, `skills/` or
+#      `skills`: a leading `./` and a trailing `/` are dropped, case is kept, a backslash is an error);
+#  (b) its `agents` field (a manifest field replaces folder discovery in Grok Build, so an agent missing here is not loaded;
+#      https://docs.grok.com/build/agents-window/reference/plugins) equals the set `docs/platforms/grok-agents.json` ships:
+#      paths are read as `./agents/<name>.md` after dropping a leading `./` (case is kept; a backslash is an error, since
+#      POSIX reads it as a file name character), a duplicate, an absolute path or a `..` is an error, a string is one path,
+#      and the directory form `./agents/` means every agent, which is an error when any entry is `ship: false`; `skills` is
+#      `./skills/` compared as a string, so `./Skills/` fails on every OS;
+#  (c) an entry with `ship: false` has a non-empty `reason` and a non-empty `fallback` (what Grok Build does instead);
+#  (d) `.cursor-plugin/marketplace.json` is a JSON object with a `plugins` entry named `kit` (exact case) whose `source` is
+#      `./plugins/kit`, holding every field the Claude marketplace entry has with the same value (fields only the Grok one
+#      has are allowed; a missing or unreadable `.claude-plugin/marketplace.json`, or one with no `kit` entry, is an ERROR),
+#      and no `agents` field (it would merge with the manifest's list);
+#  (e) no text file under plugins/kit (UTF-8, or UTF-16 with a BOM, read as `check_no_merge` reads; others are skipped) other
+#      than the unshipped agents' own names an unshipped agent: as `kit:<name>`, as `<name>` in backticks or as
+#      `subagent_type: "<name>"` (a plain word such as builder or critic is ordinary English and is not looked for), unless
+#      that entry has a fallback, in which case one Markdown table row of `skills/platforms/references/grok-build.md` (a line
+#      starting with `|`, outside HTML comments and code fences) must hold the agent name in one cell and its fallback text in
+#      a cell;
+#  (f) every agent file holds the pointer sentence that sends a Grok Build session to `kit:platforms` in its body, after the
+#      closing `---` (not in the frontmatter or a comment there).
+GROK_MANIFEST = Path("plugins/kit/.cursor-plugin/plugin.json")
+GROK_MARKETPLACE = Path(".cursor-plugin/marketplace.json")
+GROK_TABLE = Path("docs/platforms/grok-agents.json")
+GROK_REFERENCE = Path("plugins/kit/skills/platforms/references/grok-build.md")
+GROK_POINTER = "In Grok Build (not Claude Code), load the `kit:platforms` skill first"
+
+
+def _read_json_object(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _grok_path(item: str) -> str | None:
+    """`item` as an `agents/<name>.md` style relative path (a leading `./` dropped), or None when it is absolute, climbs out or
+    holds a backslash (POSIX reads it as part of a file name, Windows as a separator)."""
+    text = item
+    if "\\" in text:
+        return None
+    while text.startswith("./"):
+        text = text[2:]
+    if not text or text.startswith("/") or re.match(r"^[A-Za-z]:", text) or ".." in text.split("/"):
+        return None
+    return text
+
+
+def _plugin_text_files(plugin: Path) -> list[tuple[Path, str]]:
+    out = []
+    for path in sorted(plugin.rglob("*")) if plugin.exists() else []:
+        if path.is_file() and "__pycache__" not in path.parts:
+            try:
+                text = read_for_merge_scan(path)
+            except OSError:
+                continue
+            if text is not None:  # None: not UTF-8 or UTF-16 text, nothing to scan
+                out.append((path, text))
+    return out
+
+
+def _body(text: str) -> str:
+    """The text after the closing `---` of the frontmatter; the whole text when there is no frontmatter."""
+    front = frontmatter_lines(text)  # the one reader of the bounds
+    if front is None:
+        return text
+    return "\n".join(_split_lines(text)[len(front) + 2:])
+
+
+BARE_NAME_RES = (
+    re.compile(r"`([a-z0-9][a-z0-9-]*)`"),
+    re.compile(r"""subagent_type["']?\s*[:=]\s*["']([a-z0-9][a-z0-9-]*)["']"""),
+)
+
+
+def _bare_agent_names(text: str) -> set[str]:
+    """Names written as `<name>` in backticks or as `subagent_type: "<name>"`: how Grok Build text calls an agent."""
+    return {name for pattern in BARE_NAME_RES for name in pattern.findall(text)}
+
+
+def _marketplace_findings(kit: Kit, market_path: Path, market_rel: str) -> list[Finding]:
+    market = _read_json_object(market_path)
+    if market is None:
+        return [Finding("ERROR", market_rel, "is not a JSON object; fix the JSON")]
+    entries = market.get("plugins")
+    ours = [e for e in entries if isinstance(e, dict) and e.get("name") == PLUGIN_NAME] if isinstance(entries, list) else []
+    if not ours:
+        return [Finding("ERROR", market_rel, f"has no 'plugins' entry named '{PLUGIN_NAME}' (exact case); Grok Build would not find the plugin")]
+    out: list[Finding] = []
+    entry = ours[0]
+    if entry.get("source") != "./plugins/kit":
+        out.append(Finding("ERROR", market_rel, f"entry '{PLUGIN_NAME}': 'source' is {entry.get('source')!r}; it must be \"./plugins/kit\""))
+    claude_rel = ".claude-plugin/marketplace.json"
+    claude_market = _read_json_object(kit.root / claude_rel)
+    claude_entries = claude_market.get("plugins") if claude_market is not None else None
+    theirs = next((e for e in claude_entries if isinstance(e, dict) and e.get("name") == PLUGIN_NAME), None) if isinstance(claude_entries, list) else None
+    if claude_market is None:  # the comparand: no comparison runs against an empty stand-in
+        out.append(Finding("ERROR", claude_rel, f"is missing or not a JSON object; {market_rel} is compared with it field by field"))
+    elif theirs is None:
+        out.append(Finding("ERROR", claude_rel, f"has no 'plugins' entry named '{PLUGIN_NAME}' (exact case); {market_rel} is compared with it field by field"))
+    for key, value in (theirs or {}).items():
+        if entry.get(key) != value:
+            out.append(Finding("ERROR", market_rel, f"entry '{PLUGIN_NAME}': '{key}' is {entry.get(key)!r} but the Claude marketplace has {value!r}; copy it from .claude-plugin/marketplace.json"))
+    if "agents" in entry:
+        out.append(Finding("ERROR", market_rel, f"marketplace entry '{PLUGIN_NAME}' has an 'agents' field; remove it, it merges with the plugin manifest's list"))
+    return out
+
+
+def _table_rows(text: str) -> list[list[str]]:
+    """The cells of each Markdown table row: a line that starts with `|` (up to 3 spaces of indent), outside HTML comments
+    and fenced code blocks, split on `|` that is not escaped. A line of prose or a commented-out row is not a row."""
+    rows: list[list[str]] = []
+    fenced = False
+    for line in _split_lines(re.sub(r"<!--.*?-->", "", text, flags=re.S)):
+        if re.match(r" {0,3}(```|~~~)", line):
+            fenced = not fenced
+        elif not fenced and re.match(r" {0,3}\|", line):
+            cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip())]
+            rows.append([cell for index, cell in enumerate(cells) if cell or 0 < index < len(cells) - 1])
+    return rows
+
+
+def check_grok_manifest(kit: Kit) -> list[Finding]:
+    root = kit.root
+    manifest_path, market_path, table_path = root / GROK_MANIFEST, root / GROK_MARKETPLACE, root / GROK_TABLE
+    manifest_rel, table_rel, market_rel = GROK_MANIFEST.as_posix(), GROK_TABLE.as_posix(), GROK_MARKETPLACE.as_posix()
+    if not manifest_path.exists():
+        present = [rel for rel, path in ((table_rel, table_path), (market_rel, market_path)) if path.exists()]
+        if present:
+            return [Finding("ERROR", manifest_rel, f"is missing but {present[0]} exists; add the Grok Build manifest or remove the Grok files, a rule that silently turns off checks nothing")]
+        return []
+    out: list[Finding] = []
+    manifest = _read_json_object(manifest_path)
+    if manifest is None:
+        return [Finding("ERROR", manifest_rel, "is not a JSON object; fix the JSON")]
+    claude_manifest_rel = (PLUGIN_DIR / ".claude-plugin" / "plugin.json").as_posix()
+    claude = _read_json_object(root / claude_manifest_rel)
+    if claude is None:  # the comparand: no comparison runs against an empty stand-in
+        out.append(Finding("ERROR", claude_manifest_rel, f"is missing or not a JSON object; {manifest_rel} repeats its name, version and description"))
+    for key in ("name", "version", "description") if claude is not None else ():
+        if manifest.get(key) != claude.get(key):
+            out.append(Finding("ERROR", manifest_rel, f"'{key}' is {manifest.get(key)!r} but the Claude manifest has {claude.get(key)!r}; copy it from plugins/kit/.claude-plugin/plugin.json"))
+    skills_field = manifest.get("skills")
+    skills_path = _grok_path(skills_field) if isinstance(skills_field, str) else None
+    if skills_path is None or skills_path.rstrip("/") != "skills":
+        out.append(Finding("ERROR", manifest_rel, f"'skills' is {skills_field!r}; it must point to the plugin's skills folder, \"./skills/\""))
+
+    table = _read_json_object(table_path)
+    if table is None:
+        out.append(Finding("ERROR", table_rel, f"{table_rel} is missing or not a JSON object; add one entry per agent: {{\"<agent>\": {{\"ship\": true}}}} or {{\"ship\": false, \"reason\": \"...\", \"fallback\": \"what Grok Build does instead\"}}"))
+        return out
+    shipped: set[str] = set()
+    fallbacks: dict[str, str] = {}
+    for name in sorted(kit.agent_names):
+        if name not in table:
+            out.append(Finding("ERROR", table_rel, f"agent '{name}' has no entry in {table_rel}; add {{\"ship\": true}} or {{\"ship\": false, \"reason\": \"...\", \"fallback\": \"...\"}}"))
+    for name, entry in sorted(table.items()):
+        if name not in kit.agent_names:
+            out.append(Finding("ERROR", table_rel, f"entry '{name}' has no file in plugins/kit/agents; remove the entry"))
+            continue
+        if not isinstance(entry, dict):
+            out.append(Finding("ERROR", table_rel, f"entry '{name}' is not a JSON object; write {{\"ship\": true}} or {{\"ship\": false, ...}}"))
+            continue
+        ship = entry.get("ship")
+        if ship is True:
+            shipped.add(name)
+        elif ship is False:
+            for key, what in (("reason", "why it is not shipped"), ("fallback", "what Grok Build does instead")):
+                value = entry.get(key)
+                if not (isinstance(value, str) and value.strip()):
+                    out.append(Finding("ERROR", table_rel, f"entry '{name}': ship false needs a non-empty \"{key}\" ({what})"))
+            if isinstance(entry.get("fallback"), str) and entry["fallback"].strip():
+                fallbacks[name] = entry["fallback"].strip()
+        else:
+            out.append(Finding("ERROR", table_rel, f"entry '{name}': \"ship\" must be true or false"))
+    unshipped = sorted(kit.agent_names - shipped)
+
+    listed = manifest.get("agents")
+    listed = [listed] if isinstance(listed, str) else listed
+    if not isinstance(listed, list) or not all(isinstance(item, str) for item in listed):
+        out.append(Finding("ERROR", manifest_rel, "'agents' must be a list of paths such as \"./agents/<name>.md\", one per shipped agent"))
+        listed = []
+    expected = {f"agents/{name}.md": name for name in shipped}
+    seen: set[str] = set()
+    for item in listed:
+        path = _grok_path(item)
+        if path is None:
+            out.append(Finding("ERROR", manifest_rel, f"'agents' path {item!r} is absolute, climbs out of the plugin or holds a backslash; use \"./agents/<name>.md\""))
+            continue
+        if path.rstrip("/") == "agents":  # the directory form: every agent
+            if unshipped:
+                out.append(Finding("ERROR", manifest_rel, f"'agents' is the directory {item}, which ships every agent, but {', '.join(unshipped)} has ship false; list the shipped agents one by one"))
+            seen |= set(expected)
+            continue
+        if path in seen:
+            out.append(Finding("ERROR", manifest_rel, f"'agents' lists {item} twice; remove the duplicate"))
+        seen.add(path)
+        name = Path(path).stem
+        if path in expected:
+            continue
+        if path == f"agents/{name}.md" and name in kit.agent_names:
+            out.append(Finding("ERROR", manifest_rel, f"'agents' lists {item} but its ship entry is false; remove it from the list or set ship true"))
+        elif not (kit.plugin / path).is_file():
+            out.append(Finding("ERROR", manifest_rel, f"'agents' path {item} does not exist; remove it or fix the path"))
+        else:
+            out.append(Finding("ERROR", manifest_rel, f"'agents' lists {item}, which is not an agent file of the kit; the list must equal the shipped agents"))
+    for path in sorted(expected):
+        if path not in seen:
+            out.append(Finding("ERROR", manifest_rel, f"'agents' is missing ./{path}, which {table_rel} ships; add it, since a manifest field replaces folder discovery"))
+
+    if not market_path.exists():
+        out.append(Finding("ERROR", market_rel, f"is missing but {manifest_rel} exists; the marketplace file is how Grok Build finds the plugin"))
+    else:
+        out.extend(_marketplace_findings(kit, market_path, market_rel))
+
+    for agent in kit.agents:
+        if GROK_POINTER not in _body(agent.path.read_text(encoding="utf-8")):
+            out.append(Finding("ERROR", _rel(root, agent.path), f"lacks the Grok Build pointer sentence in its body (after the closing ---); add: {GROK_POINTER}: ..."))
+
+    if unshipped:
+        own = {a.path for a in kit.agents if a.name in unshipped}
+        for path, text in _plugin_text_files(kit.plugin):
+            if path in own:
+                continue
+            for name in sorted(set(KIT_REF_RE.findall(text)) & set(unshipped)):
+                if name not in fallbacks:
+                    out.append(Finding("ERROR", _rel(root, path), f"names {PLUGIN_NAME}:{name}, which is not shipped to Grok Build ({table_rel}); drop the reference, ship the agent or give its entry a \"fallback\""))
+            for name in sorted(_bare_agent_names(text) & set(unshipped)):
+                if name not in fallbacks:
+                    out.append(Finding("ERROR", _rel(root, path), f"names `{name}` (in backticks or as subagent_type), which is not shipped to Grok Build ({table_rel}); drop the reference, ship the agent or give its entry a \"fallback\""))
+        reference = root / GROK_REFERENCE
+        ref_text = reference.read_text(encoding="utf-8") if reference.is_file() else ""
+        rows = _table_rows(ref_text)
+        for name, fallback in sorted(fallbacks.items()):
+            name_re = re.compile(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])")
+            if name in unshipped and not any(any(name_re.search(cell) for cell in row) and any(fallback in cell for cell in row) for row in rows):
+                out.append(Finding("ERROR", GROK_REFERENCE.as_posix(), f"does not list the unshipped agent '{name}' with its fallback ({fallback!r}) in one Markdown table row (a line starting with `|`, not inside an HTML comment or a code fence, with the name in one cell and the fallback text in a cell); add a row naming both"))
+    return out
+
+
+def check_one_source(kit: Kit) -> list[Finding]:
+    """Rule R10 (owner, 2026-12-22): the kit has one source, plugins/kit. A tracked file outside it at `.../agents/<kit agent>.md`
+    or `.../<kit skill>/SKILL.md` is a hand copy (the CURSOR/ tree of PR #16 was one) that drifts from the source.
+
+    Scope: the files `git ls-files` lists (the index, so a staged copy counts, an untracked one does not until `git add`),
+    `.claude/` included (a project copy of an agent or skill in `.claude/agents/` or `.claude/skills/` is the same drift, and
+    `.claude/worktrees` is never tracked). Limits: the match is by file name and parent folder name, case-sensitive, not by
+    content; a copy under another folder name is not found. Outside a git repository the rule cannot run and says so as a WARN."""
+    done = run_git("-C", str(kit.root), "ls-files", "-z", capture_output=True)
+    if done.returncode != 0:
+        return [Finding("WARN", ".", "one source: not a git repository, so the copy check did not run (it reads `git ls-files`)")]
+    plugin_rel = kit.plugin.relative_to(kit.root).as_posix() + "/"
+    out: list[Finding] = []
+    for rel in done.stdout.decode("utf-8", "surrogateescape").split("\0"):
+        parts = rel.split("/")
+        if not rel or rel.startswith(plugin_rel) or len(parts) < 2:
+            continue
+        folder, name = parts[-2], parts[-1]
+        copy = (folder == "agents" and name.endswith(".md") and name[:-3] in kit.agent_names) or (
+            name == "SKILL.md" and folder in kit.skill_names)
+        if copy:
+            out.append(Finding("ERROR", rel, "one source: delete the copy; Grok Build reads plugins/kit through .cursor-plugin"))
+    return out
+
+
 # One ordered list: adding a rule is one function taking the Kit plus one entry here.
 RULES = [
     check_json,
@@ -1191,6 +1502,8 @@ RULES = [
     check_prose_lint,
     check_worktree_checkout,
     check_no_merge,
+    check_grok_manifest,
+    check_one_source,
 ]
 
 

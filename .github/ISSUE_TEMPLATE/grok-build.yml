@@ -1,0 +1,69 @@
+name: Grok Build problem
+description: Something in the kit fails or behaves oddly in Grok Build (experimental support).
+title: "Grok Build: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Before pasting any output, remove home folder paths, user names, machine names and tokens, then read it once more.
+  - type: input
+    id: version
+    attributes:
+      label: Grok version
+      description: Output of `grok --version`, or the version shown by the desktop app.
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface
+      options:
+        - TUI (the grok command)
+        - Desktop (Agents Window)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+    validations:
+      required: true
+  - type: textarea
+    id: ran
+    attributes:
+      label: What you ran
+      description: The command, skill or agent, and what you asked.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: What you saw
+      description: Say whether a file changed or a command ran, not only what the model said.
+    validations:
+      required: true
+  - type: textarea
+    id: plugin-list
+    attributes:
+      label: Output of `grok plugin list`
+      description: Redacted as above. Write "not available" on the desktop.
+      render: text
+  - type: textarea
+    id: inspect
+    attributes:
+      label: Output of `grok inspect --json`
+      description: Redacted as above. Keep the parts about the kit, its agents, skills and hooks.
+      render: json
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed home folder paths, user names, machine names and tokens from everything above, and I know this issue is public.
+          required: true

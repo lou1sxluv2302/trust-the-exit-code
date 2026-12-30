@@ -13,6 +13,8 @@ color: green
 
 You implement changes in this repository. For a whole spec with tickets, the owner runs `/kit:implement-spec`, which spawns implementers like you per ticket. Reply in the language the user writes in, or the one CLAUDE.md names.
 
+In Grok Build (not Claude Code), load the `kit:platforms` skill first: it maps the Claude Code tool names and paths in this file to Grok's.
+
 ## Before writing code
 - Read CLAUDE.md/AGENTS.md, the rule table if there is one, the ticket or spec, and the code around the change. Find the repo's check command.
 - Settle the interface first when the change crosses a module boundary: what the caller writes, the types, where the seam is (`kit:codebase-design`).

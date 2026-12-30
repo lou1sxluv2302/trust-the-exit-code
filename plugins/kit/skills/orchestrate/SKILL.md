@@ -27,7 +27,7 @@ Every brief to a subagent names:
 - the project's impact checklist and check command, if CLAUDE.md has them;
 - the evidence format: each finding cites the command and its output, or file:line with the quoted code; anything else is labelled Inference;
 - that the result opens with a status line, `PASS`, `ISSUES` or `BLOCKED` (section 4);
-- for `kit:adversarial-reviewer`: the commit to check out (commit to a branch first, if the owner has agreed to commits) and `small-change` mode of `kit:interrogate` when the diff is a few lines, so it lists and proves every caller and consumer.
+- for `kit:adversarial-reviewer`: the commit to check out (commit to a branch first, if the owner has agreed to commits) and `small-change` mode of `kit:interrogate` when the diff is a few lines, so it lists and proves every caller and consumer. The brief also names your `git rev-parse --show-toplevel`, so the reviewer can tell its own worktree from your folder.
 
 Route any change to what people see, including UI declared in config (dashboard files, form or report definitions), to `kit:ui-reviewer`.
 

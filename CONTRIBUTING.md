@@ -27,7 +27,7 @@ python scripts/check_kit.py && python scripts/check_version_bump.py && python sc
 These rules catch people out, and a check fails on each with an error that names the fix:
 
 - A change under `plugins/kit/` needs a higher `version` in `plugins/kit/.claude-plugin/plugin.json`. Installed copies only update when the version goes up.
-- A new agent goes into the coordinator's `Agent(...)` allowlist, both READMEs and both `docs/workflow*.svg` diagrams.
+- A new agent goes into the coordinator's `Agent(...)` allowlist, both READMEs and both `docs/workflow*.svg` diagrams, and for Grok Build into three more places: an entry in `docs/platforms/grok-agents.json` (`{"ship": true}`, or `ship: false` with a `reason` and a `fallback`), its path in the `agents` list of `plugins/kit/.cursor-plugin/plugin.json`, and the sentence that sends a Grok Build session to `kit:platforms` in its body (copy it from another agent).
 - GitHub Actions are pinned to a commit SHA, and Markdown the kit wrote has no em dash (use a hyphen).
 
 No check catches these, so they are on you and the reviewer:
