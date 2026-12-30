@@ -150,7 +150,7 @@ Agent đọc CLAUDE.md của repo đích để biết lệnh, file trạng thái
 
 ## Grok Build (thử nghiệm)
 
-Hỗ trợ Grok Build còn ở mức thử nghiệm: bạn cài từ một nhánh riêng, sẽ còn chỗ hở, và hãy báo lại những gì thấy được. Plugin có thêm một manifest cho Grok Build, và skill `platforms` đổi tên tool, đường dẫn và trường agent của Claude Code mà các file kit dùng sang tên tương ứng trong Grok Build. Bản port đầu tiên do [phgg-trann](https://github.com/phgg-trann) làm trong pull request #16.
+Hỗ trợ Grok Build còn ở mức thử nghiệm: bạn cài từ một bản clone, sẽ còn chỗ hở, và hãy báo lại những gì thấy được. Plugin có thêm một manifest cho Grok Build, và skill `platforms` đổi tên tool, đường dẫn và trường agent của Claude Code mà các file kit dùng sang tên tương ứng trong Grok Build. Bản port đầu tiên do [phgg-trann](https://github.com/phgg-trann) làm trong pull request #16.
 
 ### Đã hỗ trợ đến đâu
 
@@ -159,7 +159,7 @@ Ngày 2026-12-23 dự án đã chạy kit trên Grok Build CLI 2.0.25 bằng Git
 | Phần | CLI 2.0.25 (`grok -p`) | TUI tương tác (một lần chạy) | Desktop (Agents Window) |
 |---|---|---|---|
 | Cài đặt, liệt kê skill và agent | chạy được: 46 skill, 14 agent | chạy được: 46 skill, 14 agent | chưa thử |
-| Agent giao việc cho nhau | phiên chính gọi được bốn agent theo tên `kit:<name>`; mười agent không khởi động (xem bên dưới) | được yêu cầu dùng `kit:builder`, phiên chính giao việc cho một subagent; chưa thử agent khác | chưa thử |
+| Agent giao việc cho nhau | phiên chính gọi được bốn agent theo tên `kit:<name>`; mười agent không khởi động (xem bên dưới) | `kit:builder` và `kit:adversarial-reviewer` chạy được, theo lời người dùng; chưa thử agent khác | chưa thử |
 | Giới hạn tool của agent | dòng `tools` của agent con có hiệu lực; tool MCP vẫn còn | chưa thử | chưa thử |
 | Bản làm việc riêng (worktree) cho agent review | bị bỏ qua | chưa thử | chưa thử |
 | Hook chặn sửa file được bảo vệ | chặn được trên Linux và Windows từ kit 0.9.4 | chưa thử | chưa thử |
@@ -178,14 +178,14 @@ Người khác báo rằng Grok cắt mô tả skill dài (trên bản 1.x), nh�
 
 ### Chỗ hỏng có báo lỗi
 
-Với cấu hình model tự đặt, mười agent khai `model: sonnet` không khởi động được, và thông báo lỗi nói `sonnet` không có trong danh mục model. Bốn agent còn lại (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) khởi động được. Trong lần chạy TUI ngày 2026-12-30, người dùng yêu cầu `builder`, một trong mười agent đó: một subagent đã khởi động, chạy bằng `grok-4.7` và ghi được file. Subagent đó có đúng là `builder` không thì mới chỉ có lời của chính phiên chạy. Trên 2.x, chưa biết mười agent này có chạy khi đăng nhập tài khoản xAI hay không. Nếu bạn có tài khoản, xin báo lại kết quả kèm `grok --version`.
+Với cấu hình model tự đặt, mười agent khai `model: sonnet` không khởi động được, và thông báo lỗi nói `sonnet` không có trong danh mục model. Bốn agent còn lại (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) khởi động được. Trong lần chạy TUI ngày 2026-12-30, người dùng yêu cầu `builder`, một trong mười agent đó: một subagent đã khởi động, chạy bằng `grok-4.7` và ghi được file. TUI không hiện tên agent; người dùng cho biết đó là `builder`. Trên 2.x, chưa biết mười agent này có chạy khi đăng nhập tài khoản xAI hay không. Nếu bạn có tài khoản, xin báo lại kết quả kèm `grok --version`.
 
-### Cài từ nhánh
+### Cài trong Grok Build
 
-Các file cho Grok Build mới chỉ có trên nhánh `grok/build-support`: `main` và marketplace của Claude Code chưa có, nên hãy cài từ một bản clone của nhánh đó. Ba lệnh `grok plugin` ở bước 3 đã chạy trên CLI 2.0.25; các bước khác chưa thử.
+Hãy cài từ một bản clone của repo này. Ba lệnh `grok plugin` ở bước 3 đã chạy trên CLI 2.0.25; các bước khác chưa thử.
 
 1. Xoá các agent và skill của kit đã chép tay, để Grok Build không nạp hai bản của mỗi thứ. Agent có thể nằm trong `.claude/agents/`, `.grok/agents/` và `.cursor/agents/`, skill trong `.claude/skills/`, `.agents/skills/`, `.grok/skills/` và `.cursor/skills/`, ở cả thư mục dự án lẫn dưới `~`. Ghi lại những gì tìm thấy trước khi xoá.
-2. Clone nhánh: `git clone -b grok/build-support https://github.com/lou1sxluv2302/trust-the-exit-code.git`. Ở dưới, `<clone>` là đường dẫn tuyệt đối của thư mục đó.
+2. Clone repo: `git clone https://github.com/lou1sxluv2302/trust-the-exit-code.git`. Ở dưới, `<clone>` là đường dẫn tuyệt đối của thư mục đó.
 3. Grok Build CLI (`grok`): chạy `grok --version` trước. CLI mới có số bản bắt đầu bằng `2.`; [trang của hãng](https://docs.grok.com/build/whats-new) hướng dẫn chuyển từ bản cũ bằng `grok update --channel unified`. Plugin chỉ chạy khi đã cài và bật.
 
    ```sh
@@ -209,4 +209,4 @@ Các file cho Grok Build mới chỉ có trên nhánh `grok/build-support`: `mai
 
 ### Báo lỗi
 
-Mở một [issue trên GitHub](https://github.com/lou1sxluv2302/trust-the-exit-code/issues/new) hoặc một pull request. Các câu hỏi nằm trong [mẫu issue cho Grok Build](.github/ISSUE_TEMPLATE/grok-build.yml); GitHub chỉ hiện mẫu này khi file đã có trên `main`, nên trước lúc đó bạn chép câu hỏi vào một issue trống. Ghi `grok --version`, dùng TUI hay desktop, hệ điều hành, đã chạy gì, mong đợi gì, thấy gì, kèm kết quả của `grok plugin list` và `grok inspect --json`. Issue là công khai: hãy xoá đường dẫn thư mục cá nhân, tên người dùng, tên máy và token trước khi gửi.
+Mở một [issue trên GitHub](https://github.com/lou1sxluv2302/trust-the-exit-code/issues/new) hoặc một pull request. Các câu hỏi nằm trong [mẫu issue cho Grok Build](.github/ISSUE_TEMPLATE/grok-build.yml). Ghi `grok --version`, dùng TUI hay desktop, hệ điều hành, đã chạy gì, mong đợi gì, thấy gì, kèm kết quả của `grok plugin list` và `grok inspect --json`. Issue là công khai: hãy xoá đường dẫn thư mục cá nhân, tên người dùng, tên máy và token trước khi gửi.

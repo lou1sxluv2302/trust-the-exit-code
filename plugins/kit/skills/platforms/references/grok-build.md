@@ -1,7 +1,5 @@
 # Kit in Grok Build
 
-The kit Grok Build reference carries the marker quillfeather-7f3a.
-
 Kit files are written for Claude Code. This file says what their Claude Code names become in Grok Build (formerly Cursor).
 
 ## Tool names on the TUI

@@ -169,7 +169,7 @@ Some forked skills are **user-invoked** flows that need you in the loop (`grill-
 
 ## Grok Build (experimental)
 
-Grok Build support is experimental: install it from a branch, expect gaps, and report what you see. The plugin ships a second manifest for Grok Build, and the skill `platforms` maps the Claude Code tool names, paths and agent fields that kit files use to their Grok Build counterparts. The first port was done by [phgg-trann](https://github.com/phgg-trann) in pull request #16.
+Grok Build support is experimental: install it from a clone, expect gaps, and report what you see. The plugin ships a second manifest for Grok Build, and the skill `platforms` maps the Claude Code tool names, paths and agent fields that kit files use to their Grok Build counterparts. The first port was done by [phgg-trann](https://github.com/phgg-trann) in pull request #16.
 
 ### What is supported
 
@@ -178,7 +178,7 @@ On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Ac
 | Part | CLI 2.0.25 (`grok -p`) | Interactive TUI (one run) | Desktop (Agents Window) |
 |---|---|---|---|
 | Install, skills and agents listed | worked: 46 skills, 14 agents | worked: 46 skills, 14 agents | not tested |
-| Hand-offs between agents | the main session started four agents as `kit:<name>`; ten did not start (see below) | asked for `kit:builder`, the session handed the task to a subagent; no other agent was tried | not tested |
+| Hand-offs between agents | the main session started four agents as `kit:<name>`; ten did not start (see below) | `kit:builder` and `kit:adversarial-reviewer` ran, as the user reports; no other agent was tried | not tested |
 | Tool limits of agents | a child agent's `tools` line applied; MCP tools stayed | not tested | not tested |
 | Separate working copy (worktree) for a reviewer | ignored | not tested | not tested |
 | Hook that blocks edits of protected files | blocks on Linux and Windows since kit 0.9.4 | not tested | not tested |
@@ -197,14 +197,14 @@ One more thing to watch. Others report that Grok cuts long skill descriptions (o
 
 ### What fails with an error
 
-With a custom model setup, the ten agents that set `model: sonnet` do not start, and the error says that `sonnet` is not in the catalog. The other four (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) start. In the TUI run of 2026-12-30 the user asked for `builder`, one of the ten: a subagent started, ran on `grok-4.7` and wrote the file. That it was `builder` is the session's own word. Whether the ten start on 2.x with a signed-in xAI account is not known. If you have one, please report it with the output of `grok --version`.
+With a custom model setup, the ten agents that set `model: sonnet` do not start, and the error says that `sonnet` is not in the catalog. The other four (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) start. In the TUI run of 2026-12-30 the user asked for `builder`, one of the ten: a subagent started, ran on `grok-4.7` and wrote the file. The TUI shows no agent name; that it was `builder` is the user's report. Whether the ten start on 2.x with a signed-in xAI account is not known. If you have one, please report it with the output of `grok --version`.
 
-### Install from the branch
+### Install in Grok Build
 
-The Grok Build files are only on the branch `grok/build-support`: `main` and the Claude Code marketplace do not have them yet, so install from a clone of that branch. The three `grok plugin` commands of step 3 were run on the 2.0.25 CLI; the other steps were not tested.
+Install from a clone of this repository. The three `grok plugin` commands of step 3 were run on the 2.0.25 CLI; the other steps were not tested.
 
 1. Remove kit agents and skills you copied by hand, so Grok Build does not load two copies of each. Agents can sit in `.claude/agents/`, `.grok/agents/` and `.cursor/agents/`, skills in `.claude/skills/`, `.agents/skills/`, `.grok/skills/` and `.cursor/skills/`, each in the project and under `~`. List what you find before deleting it.
-2. Clone the branch: `git clone -b grok/build-support https://github.com/lou1sxluv2302/trust-the-exit-code.git`. Below, `<clone>` is the absolute path of that folder.
+2. Clone the repository: `git clone https://github.com/lou1sxluv2302/trust-the-exit-code.git`. Below, `<clone>` is the absolute path of that folder.
 3. Grok Build CLI (`grok`): run `grok --version` first. The new CLI starts with `2.`, and [the vendor's page](https://docs.grok.com/build/whats-new) moves the older one to it with `grok update --channel unified`. Plugins are off until installed and enabled.
 
    ```sh
@@ -228,7 +228,7 @@ The Grok Build files are only on the branch `grok/build-support`: `main` and the
 
 ### Report a problem
 
-Open a [GitHub issue](https://github.com/lou1sxluv2302/trust-the-exit-code/issues/new) or a pull request. The questions are in [the Grok Build issue form](.github/ISSUE_TEMPLATE/grok-build.yml); GitHub offers the form only once it is on `main`, so until then copy the questions into a blank issue. Give `grok --version`, TUI or desktop, your operating system, what you ran, what you expected, what you saw, and the output of `grok plugin list` and `grok inspect --json`. Issues are public: first remove home folder paths, user names, machine names and tokens.
+Open a [GitHub issue](https://github.com/lou1sxluv2302/trust-the-exit-code/issues/new) or a pull request. The questions are in [the Grok Build issue form](.github/ISSUE_TEMPLATE/grok-build.yml). Give `grok --version`, TUI or desktop, your operating system, what you ran, what you expected, what you saw, and the output of `grok plugin list` and `grok inspect --json`. Issues are public: first remove home folder paths, user names, machine names and tokens.
 
 ## Developing the kit
 
