@@ -1,6 +1,6 @@
 # What is known about Grok Build (read on 2026-12-23)
 
-This developer document stays in the repository and is left out of the plugin. Read on 2026-12-23: the terminal client's source (xai-org/grok-build at commit 2bdd1d6, version 1.0.45), about 32 public repositories in depth, and the vendor's pages. Only findings that matter to the kit are listed. G-44 to G-55 were recorded by this project on the 2.0.25 CLI; nothing else here was run by it. G-56 to G-62 come from a user's run on 2026-12-30.
+This developer document stays in the repository and is left out of the plugin. Read on 2026-12-23: the terminal client's source (xai-org/grok-build at commit 2bdd1d6, version 1.0.45), about 32 public repositories in depth, and the vendor's pages. Only findings that matter to the kit are listed. G-44 to G-55 were recorded by this project on the 2.0.25 CLI; nothing else here was run by it. G-56 to G-61 come from a user's run on 2026-12-30; G-62 is a report of the maintainer, apart from that run.
 
 **2.x changed how agents run underneath (G-01).** The user who is trying the kit installed 2.0.25 on 2026-12-22, and his run of 2026-12-30 came from the older CLI, 1.0.122 (G-56). So every fact below that comes from 1.x is a hypothesis on 2.x until someone records it there. Where a recording (G-44 to G-55) settles or contradicts one, the recording wins.
 
@@ -46,6 +46,11 @@ One small task (write one line to a new file) in the interactive TUI on Windows,
 | G-59 | The final answer had the parts `kit:orchestrate` asks for (plan ledger, requirements with how each was verified, what is not verified, limits) and says its text went through the `scan.py` of `viet-nhu-nguoi`. Read from the answer, so G-43 applies. Whether the session ran as `kit:coordinator` is not visible | seen by a user on 1.x | not published |
 | G-60 | `plugin list` shows the kit twice, one folder under two spellings: `D:/...` as `kit-<hash>` and `D:\...` with the whole path as its id. `inspect` loads one of them. The id is the part of the path after the last `/` plus a hash of the path as typed, so the two spellings count as two installs | seen by a user on 1.x; the cause: source 1.x | [install_registry.rs](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-agent/src/plugins/install_registry.rs#L264) |
 | G-61 | Grok bundles its own `code-review` and `implement`. `inspect` marks the kit's as `invocableAs` `kit:code-review` and `kit:implement`, and the same for `grilling` where the user had another copy in `~/.claude/skills`. The guide says a plugin skill does not override a native one of the same name. This project's 2.0.25 runs, with no account and no open network, listed the kit's 46 skills and no other | seen by a user on 1.x; the rule: source 1.x; the last sentence: recorded on 2.x by this project | [skill guide](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/08-skills.md#L170), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51278962417) |
+
+## Reported by the maintainer (2026-12-30)
+
+| Id | Finding | Standing | Link |
+|---|---|---|---|
 | G-62 | The maintainer reports, for the same user, that `kit:builder` and `kit:adversarial-reviewer` both run. No output was kept and no version named, so it does not show which folder the reviewer worked in | claimed | not published |
 
 The maintainer decided on 2026-12-30 not to ask for a run on 2.x with a real account. What that leaves open stays marked as not known.

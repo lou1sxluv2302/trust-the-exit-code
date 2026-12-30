@@ -173,12 +173,12 @@ Grok Build support is experimental: install it from a clone, expect gaps, and re
 
 ### What is supported
 
-On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Actions, on ubuntu and windows ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). The runs used a stub in place of the model, had direct connections blocked (name lookups were not) and had no signed-in account. So we know how Grok Build loads and runs the plugin. On 2026-12-30 a user ran one small task with a real model in the interactive TUI on Windows. His `grok inspect` named the older CLI, 1.0.122, so we have not yet seen a real model run the kit on 2.x. Nobody has tried the desktop app. The recorded facts are in [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
+On 2026-12-23 this project ran the kit on the Grok Build CLI 2.0.25 in GitHub Actions, on ubuntu and windows ([run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [run](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). The runs used a stub in place of the model, had direct connections blocked (name lookups were not) and had no signed-in account. So we know how Grok Build loads and runs the plugin. On 2026-12-30 a user ran one small task with a real model in the interactive TUI on Windows. His `grok inspect` named the older CLI, 1.0.122, so we have not yet seen a real model run the kit on 2.x. Apart from that run, the maintainer reports that `kit:builder` and `kit:adversarial-reviewer` both run for this user; no output was kept and no version named. Nobody has tried the desktop app. The recorded facts are in [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
 
 | Part | CLI 2.0.25 (`grok -p`) | Interactive TUI (one run) | Desktop (Agents Window) |
 |---|---|---|---|
 | Install, skills and agents listed | worked: 46 skills, 14 agents | worked: 46 skills, 14 agents | not tested |
-| Hand-offs between agents | the main session started four agents as `kit:<name>`; ten did not start (see below) | `kit:builder` and `kit:adversarial-reviewer` ran, as the user reports; no other agent was tried | not tested |
+| Hand-offs between agents | the main session started four agents as `kit:<name>`; ten did not start (see below) | asked for `kit:builder`, the session handed the task to a subagent | not tested |
 | Tool limits of agents | a child agent's `tools` line applied; MCP tools stayed | not tested | not tested |
 | Separate working copy (worktree) for a reviewer | ignored | not tested | not tested |
 | Hook that blocks edits of protected files | blocks on Linux and Windows since kit 0.9.4 | not tested | not tested |
@@ -197,7 +197,7 @@ One more thing to watch. Others report that Grok cuts long skill descriptions (o
 
 ### What fails with an error
 
-With a custom model setup, the ten agents that set `model: sonnet` do not start, and the error says that `sonnet` is not in the catalog. The other four (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) start. In the TUI run of 2026-12-30 the user asked for `builder`, one of the ten: a subagent started, ran on `grok-4.7` and wrote the file. The TUI shows no agent name; that it was `builder` is the user's report. Whether the ten start on 2.x with a signed-in xAI account is not known. If you have one, please report it with the output of `grok --version`.
+With a custom model setup, the ten agents that set `model: sonnet` do not start, and the error says that `sonnet` is not in the catalog. The other four (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) start. In the TUI run of 2026-12-30 the user asked for `builder`, one of the ten: a subagent started, ran on `grok-4.7` and wrote the file. The TUI shows no agent name; that it was `builder` is the session's own word. Whether the ten start on 2.x with a signed-in xAI account is not known. If you have one, please report it with the output of `grok --version`.
 
 ### Install in Grok Build
 

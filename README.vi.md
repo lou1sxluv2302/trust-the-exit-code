@@ -154,12 +154,12 @@ Hỗ trợ Grok Build còn ở mức thử nghiệm: bạn cài từ một bản
 
 ### Đã hỗ trợ đến đâu
 
-Ngày 2026-12-23 dự án đã chạy kit trên Grok Build CLI 2.0.25 bằng GitHub Actions, trên ubuntu và windows ([lần chạy 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [lần chạy 2](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [lần chạy 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). Các lần chạy dùng một model giả thay cho model thật, bị chặn kết nối trực tiếp ra ngoài (việc phân giải tên miền không bị chặn) và không đăng nhập tài khoản nào. Nhờ đó biết được Grok Build nạp và chạy plugin ra sao. Ngày 2026-12-30, một người dùng đã chạy một việc nhỏ bằng model thật trong TUI tương tác trên Windows. Lệnh `grok inspect` của anh ấy ghi CLI đời cũ, bản 1.0.122, nên vẫn chưa thấy model thật chạy kit trên 2.x. Chưa ai thử ứng dụng desktop. Các điều ghi nhận được nằm ở [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
+Ngày 2026-12-23 dự án đã chạy kit trên Grok Build CLI 2.0.25 bằng GitHub Actions, trên ubuntu và windows ([lần chạy 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [lần chạy 2](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [lần chạy 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). Các lần chạy dùng một model giả thay cho model thật, bị chặn kết nối trực tiếp ra ngoài (việc phân giải tên miền không bị chặn) và không đăng nhập tài khoản nào. Nhờ đó biết được Grok Build nạp và chạy plugin ra sao. Ngày 2026-12-30, một người dùng đã chạy một việc nhỏ bằng model thật trong TUI tương tác trên Windows. Lệnh `grok inspect` của anh ấy ghi CLI đời cũ, bản 1.0.122, nên vẫn chưa thấy model thật chạy kit trên 2.x. Ngoài lần chạy đó, người bảo trì cho biết `kit:builder` và `kit:adversarial-reviewer` đều chạy được với người dùng này; không có kết quả nào được lưu và không rõ số bản. Chưa ai thử ứng dụng desktop. Các điều ghi nhận được nằm ở [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
 
 | Phần | CLI 2.0.25 (`grok -p`) | TUI tương tác (một lần chạy) | Desktop (Agents Window) |
 |---|---|---|---|
 | Cài đặt, liệt kê skill và agent | chạy được: 46 skill, 14 agent | chạy được: 46 skill, 14 agent | chưa thử |
-| Agent giao việc cho nhau | phiên chính gọi được bốn agent theo tên `kit:<name>`; mười agent không khởi động (xem bên dưới) | `kit:builder` và `kit:adversarial-reviewer` chạy được, theo lời người dùng; chưa thử agent khác | chưa thử |
+| Agent giao việc cho nhau | phiên chính gọi được bốn agent theo tên `kit:<name>`; mười agent không khởi động (xem bên dưới) | được yêu cầu dùng `kit:builder`, phiên chính giao việc cho một subagent | chưa thử |
 | Giới hạn tool của agent | dòng `tools` của agent con có hiệu lực; tool MCP vẫn còn | chưa thử | chưa thử |
 | Bản làm việc riêng (worktree) cho agent review | bị bỏ qua | chưa thử | chưa thử |
 | Hook chặn sửa file được bảo vệ | chặn được trên Linux và Windows từ kit 0.9.4 | chưa thử | chưa thử |
@@ -178,7 +178,7 @@ Người khác báo rằng Grok cắt mô tả skill dài (trên bản 1.x), nh�
 
 ### Chỗ hỏng có báo lỗi
 
-Với cấu hình model tự đặt, mười agent khai `model: sonnet` không khởi động được, và thông báo lỗi nói `sonnet` không có trong danh mục model. Bốn agent còn lại (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) khởi động được. Trong lần chạy TUI ngày 2026-12-30, người dùng yêu cầu `builder`, một trong mười agent đó: một subagent đã khởi động, chạy bằng `grok-4.7` và ghi được file. TUI không hiện tên agent; người dùng cho biết đó là `builder`. Trên 2.x, chưa biết mười agent này có chạy khi đăng nhập tài khoản xAI hay không. Nếu bạn có tài khoản, xin báo lại kết quả kèm `grok --version`.
+Với cấu hình model tự đặt, mười agent khai `model: sonnet` không khởi động được, và thông báo lỗi nói `sonnet` không có trong danh mục model. Bốn agent còn lại (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) khởi động được. Trong lần chạy TUI ngày 2026-12-30, người dùng yêu cầu `builder`, một trong mười agent đó: một subagent đã khởi động, chạy bằng `grok-4.7` và ghi được file. TUI không hiện tên agent; mới chỉ có lời của chính phiên chạy rằng đó là `builder`. Trên 2.x, chưa biết mười agent này có chạy khi đăng nhập tài khoản xAI hay không. Nếu bạn có tài khoản, xin báo lại kết quả kèm `grok --version`.
 
 ### Cài trong Grok Build
 

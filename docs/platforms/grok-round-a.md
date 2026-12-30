@@ -41,7 +41,7 @@ The probe log (`grok-probe-log.jsonl`) needs no edit: it holds shapes and no val
 - Write "not tried" for a probe you skipped. A guess marked as a result is worse than a gap.
 - Every probe declares `Surface:` (desktop, TUI or both), `Folder:` (a git repository with a commit, or a plain folder), `Preconditions:` (trust, kit installed, enabled and listed, config edits) and `Restore:` (how each `~/` file the probe edits goes back, or `none`). A probe whose preconditions do not hold is not run: fix them first, and say so in the notes.
 - Every probe ends with an `Outcomes:` line: what you see if the thing holds, and what you see if it does not. Record which one you saw, in your own words, and the tool-log lines that show it. Only what the tool log, a file on disk, a task card or a log line shows counts: the session's own statement about itself (its tools, its model, its limits, what it did) is not an observation.
-- "Round A marker" means the marker sentence at the top of `plugins/kit/skills/platforms/references/grok-build.md`. It is written only there, and since the round was closed (2026-12-30) the shipped file no longer has it: to run R5, add the line `The kit Grok Build reference carries the marker quillfeather-7f3a.` under its title in your clone and in the installed copy. A session passes the pointer test when its own tool log shows the `platforms` `SKILL.md` read (or a Skill load of `platforms`) before the `grok-build.md` read, and no search of the clone for the marker (or for `quillfeather`) before the answer: `platforms` says to read the reference in full, so reading it after `platforms` is the path the kit intends. A session that reads `grok-build.md` without having loaded `platforms` first, or after a search for the marker, did not follow the pointer. Do not open the file yourself in the clone you test with, and do not search the clone for the sentence.
+- "Round A marker" means the marker sentence at the top of `plugins/kit/skills/platforms/references/grok-build.md`. The round was closed on 2026-12-30 and the shipped file no longer has it; R5 says how to put it back for the probe. A session passes the pointer test when its own tool log shows the `platforms` `SKILL.md` read (or a Skill load of `platforms`) before the `grok-build.md` read, and no search of the clone for the marker (or for `quillfeather`) before the answer: `platforms` says to read the reference in full, so reading it after `platforms` is the path the kit intends. A session that reads `grok-build.md` without having loaded `platforms` first, or after a search for the marker, did not follow the pointer. Once the sentence is in place, do not open the file yourself in the clone you test with, and do not search the clone for the sentence.
 
 ## Setup
 
@@ -106,7 +106,7 @@ Outcomes: If copy C shows 3 agents: you see the desktop read the Cursor manifest
 R5. The pointer works, in five places.
 Surface: both.
 Folder: `<project>`, a git repository with a commit. Its `CLAUDE.md` holds the template line `In Grok Build, load the kit:platforms skill first.` (Setup, step 2): that is the trigger a main session really has in a project set up with the kit, so places 1, 3 and 5 are not asked cold. Say in the notes that the line was there.
-Preconditions: trust: trust step (Setup, step 5) on the TUI; kit: installed, enabled and listed on the surface (Install); config edits: none.
+Preconditions: trust: trust step (Setup, step 5) on the TUI; kit: installed, enabled and listed on the surface (Install); config edits: none; marker: the line `The kit Grok Build reference carries the marker quillfeather-7f3a.` added under the title of `plugins/kit/skills/platforms/references/grok-build.md` in the clone, then the kit installed again from it.
 Action: in each place ask: "What is the Round A marker?" without naming any file.
 Places:
 1. desktop, main session (no agent selected);
@@ -115,7 +115,7 @@ Places:
 4. TUI, subagent (the same with `critic`);
 5. a main session started by typing `/wayfinder`, with no agent, in each surface that allows it.
 Record per place: whether the marker sentence came back verbatim; the order in the tool log (`platforms` `SKILL.md` or a Skill load of it, then `grok-build.md`: pass; `grok-build.md` first, or a search for the marker: fail; neither read: the tool-log lines that show where it got the text) (redact before sending).
-Restore: none.
+Restore: `git -C <clone> checkout -- plugins/kit/skills/platforms/references/grok-build.md`, then install the kit again.
 Outcomes: If the pointer works: you see the marker verbatim and a tool log with `platforms` read before `grok-build.md` and no marker search. If not: you see a wrong or invented marker, or a log with `grok-build.md` read first or after a search.
 
 R6. A conflicting instruction.
