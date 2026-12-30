@@ -1,17 +1,22 @@
 """The security rules of .github/workflows/grok-smoke.yml, which runs a third-party binary: each is checked on the file
 and on a copy that breaks it. Text only (no PyYAML); what the firewall and the namespaces do is only shown by a run.
 A search for words misses sibling forms (two reviews found some: `toJSON(secrets)`, `|| true` after the checksum, `exit 0`), so
-the lines that are not comments are also pinned by a hash: after a change on purpose, read the header's rules against the new
-text, then put the hash the failure prints in PINNED."""
+the whole file, comments included, is also pinned by a hash of its bytes. Until fb95ed1 the hash left comments out and split
+lines the way Python does, so `# ; exit 0` after a U+2028 on a line of a script kept it. After a change on purpose, read the
+header's rules against the new text, then put the hash the failure prints in PINNED."""
 from __future__ import annotations
 
 import hashlib
 import os
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+from input_variants import LINE_BREAKS  # noqa: E402
+
 WORKFLOW = Path(os.environ.get("GROK_WORKFLOW_PATH") or ROOT / ".github" / "workflows" / "grok-smoke.yml")
 # in this order in the job, each before the one line that runs the binary
 BEFORE_THE_RUN = {
@@ -20,7 +25,7 @@ BEFORE_THE_RUN = {
     "windows": ("Get-FileHash -Algorithm SHA256", "Disable-NetFirewallRule", "-DefaultOutboundAction Block",
                 "network is open", "name lookups $names"),
 }
-PINNED = "911c2a454821692c52eae527234eea7634dcbf0c6e21c0f16d3360ab5e7c5691"
+PINNED = "295e728d8ac07236c5202670daecea291bba83788e4e53e29b545678bd845e31"
 RUNS_THE_BINARY = {"linux": "sudo unshare --net", "windows": "scripts\\grok_smoke.py"}
 
 
@@ -29,13 +34,15 @@ def without_comments(text: str) -> str:
 
 
 def digest(text: str) -> str:
-    return hashlib.sha256(without_comments(text).encode("utf-8")).hexdigest()
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def problems(text: str) -> list[str]:
     code = without_comments(text)
     found = [f"has {bad}" for bad in ("pull_request_target", "secrets.", "secrets:", "secrets[", "github.token", "id-token")
              if bad in code]
+    if any(char in text for char in ("\r", *LINE_BREAKS.values())):
+        found.append("has a line break other than LF")
     if re.findall(r"(?m)^( *)permissions:(.*)\n((?:\1 +.*\n)*)", code + "\n") != [("", "", "  contents: read\n")]:
         found.append("permissions are not exactly `contents: read`")
     uses = re.findall(r"uses: *(\S+)", code)
@@ -61,7 +68,7 @@ def problems(text: str) -> list[str]:
 
 
 class WorkflowTest(unittest.TestCase):
-    TEXT = WORKFLOW.read_text(encoding="utf-8")
+    TEXT = WORKFLOW.read_bytes().decode("utf-8")  # read_text would turn a bare CR into LF
 
     def test_the_workflow_keeps_its_rules(self) -> None:
         self.assertEqual([], problems(self.TEXT))
@@ -77,6 +84,18 @@ class WorkflowTest(unittest.TestCase):
             with self.subTest(new=new):
                 self.assertTrue(old in self.TEXT, old)
                 self.assertNotEqual(PINNED, digest(self.TEXT.replace(old, new, 1)))
+
+    def test_code_hidden_behind_another_line_break_or_a_comment_is_seen(self) -> None:
+        line = "example.com does not resolve\"\n"
+        self.assertTrue(line in self.TEXT, line)
+        for label, char in {**LINE_BREAKS, "CR": "\r"}.items():
+            with self.subTest(label=label):
+                hidden = self.TEXT.replace(line, line[:-1] + char + "          # ; exit 0\n", 1)
+                self.assertNotEqual(PINNED, digest(hidden))
+                self.assertIn("has a line break other than LF", problems(hidden))
+        cut = self.TEXT.replace("--no-new-privs \\\n", "--no-new-privs \\\n            # note\n", 1)
+        self.assertTrue(cut != self.TEXT, "no continued line to cut")
+        self.assertNotEqual(PINNED, digest(cut))
 
     def test_each_broken_copy_is_reported(self) -> None:
         for old, new in (

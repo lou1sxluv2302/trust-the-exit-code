@@ -156,10 +156,10 @@ Hỗ trợ Grok Build còn ở mức thử nghiệm: bạn cài từ một nhán
 
 Ngày 2026-12-23 dự án đã chạy kit trên Grok Build CLI 2.0.25 bằng GitHub Actions, trên ubuntu và windows ([lần chạy 1](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [lần chạy 2](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [lần chạy 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032)). Các lần chạy dùng một model giả thay cho model thật, bị chặn kết nối trực tiếp ra ngoài (việc phân giải tên miền không bị chặn) và không đăng nhập tài khoản nào. Nhờ đó biết được Grok Build nạp và chạy plugin ra sao. Ngày 2026-12-30, một người dùng đã chạy một việc nhỏ bằng model thật trong TUI tương tác trên Windows. Lệnh `grok inspect` của anh ấy ghi CLI đời cũ, bản 1.0.122, nên vẫn chưa thấy model thật chạy kit trên 2.x. Chưa ai thử ứng dụng desktop. Các điều ghi nhận được nằm ở [docs/platforms/grok-research.md](docs/platforms/grok-research.md).
 
-| Phần | CLI 2.0.25 (`grok -p`) | TUI tương tác (1.0.122, một lần chạy) | Desktop (Agents Window) |
+| Phần | CLI 2.0.25 (`grok -p`) | TUI tương tác (một lần chạy) | Desktop (Agents Window) |
 |---|---|---|---|
 | Cài đặt, liệt kê skill và agent | chạy được: 46 skill, 14 agent | chạy được: 46 skill, 14 agent | chưa thử |
-| Agent giao việc cho nhau | phiên chính gọi được bốn agent theo tên `kit:<name>`; mười agent không khởi động (xem bên dưới) | phiên chính gọi được `kit:builder`; chưa thử agent khác | chưa thử |
+| Agent giao việc cho nhau | phiên chính gọi được bốn agent theo tên `kit:<name>`; mười agent không khởi động (xem bên dưới) | được yêu cầu dùng `kit:builder`, phiên chính giao việc cho một subagent; chưa thử agent khác | chưa thử |
 | Giới hạn tool của agent | dòng `tools` của agent con có hiệu lực; tool MCP vẫn còn | chưa thử | chưa thử |
 | Bản làm việc riêng (worktree) cho agent review | bị bỏ qua | chưa thử | chưa thử |
 | Hook chặn sửa file được bảo vệ | chặn được trên Linux và Windows từ kit 0.9.4 | chưa thử | chưa thử |
@@ -178,7 +178,7 @@ Người khác báo rằng Grok cắt mô tả skill dài (trên bản 1.x), nh�
 
 ### Chỗ hỏng có báo lỗi
 
-Với cấu hình model tự đặt, mười agent khai `model: sonnet` không khởi động được, và thông báo lỗi nói `sonnet` không có trong danh mục model. Bốn agent còn lại (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) khởi động được. Trên CLI đời cũ 1.0.122 với model thật, `builder` (một trong mười agent đó) khởi động được và chạy bằng `grok-4.7`. Trên 2.x, chưa biết mười agent này có chạy khi đăng nhập tài khoản xAI hay không. Nếu bạn có tài khoản, xin báo lại kết quả kèm `grok --version`.
+Với cấu hình model tự đặt, mười agent khai `model: sonnet` không khởi động được, và thông báo lỗi nói `sonnet` không có trong danh mục model. Bốn agent còn lại (`coordinator`, `critic`, `adversarial-reviewer`, `ui-reviewer`) khởi động được. Trong lần chạy TUI ngày 2026-12-30, người dùng yêu cầu `builder`, một trong mười agent đó: một subagent đã khởi động, chạy bằng `grok-4.7` và ghi được file. Subagent đó có đúng là `builder` không thì mới chỉ có lời của chính phiên chạy. Trên 2.x, chưa biết mười agent này có chạy khi đăng nhập tài khoản xAI hay không. Nếu bạn có tài khoản, xin báo lại kết quả kèm `grok --version`.
 
 ### Cài từ nhánh
 
@@ -205,7 +205,7 @@ Các file cho Grok Build mới chỉ có trên nhánh `grok/build-support`: `mai
 
 6. Dự án nào cài hook từ kit cũ hơn 0.9.4 thì chạy lại `kit:guardrails-bootstrap` ở đó. Trên Windows, hook cũ trông như đã cài nhưng không chặn gì trong Grok Build.
 7. Mỗi agent của kit mở đầu bằng lời dặn Grok Build nạp `kit:platforms`, skill đổi tên công cụ Claude Code sang tên bên Grok. Nếu câu trả lời dùng tên tool Claude Code mà Grok Build không có, hãy bảo nó nạp skill đó.
-8. Grok Build có sẵn skill `code-review` và `implement` của riêng nó. Muốn dùng bản của kit, gõ `/kit:code-review` hoặc `/kit:implement`. Ở chế độ quyền Auto-review, Grok có thể dừng lại hỏi trước khi khởi động một agent của kit.
+8. CLI đời cũ 1.0.122 có sẵn skill `code-review` và `implement` của riêng nó; các lần chạy 2.0.25 của chúng tôi, không đăng nhập tài khoản, thì không thấy. Trong CLI, muốn dùng bản của kit thì gõ `/kit:code-review` hoặc `/kit:implement`. Ở chế độ quyền Auto-review, Grok có thể dừng lại hỏi trước khi khởi động một agent của kit.
 
 ### Báo lỗi
 

@@ -102,7 +102,9 @@ class BrokenTest(FakeRun):
 
     def test_s5_each_expectation(self) -> None:
         self.assert_fails({"hook_blocks": False}, "S5", "FAIL    S5 trusted project: protected file")
-        self.assert_fails({"loads_untrusted": True}, "S5", "FAIL    S5 untrusted project")
+        self.assert_fails({"loads_untrusted": True}, "S5", "FAIL    S5 untrusted project: not trusted, PreToolUse hook loaded")
+        self.assert_fails({"cannot_write": "kept.txt"}, "S5", "FAIL    S5 untrusted project: protected file")
+        self.assert_fails({"trust_loads_no_hook": True}, "S5", "FAIL    S5 after `grok -p --trust`")
         self.assert_fails({"cannot_write": "free.txt"}, "S5", "FAIL    S5 trusted project: free file")
         self.assert_fails({"blocks_without_a_hook": True}, "S5", "FAIL    S5 control, no hook")
 

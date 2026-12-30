@@ -33,7 +33,8 @@ def inspect() -> None:
     skills = [f.parent.name for f in Path(plugin).glob("skills/*/SKILL.md")] if plugin else []
     if "s1-control" in str(plugin) and MODE.get("control_loads_nothing"):
         names, skills = [], []
-    hooked = (S.get("trust") or MODE.get("loads_untrusted")) and (PROJECT / ".claude" / "settings.json").exists()
+    loads = S.get("trust") and not MODE.get("trust_loads_no_hook") or MODE.get("loads_untrusted")
+    hooked = loads and (PROJECT / ".claude" / "settings.json").exists()
     print(json.dumps({"skills": [{"name": n} for n in skills + MODE.get("extra_skills", [])],
                       "agents": [{"name": n} for n in names + ["explore"]],
                       "hooks": [{"event": "pre_tool_use"}] if hooked else [], "projectTrusted": bool(S.get("trust"))}))
