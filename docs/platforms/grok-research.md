@@ -1,14 +1,15 @@
 # What is known about Grok Build (read on 2026-12-23)
 
-This developer document stays in the repository and is left out of the plugin. Read on 2026-12-23: the terminal client's source (xai-org/grok-build at commit 2bdd1d6, version 1.0.45), about 32 public repositories in depth, and the vendor's pages. Only findings that matter to the kit are listed. G-44 to G-55 were recorded by this project on the 2.0.25 CLI; nothing else here was run by it.
+This developer document stays in the repository and is left out of the plugin. Read on 2026-12-23: the terminal client's source (xai-org/grok-build at commit 2bdd1d6, version 1.0.45), about 32 public repositories in depth, and the vendor's pages. Only findings that matter to the kit are listed. G-44 to G-55 were recorded by this project on the 2.0.25 CLI; nothing else here was run by it. G-56 to G-61 come from a user's run on 2026-12-30.
 
-**2.x changed how agents run underneath (G-01).** The user who is trying the kit is on 2.0.25. So every fact below that comes from 1.x is a hypothesis on 2.x until someone records it there. Where a recording (G-44 to G-55) settles or contradicts one, the recording wins.
+**2.x changed how agents run underneath (G-01).** The user who is trying the kit installed 2.0.25 on 2026-12-22, and his run of 2026-12-30 came from the older CLI, 1.0.122 (G-56). So every fact below that comes from 1.x is a hypothesis on 2.x until someone records it there. Where a recording (G-44 to G-55) settles or contradicts one, the recording wins.
 
 | Standing | Meaning |
 |---|---|
 | recorded on 2.x by this project | this project ran it on 2.0.25; the link is the public run that printed it |
 | recorded on 2.x | another project published an observation made on a 2.x build |
 | tested by others on 1.x | another project published an observation made on a 1.x build |
+| seen by a user on 1.x | a user of the kit ran it and sent the maintainer screenshots and command output; they hold personal paths and are not published |
 | source 1.x | read in the 1.0.45 source or its bundled user guide, not run |
 | claimed | a page or report says it, with no terminal version run that we can point to |
 
@@ -32,6 +33,19 @@ Since 2026-12-23 the workflow `grok-smoke` repeats part of these recordings (G-4
 | G-53 | Hooks in a project's `.claude/settings.json` are not loaded while the project is untrusted (`inspect`: `hooks []`, `projectTrusted false`; run 2 made edits in untrusted projects: no hook ran, nothing was blocked and stderr was empty, stdout was not kept) and are loaded after one `grok -p --trust`. The interactive trust prompt was not run | recorded on 2.x by this project | [run 2](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245536954), [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032) |
 | G-54 | `PreToolUse` protecting `data/**`, a `Write` call, trusted project. Linux: the command of kit 0.9.3 `python "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py pre`, the whole path quoted and a relative path all block. Windows: that command never starts the script; the other two start it and the edit still goes through; the whole path quoted plus `; exit $LASTEXITCODE` blocks. That suffix also blocks on Linux. The entry since kit 0.9.4, `"command": "python"` with `args`, blocks on both. An unprotected file is written in every case | recorded on 2.x by this project | [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032), [hook forms](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51261443300) |
 | G-55 | The hook's stdin carries both spellings (`hookEventName` `pre_tool_use` and `hook_event_name` `PreToolUse`, `toolName` and `tool_name` `write`, `toolInput.file_path` and `tool_input.file_path`), the environment has `CLAUDE_PROJECT_DIR` and `GROK_WORKSPACE_ROOT`, and the matcher `Edit\|Write\|MultiEdit\|NotebookEdit` matched the `write` tool | recorded on 2.x by this project | [run 3](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51247381032) |
+
+## Seen by a user on the older CLI 1.0.122 (2026-12-30)
+
+One small task (write one line to a new file) in the interactive TUI on Windows, with a real model, in an empty folder that is no git repository. The maintainer got four screenshots and the output of `grok plugin list` and `grok inspect --json`. The screenshots show no version. That the TUI was the same CLI as `inspect` is an Inference: same folder, four minutes apart.
+
+| Id | Finding | Standing | Link |
+|---|---|---|---|
+| G-56 | `inspect` says `grokVersion` 1.0.122, `channel` `stable`. The 2.0.25 CLI says 2.0.25 and `unified`, and the vendor says the new CLI's version starts with `2.`, so this run says nothing about 2.x. On 2026-12-30 the feeds named 1.0.122 (stable) and 2.0.31 (unified) | seen by a user on 1.x | [2.0.25 for comparison](https://github.com/lou1sxluv2302/trust-the-exit-code/actions/runs/51245096772), [version rule](https://docs.grok.com/build/whats-new), [stable feed](https://x.ai/cli/stable), [2.x feed](https://x.ai/cli/unified/latest) |
+| G-57 | The main session started `kit:builder`, which has `model: sonnet`; the TUI reports it completed in 42 s on `grok-4.7`. The file held the text asked for, by the byte dump in the session's answer. This fits G-14 (a model outside the catalog falls back to the parent's). One agent, one run. On 2.x with a signed-in account: not known | seen by a user on 1.x | not published |
+| G-58 | In the permission mode Auto-review, Grok stopped and asked before it started the subagent ("The task payload is unspecified, so it cannot be confirmed as ordinary local work") and before the session deleted a temporary file of its own | seen by a user on 1.x | not published |
+| G-59 | The final answer had the parts `kit:orchestrate` asks for (plan ledger, requirements with how each was verified, what is not verified, limits) and says its text went through the `scan.py` of `viet-nhu-nguoi`. Read from the answer, so G-43 applies. Whether the session ran as `kit:coordinator` is not visible | seen by a user on 1.x | not published |
+| G-60 | `plugin list` shows the kit twice, one folder under two spellings: `D:/...` as `kit-<hash>` and `D:\...` with the whole path as its id. `inspect` loads one of them. The id is the part of the path after the last `/` plus a hash of the path as typed, so the two spellings count as two installs | seen by a user on 1.x; the cause: source 1.x | [install_registry.rs](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-agent/src/plugins/install_registry.rs#L264) |
+| G-61 | Grok bundles its own `code-review` and `implement`. `inspect` marks the kit's as `invocableAs` `kit:code-review` and `kit:implement`, and the same for `grilling` where the user had another copy in `~/.claude/skills`. The guide says a plugin skill does not override a native one of the same name | seen by a user on 1.x; the rule: source 1.x | [skill guide](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/08-skills.md#L170) |
 
 ## Versions
 
