@@ -84,7 +84,7 @@ Phiên cloud và app Claude khác máy của bạn ở vài điểm:
 
 | Việc | Ở đó thế nào | Nên làm gì |
 |---|---|---|
-| Review độc lập | agent báo là không gọi được agent khác, nên mỗi reviewer làm một mình | nạp `kit:orchestrate` khi làm việc (coordinator tự nạp): skill này bảo phiên chính mở thêm một reviewer thứ hai, trừ khi thay đổi chỉ vài dòng |
+| Review độc lập | trong phiên cloud, agent không gọi được agent khác; reviewer trong app cũng báo như vậy, nên mỗi reviewer làm một mình | nạp `kit:orchestrate` khi làm việc (coordinator tự nạp): skill này bảo phiên chính mở thêm một reviewer thứ hai, trừ khi thay đổi chỉ vài dòng |
 | `/kit:vuln-scan` | không quét được trong phiên cloud: không có `osv-scanner`, và `api.osv.dev` bị chặn theo mặc định | quét trên máy mình hoặc bằng workflow CI hằng tuần |
 | Pull request thư viện | phiên cloud từ chối `gh pr` | chạy `merge_gate.py` trên máy mình |
 | Cài đặt cá nhân, `.claude/settings.local.json`, hồ sơ review | ở lại trên máy bạn | cài đặt nào phiên cloud cần thì đặt trong `.claude/settings.json` đã commit |
