@@ -67,27 +67,147 @@ Các bước này đọc từ tài liệu của Claude Code và chưa chạy th�
 
 ## Desktop và web
 
-Cùng một plugin chạy được trong app Claude Desktop, Claude Code trên web và app Claude. Không có phiên bản riêng nào phải cài.
+Cùng một bộ kit dùng được ở terminal, Claude Desktop, Claude Code trên web và app Claude. Bạn làm việc ở đâu thì chỉ cần làm theo phần đó.
 
-| Nơi chạy | Đưa kit vào bằng cách nào | Bài thử ngày 2027-01-01 |
+| Bạn làm việc ở | Máy tính phải bật | Xem phần |
 |---|---|---|
-| Desktop, tab **Code**, phiên trên máy | cài như trên; thêm `"agent": "kit:coordinator"` vào `.claude/settings.local.json` của project để mở phiên ở chế độ coordinator | đạt |
-| Claude Code trên web, phiên cloud | thêm vào tài khoản claude.ai (xem bên dưới) | đạt |
-| App Claude: cuộc chat trên claude.ai | dùng chung plugin trên tài khoản | đạt, trên tài khoản đã gộp Chat và Cowork |
-| Chat trên tài khoản còn tách **Chat** và **Cowork** | dùng chung plugin trên tài khoản | chưa chạy; theo tài liệu thì skill được nạp, còn agent bị bỏ qua mà không báo |
+| Claude Desktop, tab **Code** | có | [Claude Desktop](#claude-desktop) |
+| trình duyệt, project nằm trên GitHub | không | [Claude Code trên web](#claude-code-trên-web) |
+| cuộc chat trên claude.ai hoặc trong app Claude | không | [App Claude](#app-claude) |
 
-Cách thêm vào tài khoản: mở **Plugins** trên claude.ai, chọn **Add**, rồi **Add marketplace**, nhập `lou1sxluv2302/trust-the-exit-code`. Sau đó mở **Kit** trong danh sách và bấm thêm. Chỉ thêm marketplace thì plugin chưa được cài.
+Vài từ dùng bên dưới: *phiên* (session) là một lần làm việc với Claude. *Agent* là một Claude phụ nhận một việc riêng, còn *skill* là bản hướng dẫn Claude nạp khi cần. *Nhánh* là bản sao code để sửa riêng; *pull request* là lời đề nghị gộp nhánh vào code chính, và *merge* là bấm gộp.
 
-Bài thử là một việc nhỏ, mỗi nơi chạy một lần và ở terminal một lần: `kit:builder` sửa một test hỏng, `kit:adversarial-reviewer` tìm ra một lỗi cài sẵn. Việc lớn hơn thì chưa đo. Nguồn và chi tiết nằm trong [docs/research/claude-desktop-web.md](docs/research/claude-desktop-web.md).
+### Claude Desktop
 
-Phiên cloud và app Claude khác máy của bạn ở vài điểm:
+Cần gói Claude trả phí (Pro trở lên) và ba thứ trên máy:
 
-| Việc | Ở đó thế nào | Nên làm gì |
-|---|---|---|
-| Review độc lập | trong phiên cloud, agent không gọi được agent khác; reviewer trong app cũng báo như vậy, nên mỗi reviewer làm một mình | nạp `kit:orchestrate` khi làm việc (coordinator tự nạp): skill này bảo phiên chính mở thêm một reviewer thứ hai, trừ khi thay đổi chỉ vài dòng |
-| `/kit:vuln-scan` | không quét được trong phiên cloud: không có `osv-scanner`, và `api.osv.dev` bị chặn theo mặc định | quét trên máy mình hoặc bằng workflow CI hằng tuần |
-| Pull request thư viện | phiên cloud từ chối `gh pr` | chạy `merge_gate.py` trên máy mình |
-| Cài đặt cá nhân, `.claude/settings.local.json`, hồ sơ review | ở lại trên máy bạn | cài đặt nào phiên cloud cần thì đặt trong `.claude/settings.json` đã commit |
+- [Git](https://git-scm.com/downloads)
+- [Python](https://www.python.org/downloads/) 3.11 trở lên
+- lệnh `claude`: chỉ cần làm **Step 1** ở [trang cài Claude Code](https://code.claude.com/docs/en/quickstart). App Desktop không kèm lệnh này.
+
+Cài xong thì làm lần lượt:
+
+1. Mở một cửa sổ terminal mới (trên Windows: bấm Start, gõ `PowerShell`, bấm Enter). Gõ `git --version`, `python --version`, `claude --version`; cả ba phải in ra số phiên bản. Sau đó chạy hai dòng này:
+
+   ```bash
+   claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
+   claude plugin install kit@claude-agent-kit
+   ```
+
+   Gõ `claude plugin list` để kiểm tra: phải thấy `kit@claude-agent-kit`.
+2. Mở app Desktop, vào tab **Code**. Ở hàng nút cạnh ô nhập, chọn hai thứ: nơi chạy là **Local** (máy của bạn), và thư mục project (**Open folder…** hoặc **Open a folder**). Nút nào đứng trước thì tùy phiên bản app.
+3. Gửi câu này và bấm đồng ý khi Claude xin phép sửa file:
+
+   ```text
+   Tạo hoặc sửa file .claude/settings.local.json của project này để có "agent": "kit:coordinator". Giữ nguyên các mục khác.
+   ```
+
+   Nếu Claude không ghi được, bạn tự tạo file đó với nội dung: `{ "agent": "kit:coordinator" }`.
+4. Tạo phiên mới rồi mô tả việc cần làm.
+
+Bước 1 làm một lần trên mỗi máy, bước 3 một lần cho mỗi project. Claude sửa thẳng trong thư mục bạn chọn; bấm vào các con số như `+12 -1` để xem thay đổi.
+
+Từ đó, coordinator (agent điều phối của kit) dẫn dắt mọi phiên trong project này. Với project mới, nó có thể đề nghị thiết lập project trước. Nếu máy có `osv-scanner`, nó quét thư viện đầu phiên; thấy lỗ hổng thì nó có thể tự đẩy nhánh `deps/…` và mở pull request chờ bạn duyệt.
+
+### Claude Code trên web
+
+Cần gói Pro, Max, Ultra hoặc Team, hay tài khoản Enterprise có kèm Claude Code. Với tài khoản công ty, nếu không thêm được marketplace hoặc không kết nối được GitHub thì nhờ người quản trị bật giúp.
+
+Cài một lần:
+
+1. Mở [trang Plugins](https://claude.ai/customize/plugins). Chọn **Add**, rồi **Add marketplace**, nhập `lou1sxluv2302/trust-the-exit-code`.
+2. Tìm **Kit** trong danh sách, mở ra và bấm **Add**. Xong bước này kit mới thật sự được cài.
+3. Mở [claude.ai/code](https://claude.ai/code) và kết nối GitHub khi được hỏi. Nếu repo để private, cài thêm [Claude GitHub App](https://github.com/apps/claude/installations/new).
+4. Bấm nút đầu tiên dưới ô nhập. Gõ `Default` vào ô tìm kiếm ở đầu menu. Nếu không có ô tìm kiếm, tìm dưới mục **Cloud**. Đưa chuột lên dòng **Default** rồi bấm biểu tượng cài đặt hiện ra bên phải.
+5. Mở **Setup script**, dán nguyên khối dưới đây (ô đã có script thì dán xuống dưới), rồi bấm **Save changes**. Khối này dặn Claude giao việc viết code cho `kit:builder`, nhờ `kit:adversarial-reviewer` kiểm lại, và không bao giờ tự merge.
+
+   ```bash
+   #!/bin/bash
+   mkdir -p ~/.claude
+   cat > ~/.claude/CLAUDE.md <<'EOF'
+   # Coordination of software work
+
+   These rules are for work on a software project. In any other conversation, ignore them. If you were started as an agent with a task of your own, ignore them too and do that task.
+
+   You are the coordinator: you hand work to agents and check what they return. Do this without being asked.
+
+   When the work changes more than a few lines of code:
+
+   1. Call the Skill tool with `kit:orchestrate` before anything else and follow it. Once per session is enough.
+   2. Start the agent `kit:builder` to write the code. Do not write it yourself.
+   3. Start the agent `kit:adversarial-reviewer` on the result before you call it done.
+
+   Start the agent `kit:critic` on a software plan before you show it to me. Answer questions and make changes of a few lines yourself, without agents. If a skill or an agent named here is missing, say so in one sentence and do the work yourself.
+
+   Ask me before you publish, delete data or spend money. Never merge a pull request.
+   EOF
+   ```
+
+6. Kiểm tra: tạo phiên mới và gõ `/context`. Dưới mục **Memory files** phải có `/root/.claude/CLAUDE.md`.
+
+Mỗi lần có việc:
+
+1. Tạo phiên mới, chọn repo bằng nút dưới ô nhập (có thể nằm trong mục **Repositories**) rồi mô tả việc cần làm.
+2. Claude để thay đổi trên một nhánh riêng, code chính của bạn chưa bị đụng tới. Trên thẻ **Changes** cạnh cuộc chat, bấm vào các con số (như `+42 -18`) để xem. Không thấy thẻ này thì bấm **Activity panel** hoặc **Show session rail** ở thanh tiêu đề.
+3. Thấy ổn thì bấm **Create PR**, mở pull request đó trên GitHub rồi bấm **Merge pull request**.
+
+### App Claude
+
+Cần gói Pro, Max hoặc Ultra, hay gói Team, Enterprise đã bật **Chat and Cowork unified**. Nếu tài khoản của bạn vẫn bắt chọn riêng **Chat** hoặc **Cowork**, agent của kit sẽ không chạy trong cuộc chat. Khi đó hãy dùng một trong hai phần ở trên.
+
+Cài một lần:
+
+1. Thêm kit vào tài khoản: làm bước 1 và 2 của phần [Claude Code trên web](#claude-code-trên-web).
+2. Bấm vào chữ cái đầu tên bạn ở góc dưới bên trái, chọn **Settings**, rồi **Your Claude** (giao diện cũ ghi là **Account**), tìm ô **Instructions** (hoặc **Instructions for Claude**). Nếu ô đã có chữ thì giữ nguyên, dán cả khối dưới đây vào cuối. Khối này dặn Claude chỉ dùng kit cho việc phần mềm, các cuộc chat khác vẫn như cũ.
+
+   ```text
+   # Coordination of software work
+
+   These rules are for work on a software project. In any other conversation, ignore them. If you were started as an agent with a task of your own, ignore them too and do that task.
+
+   You are the coordinator: you hand work to agents and check what they return. Do this without being asked.
+
+   When the work changes more than a few lines of code:
+
+   1. Call the Skill tool with `kit:orchestrate` before anything else and follow it. Once per session is enough.
+   2. Start the agent `kit:builder` to write the code. Do not write it yourself.
+   3. Start the agent `kit:adversarial-reviewer` on the result before you call it done.
+
+   Start the agent `kit:critic` on a software plan before you show it to me. Answer questions and make changes of a few lines yourself, without agents. If a skill or an agent named here is missing, say so in one sentence and do the work yourself.
+
+   Ask me before you publish, delete data or spend money. Never merge a pull request.
+   ```
+
+3. Kiểm tra: mở cuộc chat mới và gõ `/kit`. Các skill của Kit phải hiện ra.
+
+Mỗi lần có việc:
+
+1. Nén project thành file zip. Bỏ ra ngoài mật khẩu, khóa, file `.env` và thư mục thư viện như `node_modules`. Mở cuộc chat mới và đính kèm file đó.
+2. Mô tả việc cần làm và bảo Claude gửi lại các file đã sửa. Tải về, sao lưu bản cũ rồi mới chép đè vào project.
+
+### Khi chạy không đúng
+
+Với việc nhiều bước, bạn sẽ thấy `kit:orchestrate` rồi `kit:builder` trong những bước đầu của Claude.
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| Claude tự viết code, không gọi agent nào | Nếu chỉ sửa vài dòng thì như vậy là đúng. Còn không, gửi câu này: `Nạp skill kit:orchestrate và điều phối việc này. Dùng kit:builder để viết code, kit:adversarial-reviewer để review.` Mỗi phiên chỉ cần gửi một lần. |
+| Gõ `/context` không thấy `/root/.claude/CLAUDE.md` | Setup script chưa được lưu, hoặc phiên này mở trước khi bạn lưu. Làm lại bước 4 và 5 rồi tạo phiên mới. |
+| Claude không biết `kit:orchestrate` là gì | Kit chưa được cài. Web và app: mở **Kit** trên trang Plugins và bấm **Add**. Desktop: chạy lại hai lệnh ở bước 1. Sau đó tạo phiên mới. |
+| Không thấy repo của mình trong danh sách | Cài [Claude GitHub App](https://github.com/apps/claude/installations/new) và cho app này quyền vào repo đó. |
+| Claude báo "not scanned" | Chưa quét được thư viện, bạn cứ làm việc tiếp. Muốn quét thì cài [`osv-scanner`](https://github.com/google/osv-scanner) trên máy rồi chạy `/kit:vuln-scan` ở đó; trên web không quét được. |
+| Bạn muốn tắt kit | Desktop: xóa mục `"agent"` trong `.claude/settings.local.json`. Web: xóa khối đã dán trong **Setup script**. App: xóa khối đã dán trong **Instructions**. Sau đó tạo phiên mới. |
+
+### Đã thử những gì, còn giới hạn nào
+
+- Ngày 2027-01-01, một việc nhỏ đã chạy thành công ở terminal, Desktop, Claude Code trên web và một cuộc chat trên claude.ai, mỗi nơi một lần. Việc lớn hơn thì chưa đo.
+- Khối chữ bạn dán vào mới được thử trong terminal: với việc code nhiều bước, 6 trên 7 phiên tự gọi `kit:builder`. Trên web và app thì chưa thử.
+- Các bước về nhánh và nút **Create PR** lấy từ tài liệu của Claude, chưa chạy thử với kit.
+- Trên web, mỗi reviewer làm một mình, nên kit cho phiên chính mở thêm một reviewer thứ hai khi thay đổi nhiều hơn vài dòng.
+- Giao việc cho agent tốn hạn mức hơn chat thường.
+- Nên làm trên máy của bạn: `/kit:vuln-scan`, xét pull request thư viện, và các lệnh chỉ bạn gõ được như `/kit:grill-with-docs`.
+
+Nguồn và chi tiết: [docs/research/claude-desktop-web.md](docs/research/claude-desktop-web.md).
 
 ## Lệnh hay dùng
 

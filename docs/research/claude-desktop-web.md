@@ -44,6 +44,17 @@ Package limits are no obstacle: 135 tracked files, 0.9 MB, no `bin/` folder (whi
 - Desktop Code tab: `"agent": "kit:coordinator"` in the project's settings works (measured; the key is valid in any settings file [D14]). Typing `@` offers user-level subagents [D1], and a plugin agent is not one.
 - Cloud: only a committed `.claude/settings.json` reaches the session, which would make the coordinator the default for everyone who clones the repository; not run.
 - Claude app: no documented way. `kit:orchestrate` is a skill the model can load, so it carries the rules there.
+- Cloud and app, without a word from the user: standing instructions that say to load `kit:orchestrate` and start the agents. In the cloud an environment's setup script writes them to `~/.claude/CLAUDE.md` [D17]; in the app they go into the account's instructions [D18]. Neither was run there. The text in the README was tried as a project `CLAUDE.md` in `claude -p` on Windows (2027-01-01, Claude Code 2.1.358), on a request of several steps in a throwaway repository:
+
+  | Text | Model | Loaded `kit:orchestrate` | Started `kit:builder` |
+  |---|---|---|---|
+  | 1: names the agents ("Code: `kit:builder`") | Haiku | 4 of 4 | 0 of 4 |
+  | 2: says to start them and not to write the code itself | Haiku | 3 of 4 | 3 of 4 |
+  | 2 | Sonnet | 3 of 3 | 3 of 3 |
+  | 3, the one in the README: as 2, but for software work only, with a way out for an agent that reads it and for a missing kit | Haiku | 4 of 4 | 4 of 4 |
+  | 3 | Sonnet | 2 of 3 | 2 of 3 |
+
+  Most runs were stopped when the first agent started. With text 3 one Sonnet run went to the end with `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`, the cloud's limit (estimated 0.65 USD): `kit:builder` wrote the code itself although it reads the same `CLAUDE.md` [D19], then `kit:adversarial-reviewer` ran. Also with text 3: three small requests and three chats that were not about code (a trip, a study plan) started no agent and loaded no kit skill, and in two runs with the kit turned off Claude wrote the code itself.
 
 ## Hand-made skills-only copies: what they cost
 
@@ -68,6 +79,7 @@ Recommendation: A. The fixes go where the gap is (`kit:orchestrate` for the seco
 
 - All surfaces: how the kit does on a large task; the benchmark is one small one.
 - Surface 2 was not run.
+- Desktop: whether a marketplace other than Anthropic's can be added in the app without the `claude` command. The documentation describes installing from the marketplaces already added.
 - Surface 3: `gh api` in a session started from a GitHub repository. The documentation says it works for attached repositories [D11]; not run.
 - Surface 4: the nesting limit. The reviewer said it had no tool to start agents and the app's environment sets `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`; its value was not read.
 - Surface 4: why `isolation: worktree` did not apply. The session did not start inside the repository, which was unpacked from a zip file, so there may have been nothing to branch from (Inference).
@@ -96,3 +108,6 @@ All read 2027-01-01.
 | D14 | https://code.claude.com/docs/en/settings-reference.md, `agent` | "Scope: Any file" |
 | D15 | https://code.claude.com/docs/en/skills.md, "Using skill frontmatter outside Claude Code" | the six keys a skill upload accepts |
 | D16 | https://claude.com/docs/plugins/overview.md, "Upload a plugin file" | a zip of the plugin folder becomes a plugin on the account |
+| D17 | https://code.claude.com/docs/en/cloud-environments.md, "Add personal preferences without committing to the repo" | a setup script that writes `~/.claude/CLAUDE.md`, loaded as user instructions |
+| D18 | https://support.claude.com/en/articles/10185728-understanding-claude-s-personalization-features | account instructions apply to all conversations with Claude; cloud sessions are not named |
+| D19 | https://code.claude.com/docs/en/sub-agents.md, what a subagent's initial context contains | every level of the `CLAUDE.md` hierarchy, `~/.claude/CLAUDE.md` included |

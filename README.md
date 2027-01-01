@@ -67,27 +67,147 @@ These steps were read in Claude Code's documentation and never run; the sources 
 
 ## Desktop and web
 
-The same plugin works in the Claude Desktop app, in Claude Code on the web and in the Claude app. There is no second version to install.
+The same kit works in the terminal, in Claude Desktop, in Claude Code on the web and in the Claude app. Pick the one place where you work and follow only that part.
 
-| Where | How the kit gets there | Benchmark, 2027-01-01 |
+| You work in | Your computer must be on | Go to |
 |---|---|---|
-| Desktop, **Code** tab, local session | the install above; `"agent": "kit:coordinator"` in the project's `.claude/settings.local.json` starts it as the coordinator | passed |
-| Claude Code on the web, cloud session | add it to your claude.ai account (below) | passed |
-| Claude app: a chat on claude.ai | the same account plugin | passed, on an account where Chat and Cowork are one |
-| Chat on an account that still shows **Chat** and **Cowork** apart | the same account plugin | not run; the documentation says the skills load and the agents are ignored without an error |
+| Claude Desktop, **Code** tab | yes | [Claude Desktop](#claude-desktop) |
+| a browser, with a project on GitHub | no | [Claude Code on the web](#claude-code-on-the-web) |
+| a chat on claude.ai or in the Claude app | no | [Claude app](#claude-app) |
 
-To add it to your account, open the Plugins page on claude.ai, choose Add, then Add marketplace, and enter `lou1sxluv2302/trust-the-exit-code`. Kit then shows up in the list. Open it and add it too, because adding the marketplace alone does not install the plugin.
+Words used below: a *session* is one working conversation with Claude. An *agent* is a helper Claude with its own task, and a *skill* is a guide Claude loads when it needs one. A *branch* is a separate copy of your code, a *pull request* proposes to put it into the main code, and *merging* does that.
 
-The benchmark is one small task, run once in each place and once in the terminal: `kit:builder` fixed a failing test and `kit:adversarial-reviewer` found a planted defect. Larger work was not measured. The sources and the details are in [docs/research/claude-desktop-web.md](docs/research/claude-desktop-web.md).
+### Claude Desktop
 
-A cloud session and the Claude app differ from your own machine in a few ways:
+You need a paid Claude plan (Pro or higher) and three things on your computer:
 
-| What | There | What to do |
-|---|---|---|
-| Independent review | an agent cannot start agents in a cloud session, and a reviewer in the app reported the same, so a reviewer works alone | load `kit:orchestrate` for the work (the coordinator does): it has the main session start a second reviewer, except for changes of a few lines |
-| `/kit:vuln-scan` | cannot scan in a cloud session: `osv-scanner` is not installed and `api.osv.dev` is blocked by default | scan on your own machine or with the weekly CI workflow |
-| Dependency pull requests | `gh pr` is refused in a cloud session | run `merge_gate.py` on your own machine |
-| User settings, `.claude/settings.local.json`, review records | they stay on your machine | put the settings a cloud session needs in the committed `.claude/settings.json` |
+- [Git](https://git-scm.com/downloads)
+- [Python](https://www.python.org/downloads/) 3.11 or later
+- the `claude` command: you only need **Step 1** of [the Claude Code install page](https://code.claude.com/docs/en/quickstart). The Desktop app does not include this command.
+
+Then, in this order:
+
+1. Open a new terminal window (on Windows: press Start, type `PowerShell`, press Enter). Type `git --version`, `python --version` and `claude --version`; each must print a version number. Then run these two lines:
+
+   ```bash
+   claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
+   claude plugin install kit@claude-agent-kit
+   ```
+
+   Type `claude plugin list` to check: you should see `kit@claude-agent-kit`.
+2. Open the Desktop app and go to the **Code** tab. In the row of buttons next to the message box, set two things: where Claude runs (**Local**, your computer) and your project folder (**Open folder…** or **Open a folder**). Which button comes first depends on your app version.
+3. Send this sentence, and allow the change when Claude asks:
+
+   ```text
+   Create or edit .claude/settings.local.json in this project so it has "agent": "kit:coordinator". Keep everything else in it.
+   ```
+
+   If Claude cannot write the file, create it yourself with this content: `{ "agent": "kit:coordinator" }`.
+4. Start a new session and describe the work.
+
+Do step 1 once per computer and step 3 once per project. Claude edits the folder you chose directly; select the numbers such as `+12 -1` to see the changes.
+
+From then on the kit's coordinator leads every session in this project. In a new project it may suggest setting the project up first. If your computer has `osv-scanner`, it scans your libraries at the start of a session; when it finds a vulnerability it may push a `deps/…` branch and open a pull request for you to approve.
+
+### Claude Code on the web
+
+You need a Pro, Max, Ultra or Team plan, or an Enterprise seat that includes Claude Code. With a company account, ask your administrator if you cannot add the marketplace or connect GitHub.
+
+Set up once:
+
+1. Open [the Plugins page](https://claude.ai/customize/plugins). Choose **Add**, then **Add marketplace**, and enter `lou1sxluv2302/trust-the-exit-code`.
+2. Find **Kit** in the list, open it and choose **Add**. The kit is installed only after this step.
+3. Open [claude.ai/code](https://claude.ai/code) and connect GitHub when it asks. For a private repository, also install the [Claude GitHub App](https://github.com/apps/claude/installations/new).
+4. Select the first button under the message box. Type `Default` in the search field at the top of the menu. If there is no search field, look under **Cloud**. Point at **Default** and select the settings icon that appears on its right.
+5. Open **Setup script**, paste this whole block (below any script that is already there), then select **Save changes**. It tells Claude to give coding work to `kit:builder`, to have `kit:adversarial-reviewer` check it, and never to merge by itself.
+
+   ```bash
+   #!/bin/bash
+   mkdir -p ~/.claude
+   cat > ~/.claude/CLAUDE.md <<'EOF'
+   # Coordination of software work
+
+   These rules are for work on a software project. In any other conversation, ignore them. If you were started as an agent with a task of your own, ignore them too and do that task.
+
+   You are the coordinator: you hand work to agents and check what they return. Do this without being asked.
+
+   When the work changes more than a few lines of code:
+
+   1. Call the Skill tool with `kit:orchestrate` before anything else and follow it. Once per session is enough.
+   2. Start the agent `kit:builder` to write the code. Do not write it yourself.
+   3. Start the agent `kit:adversarial-reviewer` on the result before you call it done.
+
+   Start the agent `kit:critic` on a software plan before you show it to me. Answer questions and make changes of a few lines yourself, without agents. If a skill or an agent named here is missing, say so in one sentence and do the work yourself.
+
+   Ask me before you publish, delete data or spend money. Never merge a pull request.
+   EOF
+   ```
+
+6. Check it: start a new session and type `/context`. Under **Memory files** you should see `/root/.claude/CLAUDE.md`.
+
+For each piece of work:
+
+1. Start a new session, choose the repository with the button under the message box (it may be under **Repositories**) and describe the work.
+2. Claude puts its changes on a separate branch, so your main code is untouched. On the **Changes** card beside the chat, select the numbers (such as `+42 -18`) to read them. If you don't see the card, select **Activity panel** or **Show session rail** in the title bar.
+3. When you are happy with them, select **Create PR**, open that pull request on GitHub and select **Merge pull request**.
+
+### Claude app
+
+You need a Pro, Max or Ultra plan, or a Team or Enterprise plan with **Chat and Cowork unified** turned on. If your account still offers **Chat** and **Cowork** as two separate choices, the kit's agents do not run in a chat. Use one of the two parts above instead.
+
+Set up once:
+
+1. Add the kit to your account: steps 1 and 2 of [Claude Code on the web](#claude-code-on-the-web).
+2. Select your initials at the bottom left, then **Settings**, then **Your Claude** (older layout: **Account**), and find **Instructions** (or **Instructions for Claude**). Keep any text that is already there and paste this whole block below it. It asks Claude to use the kit for software work only; your other chats stay as they are.
+
+   ```text
+   # Coordination of software work
+
+   These rules are for work on a software project. In any other conversation, ignore them. If you were started as an agent with a task of your own, ignore them too and do that task.
+
+   You are the coordinator: you hand work to agents and check what they return. Do this without being asked.
+
+   When the work changes more than a few lines of code:
+
+   1. Call the Skill tool with `kit:orchestrate` before anything else and follow it. Once per session is enough.
+   2. Start the agent `kit:builder` to write the code. Do not write it yourself.
+   3. Start the agent `kit:adversarial-reviewer` on the result before you call it done.
+
+   Start the agent `kit:critic` on a software plan before you show it to me. Answer questions and make changes of a few lines yourself, without agents. If a skill or an agent named here is missing, say so in one sentence and do the work yourself.
+
+   Ask me before you publish, delete data or spend money. Never merge a pull request.
+   ```
+
+3. Check it: open a new chat and type `/kit`. The kit's skills should appear.
+
+For each piece of work:
+
+1. Put the project in a zip file. Leave out passwords, keys, `.env` files and library folders such as `node_modules`. Start a new chat and attach it.
+2. Describe the work and ask for the changed files back. Download them, back up your old files, then copy them into the project.
+
+### If something is off
+
+For work of several steps you should see `kit:orchestrate` and then `kit:builder` among Claude's first steps.
+
+| What you see | What to do |
+|---|---|
+| Claude writes the code itself and starts no agent | For a change of a few lines this is right. Otherwise send: `Load the skill kit:orchestrate and coordinate this work. Use kit:builder for the code and kit:adversarial-reviewer for the review.` Once per session is enough. |
+| `/context` does not list `/root/.claude/CLAUDE.md` | The setup script was not saved, or the session is older than the script. Do steps 4 and 5 again, then start a new session. |
+| Claude does not know `kit:orchestrate` | The kit is not installed. Web and app: open **Kit** on the Plugins page and choose **Add**. Desktop: run the two commands of step 1 again. Then start a new session. |
+| Your repository is not in the list | Install the [Claude GitHub App](https://github.com/apps/claude/installations/new) and give it access to that repository. |
+| Claude says "not scanned" | Your libraries were not checked; you can carry on. To check them, install [`osv-scanner`](https://github.com/google/osv-scanner) on your computer and run `/kit:vuln-scan` there. It does not work on the web. |
+| You want to turn the kit off | Desktop: delete the `"agent"` entry in `.claude/settings.local.json`. Web: delete the pasted block in **Setup script**. App: delete the pasted block in **Instructions**. Then start a new session. |
+
+### What was tested, and the limits
+
+- On 2027-01-01 one small task passed in the terminal, in Desktop, in Claude Code on the web and in a claude.ai chat, once in each. Larger work was not measured.
+- The block you paste was tried in the terminal: on coding work of several steps 6 of 7 sessions started `kit:builder`. It has not been tried on the web or in the app.
+- The steps with the branch and **Create PR** come from the Claude documentation and were not run with the kit.
+- On the web each reviewer works alone, so the kit has the main session start a second reviewer when the change is more than a few lines.
+- Agents use more of your plan than a plain chat.
+- Do these on your own computer: `/kit:vuln-scan`, the check of dependency pull requests, and commands only you can type, such as `/kit:grill-with-docs`.
+
+Sources and details: [docs/research/claude-desktop-web.md](docs/research/claude-desktop-web.md).
 
 ## Everyday commands
 
