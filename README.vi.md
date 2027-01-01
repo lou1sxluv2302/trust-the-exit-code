@@ -65,6 +65,30 @@ claude plugin install kit@claude-agent-kit
 
 Các bước này đọc từ tài liệu của Claude Code và chưa chạy thử; đoạn trích nguồn nằm trong [docs/research/github-releases.md](docs/research/github-releases.md).
 
+## Desktop và web
+
+Cùng một plugin chạy được trong app Claude Desktop, Claude Code trên web và app Claude. Không có phiên bản riêng nào phải cài.
+
+| Nơi chạy | Đưa kit vào bằng cách nào | Bài thử ngày 2027-01-01 |
+|---|---|---|
+| Desktop, tab **Code**, phiên trên máy | cài như trên; thêm `"agent": "kit:coordinator"` vào `.claude/settings.local.json` của project để mở phiên ở chế độ coordinator | đạt |
+| Claude Code trên web, phiên cloud | thêm vào tài khoản claude.ai (xem bên dưới) | đạt |
+| App Claude: cuộc chat trên claude.ai | dùng chung plugin trên tài khoản | đạt, trên tài khoản đã gộp Chat và Cowork |
+| Chat trên tài khoản còn tách **Chat** và **Cowork** | dùng chung plugin trên tài khoản | chưa chạy; theo tài liệu thì skill được nạp, còn agent bị bỏ qua mà không báo |
+
+Cách thêm vào tài khoản: mở **Plugins** trên claude.ai, chọn **Add**, rồi **Add marketplace**, nhập `lou1sxluv2302/trust-the-exit-code`. Sau đó mở **Kit** trong danh sách và bấm thêm. Chỉ thêm marketplace thì plugin chưa được cài.
+
+Bài thử là một việc nhỏ, mỗi nơi chạy một lần và ở terminal một lần: `kit:builder` sửa một test hỏng, `kit:adversarial-reviewer` tìm ra một lỗi cài sẵn. Việc lớn hơn thì chưa đo. Nguồn và chi tiết nằm trong [docs/research/claude-desktop-web.md](docs/research/claude-desktop-web.md).
+
+Phiên cloud và app Claude khác máy của bạn ở vài điểm:
+
+| Việc | Ở đó thế nào | Nên làm gì |
+|---|---|---|
+| Review độc lập | agent báo là không gọi được agent khác, nên mỗi reviewer làm một mình | không phải làm gì: `kit:orchestrate` tự mở thêm một reviewer thứ hai |
+| `/kit:vuln-scan` | phiên cloud báo "chưa quét": không có `osv-scanner`, và `api.osv.dev` bị chặn theo mặc định | quét trên máy mình hoặc bằng workflow CI hằng tuần |
+| Pull request thư viện | phiên cloud từ chối `gh pr` | chạy `merge_gate.py` trên máy mình |
+| Cài đặt cá nhân, `.claude/settings.local.json`, hồ sơ review | ở lại trên máy bạn | commit những gì phiên cloud cần thấy |
+
 ## Lệnh hay dùng
 
 | Lệnh | Để làm gì |

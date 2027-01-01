@@ -40,7 +40,7 @@ The settings template carries a `PreToolUse` entry for `Skill|Agent` that runs `
 
 ### No Claude attribution (opt-in, off by default)
 
-Claude Code adds a `Co-Authored-By: Claude` trailer to commits it makes and a "Generated with Claude Code" line to PRs. When the owner says they want neither (the caller's brief says so; a subagent cannot ask), add `"attribution": {"commit": "", "pr": ""}` to `.claude/settings.json` (`settings.local.json` in local mode). It is not in the template. Tested 2026-12-19, Claude Code 2.1.353: `claude -p` commits carried the trailer 2 of 2 times without the setting and 0 of 2 with it. Like every project setting it applies only to sessions started at the project root.
+Claude Code adds a `Co-Authored-By: Claude` trailer to commits it makes and a "Generated with Claude Code" line to PRs. When the owner says they want neither (the caller's brief says so; a subagent cannot ask), add `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` to `.claude/settings.json` (`settings.local.json` in local mode). `sessionUrl` covers the `Claude-Session:` trailer and the link in pull requests that cloud and Remote Control sessions add (documentation, read 2027-01-01, not run). It is not in the template. Tested 2026-12-19, Claude Code 2.1.353, with `commit` and `pr`: `claude -p` commits carried the `Co-Authored-By` trailer 2 of 2 times without the setting and 0 of 2 with it. Like every project setting it applies only to sessions started at the project root.
 
 ### Local mode
 

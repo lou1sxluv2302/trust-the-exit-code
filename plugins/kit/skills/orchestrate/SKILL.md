@@ -29,6 +29,8 @@ Every brief to a subagent names:
 - that the result opens with a status line, `PASS`, `ISSUES` or `BLOCKED` (section 4);
 - for `kit:adversarial-reviewer`: the commit to check out (commit to a branch first, if the owner has agreed to commits) and `small-change` mode of `kit:interrogate` when the diff is a few lines, so it lists and proves every caller and consumer. The brief also names your `git rev-parse --show-toplevel`, so the reviewer can tell its own worktree from your folder.
 
+Where agents cannot start agents, one `kit:adversarial-reviewer` does every part of its review alone and nothing in it is independent. That is so in a Claude Code cloud session and in the Claude app (the shell has `CLAUDE_CODE_REMOTE=true`), and wherever a reviewer reports that it has no tool to start agents. For a change that is not `small-change`, start two of them yourself in one turn on the same commit: one brief asks only for `kit:interrogate` in `full` mode, the other only for `kit:code-review`, and both say that the reviewer has to do each angle itself. Neither brief mentions the other reviewer. If you learn it from the first reviewer's result, start the second then, without showing it that result. Merge findings that share a root cause, and name both reviewers in the record.
+
 Route any change to what people see, including UI declared in config (dashboard files, form or report definitions), to `kit:ui-reviewer`.
 
 ## 4. Settle facts before reporting
