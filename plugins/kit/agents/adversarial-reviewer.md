@@ -34,6 +34,6 @@ Start with one status line: `PASS <commit>`, `ISSUES <commit>` or `BLOCKED` (wha
 - **Intent** as you understood it.
 - **Verified findings**: command, output, how it breaks the intent, severity (blocks merge / should fix / note).
 - **Standards and spec**: the `kit:code-review` report.
-- **Gaps**: each angle with no valid result after one retry (from `kit:interrogate`); a gap is not a pass. If you have no tool to start agents, do every angle yourself and say here that this is one reader's review, so the caller can start a second reviewer on the same commit.
+- **Gaps**: each angle with no valid result after one retry (from `kit:interrogate`); a gap is not a pass. If you have no tool to start agents, do every angle yourself and say here that this is one reader's review, so that, unless it is a `small-change` review, the caller can start a second reviewer on the same commit.
 - **Dropped**: count and reasons.
 - **Check command**: result.

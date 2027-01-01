@@ -1,6 +1,6 @@
 # Running the kit in Claude Desktop and on the web
 
-Date: 2027-01-01. Kit 0.10.0 at 1854129, Claude Code 2.1.358 on the owner's machine. Docs were downloaded as raw Markdown on that day and quoted from the text. The first version repeated the documentation only. Rows marked "measured" were run later the same day: one benchmark (a failing test for `kit:builder`, a planted defect for `kit:adversarial-reviewer`) on surfaces 1, 3 and 4 and in the terminal.
+Date: 2027-01-01. Kit 0.10.0 at 1854129, Claude Code 2.1.358 on the owner's machine. Docs were downloaded as raw Markdown on that day and quoted from the text. The first version repeated the documentation only. Rows marked "measured" were run later the same day: one benchmark (a failing test for `kit:builder`, a planted defect for `kit:adversarial-reviewer`) on surfaces 1, 3 and 4 and in the terminal. A second, review-only benchmark tried the text of kit 0.10.1 in a cloud session and in the terminal.
 
 ## Question
 
@@ -35,7 +35,7 @@ Package limits are no obstacle: 135 tracked files, 0.9 MB, no `bin/` folder (whi
 | A hook that cannot start does not block: "failing to start ... The action proceeds" [D12]. The template starts `python`; the docs promise "Python 3.x" and do not name a `python` command [D11]; a cloud session has one (measured) | `guardrails-bootstrap/templates/settings.json` | if `python` is missing, a protected path can be edited with only a notice. True on any machine, not only the cloud. `"onFailure": "block"` (2.1.295 or later) closes it [D12], but then every edit is blocked on a machine without `python`, and what an older Claude Code or Grok Build does with the key is not known |
 | Claude Code tells Claude to add a `Claude-Session:` trailer in cloud and Remote Control sessions; off with `attribution.sessionUrl: false` [D13] | this repository set only `commit` and `pr` until this note; `check_commit_trailers.py` rejects that trailer | a commit made in either would fail this repository's own check |
 | `.claude/settings.local.json` and everything outside the clone stay behind [D4] | the `agent` setting, `.git/kit-reviews`, the stored scan result | the coordinator must be chosen in the session; review records do not travel between the machine and the cloud |
-| An agent cannot start agents: the session sets `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` (measured) | `kit:interrogate`, `kit:code-review` inside `kit:adversarial-reviewer` | one reviewer did every part alone. Since kit 0.10.1 `kit:orchestrate` has the main session start two reviewers. Measured in a cloud session with that text as a project skill and a prompt that did not name the limit: two reviewers at the same time, one `kit:interrogate`, one `kit:code-review`, each in its own worktree on the same commit. In a terminal run with the same limit, where the session learned it only from the first reviewer's result, it started a second one with the same brief |
+| An agent cannot start agents: the session sets `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` (measured) | `kit:interrogate`, `kit:code-review` inside `kit:adversarial-reviewer` | one reviewer did every part alone. Since kit 0.10.1 `kit:orchestrate` has the main session start two reviewers. Measured in a cloud session with that text as a project skill and a prompt that did not name the limit (a script in the test repository, which the prompt says to run last, does name it): two reviewers at the same time, one `kit:interrogate`, one `kit:code-review`, each in its own worktree on the same commit. In a terminal run with the same limit, where the session learned it only from the first reviewer's result, it started a second one with the same brief |
 | The proxy refuses tag pushes [D10] | release steps | tags stay a local job, as now |
 
 ## Starting as the coordinator
@@ -72,6 +72,7 @@ Recommendation: A. The fixes go where the gap is (`kit:orchestrate` for the seco
 - Surface 4: the nesting limit. The reviewer said it had no tool to start agents and the app's environment sets `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`; its value was not read.
 - Surface 4: why `isolation: worktree` did not apply. The session did not start inside the repository, which was unpacked from a zip file, so there may have been nothing to branch from (Inference).
 - Whether the 18 user-only skills (`disable-model-invocation`) can be typed on surfaces 3 and 4. The account accepted all 46 skills and 14 agents, `claude-handoff` included, although the Agent Skills page lists `claude` as a reserved word [D9] and a single skill upload rejects unknown keys [D15].
+- Trying an unmerged branch of the kit in the cloud or the app: "Upload plugin" takes a zip [D16]; not run. Which copy a cloud session loads when the account also has `kit` from the marketplace is not stated.
 
 ## Sources
 
@@ -94,3 +95,4 @@ All read 2027-01-01.
 | D13 | https://code.claude.com/docs/en/cloud-environments.md, "Link output back to the session"; settings-reference.md, `attribution.sessionUrl` | the trailer, the setting, and that it covers Remote Control |
 | D14 | https://code.claude.com/docs/en/settings-reference.md, `agent` | "Scope: Any file" |
 | D15 | https://code.claude.com/docs/en/skills.md, "Using skill frontmatter outside Claude Code" | the six keys a skill upload accepts |
+| D16 | https://claude.com/docs/plugins/overview.md, "Upload a plugin file" | a zip of the plugin folder becomes a plugin on the account |
