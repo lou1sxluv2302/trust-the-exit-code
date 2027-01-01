@@ -17,14 +17,12 @@ No second version and no translating agent (confidence: High for Claude Code sur
 | 1 | Desktop app, Code tab, local session | yes | yes | yes | Already there: same settings files and user-scope plugins as the terminal [D1, D2] | measured: both agents ran, the session ran as `kit:coordinator` from the `agent` setting, the reviewer had its own worktree and started sub-agents |
 | 2 | claude.ai/code or phone driving a local session (Remote Control) | yes | yes | yes | Nothing to install: the session runs on the owner's machine [D3] | docs |
 | 3 | claude.ai/code cloud session | yes | yes | yes in a session with one repository; no in a session with several, nor in a cloud thread of a project, which can also skip a repository's own skills and agents [D4] | Add the plugin to the claude.ai account; user-scope plugins and a repository's `extraKnownMarketplaces` do not reach it [D4, D5] | measured: both agents ran, builder on Sonnet, reviewer on Opus in its own worktree; hooks not run |
-| 4 | Claude app with the unified experience (web, desktop, mobile), and Cowork | yes | yes [D6] | not applicable: the kit ships none in the plugin | Same account plugin as 3 | measured: builder, reviewer and critic ran; critic wrote no file when asked to, builder did; `isolation: worktree` did not apply, the reviewer made its own; `model` and `memory` not read |
+| 4 | Claude app with the unified experience (web, desktop, mobile), and Cowork | yes | yes [D6] | not applicable: the kit ships none in the plugin | Same account plugin as 3 | measured in a claude.ai chat (Cowork and the desktop and mobile apps: docs): builder, reviewer and critic ran; critic wrote no file when asked to, builder did; `isolation: worktree` did not apply, the reviewer made its own; `model` and `memory` not read |
 | 5 | Chat without the unified experience | yes | ignored, without an error [D6, D7] | no | Same account plugin; only skills are seen | docs |
 
 Which of 4 and 5 an account has shows in the message box: separate Chat and Cowork options mean the account is not unified. Pro, Max and Ultra are being moved; Team and Enterprise need a setting [D8]. The account used for the benchmark is unified, so surface 5 was not run.
 
 Not in the table: Desktop over SSH has its own plugin rules (not read), and plugins are not available in Desktop WSL sessions [D1].
-
-Measured on the owner's machine: one Desktop session of 2026-12-10 (`"entrypoint":"claude-desktop"`, Claude Code 2.1.330) was offered 14 `kit:` agents and 21 `kit:` skills. Across all stored Desktop sessions, 0 started a kit agent or skill. The benchmark of 2027-01-01 was the first run of a kit agent there.
 
 Package limits are no obstacle: 135 tracked files, 0.9 MB, no `bin/` folder (which would stop claude.ai from installing the plugin [D6]), no symbolic link, longest description 525 characters (limit 1,024 [D9]); `claude plugin validate plugins/kit --strict` passes.
 
@@ -42,7 +40,7 @@ Package limits are no obstacle: 135 tracked files, 0.9 MB, no `bin/` folder (whi
 ## Starting as the coordinator
 
 - Terminal: `claude --agent kit:coordinator`, or `"agent": "kit:coordinator"` in the project settings.
-- Desktop Code tab: `"agent": "kit:coordinator"` in the project's settings works (measured). Typing `@` offers user-level subagents [D1], and a plugin agent is not one.
+- Desktop Code tab: `"agent": "kit:coordinator"` in the project's settings works (measured; the key is valid in any settings file [D14]). Typing `@` offers user-level subagents [D1], and a plugin agent is not one.
 - Cloud: only a committed `.claude/settings.json` reaches the session, which would make the coordinator the default for everyone who clones the repository; not run.
 - Claude app: no documented way. `kit:orchestrate` is a skill the model can load, so it carries the rules there.
 
@@ -63,16 +61,16 @@ Nine agents had been rewritten by hand as claude.ai skills on 2026-12-29, from c
 | B. A script that builds skills-only editions of the agents for surface 5, checked in CI like the other generated files | deterministic, drift fails a check | only surface 5 gains; that surface has no subagents, so no independent review |
 | C. An agent that translates the kit for each surface | adapts wording freely | output differs from run to run and no exit code proves it equal to the source; it recreates the second copy removed with PR #16 and the drift measured above |
 
-Recommendation: A. The fixes go where the gap is (the scan skill, the coordinator), not into `kit:platforms`: that skill tells a Claude Code session to stop reading, and a cloud session is Claude Code. B only if someone must use the kit from an account without the unified experience. C not at all for the kit; the nine personal editions are the case where a hand adaptation makes sense.
+Recommendation: A. The fixes go where the gap is (`kit:orchestrate` for the second reviewer, the README for what to run locally), not into `kit:platforms`: that skill tells a Claude Code session to stop reading, and a cloud session is Claude Code. B only if someone must use the kit from an account without the unified experience. C not at all for the kit; the nine personal editions are the case where a hand adaptation makes sense.
 
 ## Not known
 
 - All surfaces: how the kit does on a large task; the benchmark is one small one.
 - Surface 2 was not run.
 - Surface 3: `gh api` in a session started from a GitHub repository. The documentation says it works for attached repositories [D11]; not run.
-- Surfaces 3 and 4: the nesting limit. Both reviewers said they had no tool to start agents, and the app's environment sets `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (the value was not read). With that variable at 1 and `CLAUDE_CODE_REMOTE=true` in a terminal run, the rule of kit 0.10.1 in `kit:orchestrate` made the main session start two reviewers in one turn, each in its own worktree on the same commit (measured 2027-01-01, one run).
+- Surfaces 3 and 4: the nesting limit. Both reviewers said they had no tool to start agents, and the app's environment sets `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (the value was not read). With that variable at 1 and `CLAUDE_CODE_REMOTE=true` in a terminal run, the rule of kit 0.10.1 in `kit:orchestrate` made the main session start two reviewers in one turn, each in its own worktree on the same commit (measured 2027-01-01, one run, with a prompt that named the variable).
 - Surface 4: why `isolation: worktree` did not apply. The session did not start inside the repository, which was unpacked from a zip file, so there may have been nothing to branch from (Inference).
-- Whether the 18 user-only skills (`disable-model-invocation`) can be typed on surfaces 3 and 4. The account accepted all 46 skills and 14 agents, `claude-handoff` included, although the Agent Skills page lists `claude` as a reserved word [D9].
+- Whether the 18 user-only skills (`disable-model-invocation`) can be typed on surfaces 3 and 4. The account accepted all 46 skills and 14 agents, `claude-handoff` included, although the Agent Skills page lists `claude` as a reserved word [D9] and a single skill upload rejects unknown keys [D15].
 
 ## Sources
 

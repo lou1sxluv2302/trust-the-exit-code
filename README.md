@@ -84,10 +84,10 @@ A cloud session and the Claude app differ from your own machine in a few ways:
 
 | What | There | What to do |
 |---|---|---|
-| Independent review | agents reported that they cannot start agents, so a reviewer works alone | nothing: `kit:orchestrate` starts a second reviewer |
-| `/kit:vuln-scan` | "not scanned" in a cloud session: `osv-scanner` is not installed and `api.osv.dev` is blocked by default | scan on your own machine or with the weekly CI workflow |
+| Independent review | agents reported that they cannot start agents, so a reviewer works alone | load `kit:orchestrate` for the work (the coordinator does): it has the main session start a second reviewer, except for changes of a few lines |
+| `/kit:vuln-scan` | cannot scan in a cloud session: `osv-scanner` is not installed and `api.osv.dev` is blocked by default | scan on your own machine or with the weekly CI workflow |
 | Dependency pull requests | `gh pr` is refused in a cloud session | run `merge_gate.py` on your own machine |
-| User settings, `.claude/settings.local.json`, review records | they stay on your machine | commit what a cloud session must see |
+| User settings, `.claude/settings.local.json`, review records | they stay on your machine | put the settings a cloud session needs in the committed `.claude/settings.json` |
 
 ## Everyday commands
 

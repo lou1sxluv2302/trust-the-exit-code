@@ -1158,7 +1158,7 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
 # starts with a flag, `-x`, `--xx`, `--xx=v`, with up to 5 value words after it, or a PowerShell `@(` before the first word,
 # so prose such as "use gh to read the pr merge state" is not found; the price is that "gh --help to find the pr merge rules" is),
 # `gh api` on a `/merges` path, the REST merge endpoint `/pulls/<n>/merge` in any client (`gh api`, `hub api`, curl,
-# requests, Invoke-RestMethod, ...), the route `/pulls/<n>/ccr/auto_merge` that GitHub's proxy in a Claude Code cloud
+# requests, Invoke-RestMethod, ...), the route `/pulls/<n>/ccr/auto_merge` that the GitHub proxy of a Claude Code cloud
 # session offers in place of GraphQL, the octokit call `pulls.merge`, and the GraphQL mutations `mergePullRequest` and
 # `enablePullRequestAutoMerge`. `merge-base` and `merge-queue` are not a merge. Not found, by design: a variable or a command
 # substitution that builds the word (`m=merge; gh pr $m`, `gh pr $(echo merge)`), the merge call of a client library other
