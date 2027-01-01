@@ -75,20 +75,27 @@ Cùng một bộ kit dùng được ở terminal, Claude Desktop, Claude Code tr
 | trình duyệt, project nằm trên GitHub | không | [Claude Code trên web](#claude-code-trên-web) |
 | cuộc chat trên claude.ai hoặc trong app Claude | không | [App Claude](#app-claude) |
 
-Vài từ dùng bên dưới: *phiên* là một cuộc làm việc với Claude. *Agent* là một Claude phụ nhận một việc riêng, còn *skill* là bản hướng dẫn Claude nạp khi cần. *Nhánh* là bản sao code để sửa riêng; *merge* là gộp bản đó vào code chính.
+Vài từ dùng bên dưới: *phiên* (session) là một lần làm việc với Claude. *Agent* là một Claude phụ nhận một việc riêng, còn *skill* là bản hướng dẫn Claude nạp khi cần. *Nhánh* là bản sao code để sửa riêng; *pull request* là lời đề nghị gộp nhánh vào code chính, và *merge* là bấm gộp.
 
 ### Claude Desktop
 
-Máy cần có Python, Git ([xem phần đầu](#cần-có-trước-khi-cài)) và lệnh `claude`. App Desktop không kèm lệnh này, nếu chưa có thì [cài Claude Code CLI](https://code.claude.com/docs/en/quickstart).
+Cần gói Claude trả phí (Pro trở lên) và ba thứ trên máy:
 
-1. Mở terminal và chạy hai dòng này:
+- [Git](https://git-scm.com/downloads)
+- [Python](https://www.python.org/downloads/) 3.11 trở lên
+- lệnh `claude`: chỉ cần làm **Step 1** ở [trang cài Claude Code](https://code.claude.com/docs/en/quickstart). App Desktop không kèm lệnh này.
+
+Cài xong thì làm lần lượt:
+
+1. Mở một cửa sổ terminal mới (trên Windows: bấm Start, gõ `PowerShell`, bấm Enter). Gõ `git --version`, `python --version`, `claude --version`; cả ba phải in ra số phiên bản. Sau đó chạy hai dòng này:
 
    ```bash
    claude plugin marketplace add lou1sxluv2302/trust-the-exit-code
    claude plugin install kit@claude-agent-kit
    ```
 
-2. Mở app Desktop, vào tab **Code**. Bấm nút đầu tiên dưới ô nhập, chọn máy của bạn trong nhóm **Local**. Bấm nút bên cạnh, chọn **Open folder…**, rồi chọn thư mục project.
+   Gõ `claude plugin list` để kiểm tra: phải thấy `kit@claude-agent-kit`.
+2. Mở app Desktop, vào tab **Code**. Ở hàng nút cạnh ô nhập, chọn hai thứ: nơi chạy là **Local** (máy của bạn), và thư mục project (**Open folder…** hoặc **Open a folder**). Nút nào đứng trước thì tùy phiên bản app.
 3. Gửi câu này và bấm đồng ý khi Claude xin phép sửa file:
 
    ```text
@@ -98,11 +105,13 @@ Máy cần có Python, Git ([xem phần đầu](#cần-có-trước-khi-cài)) v
    Nếu Claude không ghi được, bạn tự tạo file đó với nội dung: `{ "agent": "kit:coordinator" }`.
 4. Tạo phiên mới rồi mô tả việc cần làm.
 
-Mỗi project chỉ cần làm bước 2 và 3 một lần.
+Bước 1 làm một lần trên mỗi máy, bước 3 một lần cho mỗi project. Claude sửa thẳng trong thư mục bạn chọn; bấm vào các con số như `+12 -1` để xem thay đổi.
+
+Từ đó, coordinator (agent điều phối của kit) dẫn dắt mọi phiên trong project này. Với project mới, nó có thể đề nghị thiết lập project trước. Nếu máy có `osv-scanner`, nó quét thư viện đầu phiên; thấy lỗ hổng thì nó có thể tự đẩy nhánh `deps/…` và mở pull request chờ bạn duyệt.
 
 ### Claude Code trên web
 
-Cần gói Pro, Max, Ultra hoặc Team, hay suất Enterprise có kèm Claude Code.
+Cần gói Pro, Max, Ultra hoặc Team, hay tài khoản Enterprise có kèm Claude Code. Với tài khoản công ty, nếu không thêm được marketplace hoặc không kết nối được GitHub thì nhờ người quản trị bật giúp.
 
 Cài một lần:
 
@@ -110,7 +119,7 @@ Cài một lần:
 2. Tìm **Kit** trong danh sách, mở ra và bấm **Add**. Xong bước này kit mới thật sự được cài.
 3. Mở [claude.ai/code](https://claude.ai/code) và kết nối GitHub khi được hỏi. Nếu repo để private, cài thêm [Claude GitHub App](https://github.com/apps/claude/installations/new).
 4. Bấm nút đầu tiên dưới ô nhập. Gõ `Default` vào ô tìm kiếm ở đầu menu. Nếu không có ô tìm kiếm, tìm dưới mục **Cloud**. Đưa chuột lên dòng **Default** rồi bấm biểu tượng cài đặt hiện ra bên phải.
-5. Mở **Setup script**, dán nguyên khối dưới đây, rồi bấm **Save changes**. Khối này dặn Claude giao việc viết code cho `kit:builder`, nhờ `kit:adversarial-reviewer` kiểm lại, và không bao giờ tự merge.
+5. Mở **Setup script**, dán nguyên khối dưới đây (ô đã có script thì dán xuống dưới), rồi bấm **Save changes**. Khối này dặn Claude giao việc viết code cho `kit:builder`, nhờ `kit:adversarial-reviewer` kiểm lại, và không bao giờ tự merge.
 
    ```bash
    #!/bin/bash
@@ -138,9 +147,9 @@ Cài một lần:
 
 Mỗi lần có việc:
 
-1. Tạo phiên mới, chọn repo và mô tả việc cần làm.
-2. Claude để thay đổi trên một nhánh riêng, code chính của bạn chưa bị đụng tới. Trên thẻ **Changes** cạnh cuộc chat, bấm vào các con số (như `+42 -18`) để xem.
-3. Thấy ổn thì bấm **Create PR**, mở pull request đó trên GitHub và merge ở đó.
+1. Tạo phiên mới, chọn repo bằng nút dưới ô nhập (có thể nằm trong mục **Repositories**) rồi mô tả việc cần làm.
+2. Claude để thay đổi trên một nhánh riêng, code chính của bạn chưa bị đụng tới. Trên thẻ **Changes** cạnh cuộc chat, bấm vào các con số (như `+42 -18`) để xem. Không thấy thẻ này thì bấm **Activity panel** hoặc **Show session rail** ở thanh tiêu đề.
+3. Thấy ổn thì bấm **Create PR**, mở pull request đó trên GitHub rồi bấm **Merge pull request**.
 
 ### App Claude
 
@@ -149,7 +158,7 @@ Cần gói Pro, Max hoặc Ultra, hay gói Team, Enterprise đã bật **Chat an
 Cài một lần:
 
 1. Thêm kit vào tài khoản: làm bước 1 và 2 của phần [Claude Code trên web](#claude-code-trên-web).
-2. Bấm vào chữ cái đầu tên bạn ở góc dưới bên trái, chọn **Settings**, rồi **Your Claude** (giao diện cũ ghi là **Account**), tìm ô **Instructions**. Nếu ô đã có chữ thì giữ nguyên, dán cả khối dưới đây vào cuối. Khối này dặn Claude chỉ dùng kit cho việc phần mềm, các cuộc chat khác vẫn như cũ.
+2. Bấm vào chữ cái đầu tên bạn ở góc dưới bên trái, chọn **Settings**, rồi **Your Claude** (giao diện cũ ghi là **Account**), tìm ô **Instructions** (hoặc **Instructions for Claude**). Nếu ô đã có chữ thì giữ nguyên, dán cả khối dưới đây vào cuối. Khối này dặn Claude chỉ dùng kit cho việc phần mềm, các cuộc chat khác vẫn như cũ.
 
    ```text
    # Coordination of software work
@@ -169,10 +178,12 @@ Cài một lần:
    Ask me before you publish, delete data or spend money. Never merge a pull request.
    ```
 
+3. Kiểm tra: mở cuộc chat mới và gõ `/kit`. Các skill của Kit phải hiện ra.
+
 Mỗi lần có việc:
 
-1. Nén project thành file zip, bỏ mật khẩu, khóa và file `.env` ra ngoài. Mở cuộc chat mới và đính kèm file đó.
-2. Mô tả việc cần làm và bảo Claude gửi lại các file đã sửa.
+1. Nén project thành file zip. Bỏ ra ngoài mật khẩu, khóa, file `.env` và thư mục thư viện như `node_modules`. Mở cuộc chat mới và đính kèm file đó.
+2. Mô tả việc cần làm và bảo Claude gửi lại các file đã sửa. Tải về, sao lưu bản cũ rồi mới chép đè vào project.
 
 ### Khi chạy không đúng
 
@@ -182,19 +193,19 @@ Với việc nhiều bước, bạn sẽ thấy `kit:orchestrate` rồi `kit:bui
 |---|---|
 | Claude tự viết code, không gọi agent nào | Nếu chỉ sửa vài dòng thì như vậy là đúng. Còn không, gửi câu này: `Nạp skill kit:orchestrate và điều phối việc này. Dùng kit:builder để viết code, kit:adversarial-reviewer để review.` Mỗi phiên chỉ cần gửi một lần. |
 | Gõ `/context` không thấy `/root/.claude/CLAUDE.md` | Setup script chưa được lưu, hoặc phiên này mở trước khi bạn lưu. Làm lại bước 4 và 5 rồi tạo phiên mới. |
-| Claude không biết `kit:orchestrate` là gì | Bạn mới chỉ thêm marketplace, chưa thêm kit. Mở **Kit** trên trang Plugins, bấm **Add**, rồi tạo phiên mới. |
+| Claude không biết `kit:orchestrate` là gì | Kit chưa được cài. Web và app: mở **Kit** trên trang Plugins và bấm **Add**. Desktop: chạy lại hai lệnh ở bước 1. Sau đó tạo phiên mới. |
 | Không thấy repo của mình trong danh sách | Cài [Claude GitHub App](https://github.com/apps/claude/installations/new) và cho app này quyền vào repo đó. |
-| `/kit:vuln-scan` báo "not scanned" trên web | Phiên cloud không quét được. Chạy lệnh này trên máy của bạn. |
+| Claude báo "not scanned" | Chưa quét được thư viện, bạn cứ làm việc tiếp. Muốn quét thì cài [`osv-scanner`](https://github.com/google/osv-scanner) trên máy rồi chạy `/kit:vuln-scan` ở đó; trên web không quét được. |
+| Bạn muốn tắt kit | Desktop: xóa mục `"agent"` trong `.claude/settings.local.json`. Web: xóa khối đã dán trong **Setup script**. App: xóa khối đã dán trong **Instructions**. Sau đó tạo phiên mới. |
 
 ### Đã thử những gì, còn giới hạn nào
 
-- Ngày 2027-01-01, một việc nhỏ đã chạy thành công ở terminal, Desktop, phiên cloud và app, mỗi nơi một lần: `kit:builder` sửa một test hỏng, `kit:adversarial-reviewer` tìm ra lỗi được cố ý gài vào để thử. Việc lớn hơn thì chưa đo.
-- Khối chữ bạn dán vào mới được thử trong terminal, chưa thử trên web và app. Với việc code nhiều bước, 6 trên 7 phiên tự gọi `kit:builder`. Chỉ một phiên trong số đó được để chạy tới cùng, và phiên này gọi cả `kit:adversarial-reviewer`. Ba yêu cầu nhỏ và ba cuộc chat không liên quan tới code thì không gọi agent nào.
-- Lần thử trên cloud không dùng repo GitHub. Các bước về nhánh và nút **Create PR** lấy từ tài liệu của Claude.
+- Ngày 2027-01-01, một việc nhỏ đã chạy thành công ở terminal, Desktop, Claude Code trên web và một cuộc chat trên claude.ai, mỗi nơi một lần. Việc lớn hơn thì chưa đo.
+- Khối chữ bạn dán vào mới được thử trong terminal: với việc code nhiều bước, 6 trên 7 phiên tự gọi `kit:builder`. Trên web và app thì chưa thử.
+- Các bước về nhánh và nút **Create PR** lấy từ tài liệu của Claude, chưa chạy thử với kit.
+- Trên web, mỗi reviewer làm một mình, nên kit cho phiên chính mở thêm một reviewer thứ hai khi thay đổi nhiều hơn vài dòng.
 - Giao việc cho agent tốn hạn mức hơn chat thường.
-- Trên web, agent không gọi được agent khác; một reviewer chạy trong app cũng báo như vậy. Vì thế `kit:orchestrate` bảo phiên chính mở thêm một reviewer thứ hai, trừ khi thay đổi chỉ vài dòng.
-- `gh pr` và việc xét pull request thư viện (`merge_gate.py`) không chạy được trong phiên cloud. Các lệnh chỉ bạn gõ được, như `/kit:grill-with-docs`, chưa được thử trên web và app. Hãy dùng chúng trên máy của bạn.
-- Cài đặt cá nhân, `.claude/settings.local.json` và hồ sơ review ở lại trên máy bạn. Phiên cloud đọc hook và luật `deny`, `ask` trong `.claude/settings.json` đã commit, nhưng không đọc luật `allow` và marketplace.
+- Nên làm trên máy của bạn: `/kit:vuln-scan`, xét pull request thư viện, và các lệnh chỉ bạn gõ được như `/kit:grill-with-docs`.
 
 Nguồn và chi tiết: [docs/research/claude-desktop-web.md](docs/research/claude-desktop-web.md).
 
