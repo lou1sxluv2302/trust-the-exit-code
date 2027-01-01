@@ -65,6 +65,30 @@ claude plugin install kit@claude-agent-kit
 
 These steps were read in Claude Code's documentation and never run; the sources are quoted in [docs/research/github-releases.md](docs/research/github-releases.md).
 
+## Desktop and web
+
+The same plugin works in the Claude Desktop app, in Claude Code on the web and in the Claude app. There is no second version to install.
+
+| Where | How the kit gets there | Benchmark, 2027-01-01 |
+|---|---|---|
+| Desktop, **Code** tab, local session | the install above; `"agent": "kit:coordinator"` in the project's `.claude/settings.local.json` starts it as the coordinator | passed |
+| Claude Code on the web, cloud session | add it to your claude.ai account (below) | passed |
+| Claude app: a chat on claude.ai | the same account plugin | passed, on an account where Chat and Cowork are one |
+| Chat on an account that still shows **Chat** and **Cowork** apart | the same account plugin | not run; the documentation says the skills load and the agents are ignored without an error |
+
+To add it to your account, open the Plugins page on claude.ai, choose Add, then Add marketplace, and enter `lou1sxluv2302/trust-the-exit-code`. Kit then shows up in the list. Open it and add it too, because adding the marketplace alone does not install the plugin.
+
+The benchmark is one small task, run once in each place and once in the terminal: `kit:builder` fixed a failing test and `kit:adversarial-reviewer` found a planted defect. Larger work was not measured. The sources and the details are in [docs/research/claude-desktop-web.md](docs/research/claude-desktop-web.md).
+
+A cloud session and the Claude app differ from your own machine in a few ways:
+
+| What | There | What to do |
+|---|---|---|
+| Independent review | an agent cannot start agents in a cloud session, and a reviewer in the app reported the same, so a reviewer works alone | load `kit:orchestrate` for the work (the coordinator does): it has the main session start a second reviewer, except for changes of a few lines |
+| `/kit:vuln-scan` | cannot scan in a cloud session: `osv-scanner` is not installed and `api.osv.dev` is blocked by default | scan on your own machine or with the weekly CI workflow |
+| Dependency pull requests | `gh pr` is refused in a cloud session | run `merge_gate.py` on your own machine |
+| User settings, `.claude/settings.local.json`, review records | they stay on your machine | put the settings a cloud session needs in the committed `.claude/settings.json` |
+
 ## Everyday commands
 
 | Command | What it does |

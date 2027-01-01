@@ -1158,7 +1158,8 @@ def check_worktree_checkout(kit: Kit) -> list[Finding]:
 # starts with a flag, `-x`, `--xx`, `--xx=v`, with up to 5 value words after it, or a PowerShell `@(` before the first word,
 # so prose such as "use gh to read the pr merge state" is not found; the price is that "gh --help to find the pr merge rules" is),
 # `gh api` on a `/merges` path, the REST merge endpoint `/pulls/<n>/merge` in any client (`gh api`, `hub api`, curl,
-# requests, Invoke-RestMethod, ...) and the octokit call `pulls.merge`, and the GraphQL mutations `mergePullRequest` and
+# requests, Invoke-RestMethod, ...), the route `/pulls/<n>/ccr/auto_merge` that the GitHub proxy of a Claude Code cloud
+# session offers in place of GraphQL, the octokit call `pulls.merge`, and the GraphQL mutations `mergePullRequest` and
 # `enablePullRequestAutoMerge`. `merge-base` and `merge-queue` are not a merge. Not found, by design: a variable or a command
 # substitution that builds the word (`m=merge; gh pr $m`, `gh pr $(echo merge)`), the merge call of a client library other
 # than octokit, and `git merge` or `git push` to the default branch (a git push is not a pull request merge; the branch
@@ -1168,7 +1169,7 @@ _WORD = r"[^\s;|&]+"  # a token that does not end the command
 FLAGS = rf"(?:\s+@)?(?:\s+-(?:{_WORD})?(?:\s+(?!-){_WORD}){{0,5}})*"  # PowerShell `@(`, then flags, each with up to 5 value words
 MERGE_RE = re.compile(rf"{GH}{FLAGS}\s+pr{FLAGS}\s+merge(?![\w-])"
                       rf"|{GH}{FLAGS}\s+api\b[\s\S]{{0,300}}?/merges(?![\w-])"
-                      r"|\bpulls/[^\s/]+/merge(?![\w-])|\bpulls\.merge\b"
+                      r"|\bpulls/[^\s/]+/(?:merge|ccr/auto_merge)(?![\w-])|\bpulls\.merge\b"
                       r"|\b(?:mergePullRequest|enablePullRequestAutoMerge)\b", re.I)
 MERGE_SKIP_DIRS = {"__pycache__"}  # build output only: `.claude` and other hidden folders of the plugin (hook templates) are read
 CONTINUATION_RE = re.compile(r"[\\`][ \t\r]*\n")

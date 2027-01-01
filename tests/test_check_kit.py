@@ -842,6 +842,10 @@ class CheckKitTest(unittest.TestCase):
             "argv_with_value.py": 'subprocess.run(["gh", "pr", "--subject", subj, "merge", n])\n',
             "argv_json.json": '["gh", "pr", "--repo", "o/r", "merge", "5"]\n',
             "powershell_splat.ps1": "& gh @('pr','merge',$n)\n",
+            # the route a Claude Code cloud session has for turning on auto-merge, since GraphQL is refused there (seen 2027-01-01)
+            "cloud_auto_merge.sh": "gh api -X PUT repos/o/r/pulls/5/ccr/auto_merge\n",
+            "cloud_auto_merge_curl.sh": "curl -X PUT https://api.github.com/repos/o/r/pulls/5/ccr/auto_merge\n",
+            "cloud_auto_merge.py": 'requests.put(f"https://api.github.com/repos/{repo}/pulls/{number}/ccr/auto_merge")\n',
             "powershell_splat_flags.ps1": "& gh @('pr','--repo','o/r','merge',$n)\n",
         }
         for name, text in cases.items():
@@ -880,7 +884,8 @@ class CheckKitTest(unittest.TestCase):
     def test_ordinary_gh_and_merge_text_is_not_flagged(self) -> None:
         self.repo.write("plugins/kit/skills/alpha/SKILL.md", GOOD_SKILL.format(name="alpha")
                         + "Run gh pr list, then gh pr view 5. A merge conflict is not a pull request merge.\n"
-                        + "gh api repos/o/r/pulls/5/comments\n")
+                        + "gh api repos/o/r/pulls/5/comments\n"
+                        + "gh api -X POST repos/o/r/pulls/5/ccr/ready_for_review\n")
         self.assertEqual(self.repo.errors(), [])
 
     def test_names_that_only_start_with_merge_and_prose_about_the_merge_state_are_not_flagged(self) -> None:
